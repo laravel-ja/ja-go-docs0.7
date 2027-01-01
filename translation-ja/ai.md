@@ -816,7 +816,7 @@ res, err := agents.SupportCoach.Prompt(message).
 	Broadcast(ctx, ch)
 ```
 
-チャネルとWebSocketの詳細については、[ブロードキャスト](broadcasting.md)ガイドを参照してください。
+チャンネルとWebSocketの詳細については、[ブロードキャスト](broadcasting.md)ガイドを参照してください。
 
 <a name="storing-conversations"></a>
 ## 会話の保存

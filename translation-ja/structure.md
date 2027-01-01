@@ -65,7 +65,7 @@
 
 本番環境では通常、代わりにアップロードをオブジェクトストレージに保存するため、すべてのサーバが同じファイルを参照でき、再デプロイ後もファイルが残ります。[Laravel Cloud Object Storage](filesystem.md#laravel-cloud-object-storage)は何もインストールせずにすぐ動作し、`.env`ファイルの`AWS_*`変数を埋めることで任意の[S3互換ディスク](filesystem.md#s3-compatible-disks)も使用できます。
 
-`storage/logs/`は`daily`[ログチャネル](logging.md#channels)のファイルを保持します。新しいアプリケーションは標準エラーにのみログを出力するため、このディレクトリは`.env`ファイルの`LOG_CHANNEL`に`daily`を追加するまで空のままです。
+`storage/logs/`は`daily`[ログチャンネル](logging.md#channels)のファイルを保持します。新しいアプリケーションは標準エラーにのみログを出力するため、このディレクトリは`.env`ファイルの`LOG_CHANNEL`に`daily`を追加するまで空のままです。
 
 <a name="the-tests-directory"></a>
 ### `tests`ディレクトリ
@@ -89,7 +89,7 @@
 <a name="routes-handlers-and-middleware"></a>
 ### ルート、ハンドラ、ミドルウェア
 
-`routes`ディレクトリはルートファイルを保持します。ほとんどのルートは`web.go`に属し、そのルートはセッション、暗号化されたクッキー、[CSRF保護](csrf.md)、Inertiaとともに実行されます。`api.go`のルートはステートレスで、LaravelはそれらのURIの先頭に`/api`を付けるため、`api.go`の`/version`ルートは`/api/version`で応答します。`channels.go`は、プライベートおよびプレゼンス[ブロードキャストチャネル](broadcasting.md)にサブスクライブできるユーザーを決定します。詳しくは、ルーティングガイドの[デフォルトのルートファイル](routing.md#the-default-route-files)のセクションを確認してください。
+`routes`ディレクトリはルートファイルを保持します。ほとんどのルートは`web.go`に属し、そのルートはセッション、暗号化されたクッキー、[CSRF保護](csrf.md)、Inertiaとともに実行されます。`api.go`のルートはステートレスで、LaravelはそれらのURIの先頭に`/api`を付けるため、`api.go`の`/version`ルートは`/api/version`で応答します。`channels.go`は、プライベートおよびプレゼンス[ブロードキャストチャンネル](broadcasting.md)にサブスクライブできるユーザーを決定します。詳しくは、ルーティングガイドの[デフォルトのルートファイル](routing.md#the-default-route-files)のセクションを確認してください。
 
 ルートは[ハンドラ](handlers.md)、つまり`handlers`にあるリクエストをレスポンスに変換する関数を指します。リソースごとに独自のパッケージを用意してください。たとえば、投稿を一覧表示、表示、保存するルートには`handlers/posts`を使い、ルートファイルでは`posts.Index`や`posts.Store`と書きます。アプリケーションには`welcome`パッケージが最初から含まれ、その`Show`ハンドラがウェルカムページをレンダします。
 

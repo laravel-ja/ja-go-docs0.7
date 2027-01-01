@@ -6,7 +6,7 @@
 - [通知の送信](#sending-notifications)
     - [通知のキューイング](#queueing-notifications)
     - [オンデマンド通知](#on-demand-notifications)
-- [通知対象ごとのチャネル選択](#choosing-channels)
+- [通知対象ごとのチャンネル選択](#choosing-channels)
 - [メール通知](#mail-notifications)
 - [SMS通知](#sms-notifications)
     - [Telnyxの設定](#configuring-telnyx)
@@ -17,7 +17,7 @@
     - [Slackメッセージの作成](#writing-slack-messages)
     - [ボタンとメニュー](#buttons-and-menus)
     - [ユーザーのワークスペースへの投稿](#posting-to-your-users-workspaces)
-- [パッケージチャネル](#package-channels)
+- [パッケージチャンネル](#package-channels)
     - [パッケージチャネル経由で送信する](#sending-through-a-package-channel)
     - [チャネルの作成](#writing-a-channel)
 - [テスト](#testing)
@@ -29,16 +29,16 @@
 <a name="introduction"></a>
 ## イントロダクション
 
-顧客が請求書を支払うとき、メールを送り、テキストメッセージを送り、その支払いをチームのSlackチャネルに投稿したいかもしれません。通知はそのイベントを一度だけ記述して各チャネル用のメッセージを組み立て、Laravelがそれらのメッセージを指定したすべてのユーザーまたはチームに配信します。
+顧客が請求書を支払うとき、メールを送り、テキストメッセージを送り、その支払いをチームのSlackチャンネルに投稿したいかもしれません。通知はそのイベントを一度だけ記述して各チャンネル用のメッセージを組み立て、Laravelがそれらのメッセージを指定したすべてのユーザーまたはチームに配信します。
 
-Laravelは[メール](#mail-notifications)、[SMS](#sms-notifications)、[Slack](#slack-notifications)、およびDiscordのような[パッケージチャネル](#package-channels)を通じて通知を配信します。このガイドの前半では、すべての通知に共通する内容を説明します。その後のセクションでは各チャネルのセットアップとメッセージを扱うので、使うものだけを読めば済みます。
+Laravelは[メール](#mail-notifications)、[SMS](#sms-notifications)、[Slack](#slack-notifications)、およびDiscordのような[パッケージチャンネル](#package-channels)を通じて通知を配信します。このガイドの前半では、すべての通知に共通する内容を説明します。その後のセクションでは各チャンネルのセットアップとメッセージを扱うので、使うものだけを読めば済みます。
 
 通知は短く、情報を伝えるものに保ってください。独自のレイアウトと添付ファイルを備えた1通のメール（注文の領収書など）は、[mailable](mail.md)を直接送ってください。
 
 <a name="writing-notifications"></a>
 ## 通知の作成
 
-通知は、そのメッセージが必要とするデータを保持する型です。その`Messages`メソッドは`notification.Messages`を返し、これがメールを`Mail`フィールドに、他のすべてのチャネルのメッセージ（たとえばテキストメッセージ）を`Channels`フィールドに保持します。通知は`app/notifications`のようなパッケージに、1つ1つを1ファイルにして置くとよいでしょう。
+通知は、そのメッセージが必要とするデータを保持する型です。その`Messages`メソッドは`notification.Messages`を返し、これがメールを`Mail`フィールドに、他のすべてのチャンネルのメッセージ（たとえばテキストメッセージ）を`Channels`フィールドに保持します。通知は`app/notifications`のようなパッケージに、1つ1つを1ファイルにして置くとよいでしょう。
 
 たとえば、アプリケーションに`Invoice`[モデル](models.md)と`InvoicePaidEmail`[mailable](#mail-notifications)があるとします。この通知は、請求書が支払われたときにユーザーへ知らせます。
 
@@ -78,7 +78,7 @@ Laravelは、通知を送信するハンドラまたはジョブの中で、何�
 <a name="notifiables"></a>
 ## 通知対象
 
-通知対象とは、通知を受け取る型で、`*models.User`や`*models.Team`などです。サポートする各チャネルについて、通知対象は`MailAddress`、`SMSNumber`、または`SlackRoute`メソッドを持ち、メールアドレス、電話番号、または[Slackルート](#routing-slack-notifications)を返します。usersテーブルに`phone`カラムもあり、[電話番号](#phone-numbers)がないユーザーではそれが空だとします。
+通知対象とは、通知を受け取る型で、`*models.User`や`*models.Team`などです。サポートする各チャンネルについて、通知対象は`MailAddress`、`SMSNumber`、または`SlackRoute`メソッドを持ち、メールアドレス、電話番号、または[Slackルート](#routing-slack-notifications)を返します。usersテーブルに`phone`カラムもあり、[電話番号](#phone-numbers)がないユーザーではそれが空だとします。
 
 ```go
 // models/user.go
@@ -91,9 +91,9 @@ func (u User) SMSNumber() string {
 }
 ```
 
-これらのメソッドのいずれかがゼロ値（空の電話番号など）を返すと、送信はその通知対象についてそのチャネルをエラーなしでスキップします。電話番号なしで登録したユーザーでも、メールは受け取ります。
+これらのメソッドのいずれかがゼロ値（空の電話番号など）を返すと、送信はその通知対象についてそのチャンネルをエラーなしでスキップします。電話番号なしで登録したユーザーでも、メールは受け取ります。
 
-通知対象は、その通知が組み立てるすべてのチャネルのメソッドを必要とします。仮に`User`に`SMSNumber`メソッドがなければ、テキストメッセージを組み立てる`InvoicePaid`を送るときにパニックし、実装すべきインターフェイス、ここでは`sms.Notifiable`を示します。
+通知対象は、その通知が組み立てるすべてのチャンネルのメソッドを必要とします。仮に`User`に`SMSNumber`メソッドがなければ、テキストメッセージを組み立てる`InvoicePaid`を送るときにパニックし、実装すべきインターフェイス、ここでは`sms.Notifiable`を示します。
 
 <a name="sending-notifications"></a>
 ## 通知の送信
@@ -150,16 +150,16 @@ err := notification.OnQueue("notifications").
 	Queue(r, notifications.InvoicePaid{Invoice: invoice}, &customer)
 ```
 
-`Queue`はすべてのメッセージをその場で組み立ててレンダするので、テンプレートエラーがあれば何もキューに入りません。次に、[キューに入ったメール](mail.md#queueing-mail)と同様に、通知対象とチャネルの組み合わせごとに1つのジョブをディスパッチします。3人のユーザーと2つのチャネルなら6つのジョブになり、失敗したテキストメッセージはそのテキストメッセージだけをリトライし、メールは決して再送しません。
+`Queue`はすべてのメッセージをその場で組み立ててレンダするので、テンプレートエラーがあれば何もキューに入りません。次に、[キューに入ったメール](mail.md#queueing-mail)と同様に、通知対象とチャンネルの組み合わせごとに1つのジョブをディスパッチします。3人のユーザーと2つのチャンネルなら6つのジョブになり、失敗したテキストメッセージはそのテキストメッセージだけをリトライし、メールは決して再送しません。
 
-`OnConnection`と`OnQueue`を指定しない場合、メールのジョブは`MAIL_QUEUE_CONNECTION`と`MAIL_QUEUE`を、テキストメッセージのジョブは`SMS_QUEUE_CONNECTION`と`SMS_QUEUE`を、Slackとパッケージチャネルのジョブは既定の接続とキューを使います。メールのジョブは[`MAIL_TRIES`と`MAIL_BACKOFF`](mail.md#queueing-mail)にも従います。
+`OnConnection`と`OnQueue`を指定しない場合、メールのジョブは`MAIL_QUEUE_CONNECTION`と`MAIL_QUEUE`を、テキストメッセージのジョブは`SMS_QUEUE_CONNECTION`と`SMS_QUEUE`を、Slackとパッケージチャンネルのジョブは既定の接続とキューを使います。メールのジョブは[`MAIL_TRIES`と`MAIL_BACKOFF`](mail.md#queueing-mail)にも従います。
 
 [データベーストランザクション](database.md#transactions)の内部で通知をキューに入れ、トランザクションの`ctx`を渡すと、Laravelはトランザクションがコミットするまでジョブのディスパッチを待ちます。トランザクションがロールバックすると、キューに入った通知は破棄されるので、保存されなかった変更をユーザーに通知することはありません。`Send`はコミットを待たないので、トランザクション内で送る通知はキューに入れてください。
 
 <a name="on-demand-notifications"></a>
 ### オンデマンド通知
 
-モデルの1つではない相手、たとえば運用チームのメールボックスに通知したいことがあります。`notification.Routes`は、各チャネルの名前をそのチャネル上のアドレスに対応付ける通知対象です。たとえば、データをインポートする[コマンド](console.md)が、インポート完了時に運用チームへ知らせられます。
+モデルの1つではない相手、たとえば運用チームのメールボックスに通知したいことがあります。`notification.Routes`は、各チャンネルの名前をそのチャンネル上のアドレスに対応付ける通知対象です。たとえば、データをインポートする[コマンド](console.md)が、インポート完了時に運用チームへ知らせられます。
 
 ```go
 ops := notification.Routes{
@@ -170,7 +170,7 @@ ops := notification.Routes{
 err := notification.Send(ctx, notifications.ImportFinished{Rows: count}, ops)
 ```
 
-`"mail"`には`mail.Address`を、`"sms"`には電話番号の文字列を、`"slack"`には`slack.Route`を使います。Laravelはルートが名前を挙げていないチャネルをスキップします。オンデマンドで送る通知は、`Messages`の引数として`notification.Routes`を受け取ります。
+`"mail"`には`mail.Address`を、`"sms"`には電話番号の文字列を、`"slack"`には`slack.Route`を使います。Laravelはルートが名前を挙げていないチャンネルをスキップします。オンデマンドで送る通知は、`Messages`の引数として`notification.Routes`を受け取ります。
 
 ```go
 func (n ImportFinished) Messages(ctx context.Context, ops notification.Routes) (notification.Messages, error) {
@@ -182,9 +182,9 @@ func (n ImportFinished) Messages(ctx context.Context, ops notification.Routes) (
 ```
 
 <a name="choosing-channels"></a>
-## 通知対象ごとのチャネル選択
+## 通知対象ごとのチャンネル選択
 
-既定では、通知対象は`Messages`がそのために埋めるすべてのチャネルでメッセージを受け取ります。しかし、個々のユーザーに特定のチャネルへの参加・不参加を選ばせたい、または通知のデータに基づいて使うチャネルを決めたい場合があります。`Messages`は通知対象を受け取るので、その受信者についてチャネルのメッセージを除くことができます。たとえば、usersテーブルに設定ページで構成される`sms_alerts`カラムがあるとします。
+既定では、通知対象は`Messages`がそのために埋めるすべてのチャンネルでメッセージを受け取ります。しかし、個々のユーザーに特定のチャンネルへの参加・不参加を選ばせたい、または通知のデータに基づいて使うチャンネルを決めたい場合があります。`Messages`は通知対象を受け取るので、その受信者についてチャンネルのメッセージを除くことができます。たとえば、usersテーブルに設定ページで構成される`sms_alerts`カラムがあるとします。
 
 ```go
 func (n InvoicePaid) Messages(ctx context.Context, user *models.User) (notification.Messages, error) {
@@ -340,7 +340,7 @@ texts.AssertSent(func(message sms.Message) bool {
 
 多くのチームはデプロイ、支払い、運用上のアラートのためにすでにSlackを監視しているので、通知の配信先として自然です。Laravelはそれらを[Block Kit](https://docs.slack.dev/block-kit)メッセージとして送り、セクション、フィールド、画像、そしてクリックされるとアプリケーションのコードを実行するインタラクティブボタン（たとえば、支払いアラートから請求書を返金する）を含められます。
 
-Slackメッセージは通知の`Channels`内の`slack.Message`です。Slackメッセージは通常1人のユーザーではなくチームのチャネルに送られるので、この例は`*models.Team`に通知します。
+Slackメッセージは通知の`Channels`内の`slack.Message`です。Slackメッセージは通常1人のユーザーではなくチームのチャンネルに送られるので、この例は`*models.Team`に通知します。
 
 ```go
 // notifications/team_invoice_paid.go
@@ -384,7 +384,7 @@ func (n TeamInvoicePaid) Messages(ctx context.Context, team *models.Team) (notif
 }
 ```
 
-送る前に、[Slackアプリをセットアップ](#setting-up-a-slack-app)し、Laravelに[各チームが使うチャネル](#routing-slack-notifications)を伝えてください。
+送る前に、[Slackアプリをセットアップ](#setting-up-a-slack-app)し、Laravelに[各チームが使うチャンネル](#routing-slack-notifications)を伝えてください。
 
 <a name="setting-up-a-slack-app"></a>
 ### Slackアプリのセットアップ
@@ -395,16 +395,16 @@ Slackアプリはメッセージを投稿するボットで、そのトークン
 2. **OAuth & Permissions**を開きます。**Bot Token Scopes**の下で、`chat:write`を追加します。
 3. **Install to Workspace**を選択し、続いて**Allow**をクリックします。
 4. **Bot User OAuth Token**（`xoxb-`で始まる）をコピーして、`SLACK_BOT_TOKEN`に入れます。
-5. 投稿先の各チャネルで`/invite @YourApp`と入力して、アプリをチャネルに招待します。
+5. 投稿先の各チャンネルで`/invite @YourApp`と入力して、アプリをチャンネルに招待します。
 
-招待なしで任意のパブリックチャネルに投稿するには、`chat:write.public`スコープも追加します。プライベートチャネルには常に招待が必要です。
+招待なしで任意のパブリックチャンネルに投稿するには、`chat:write.public`スコープも追加します。プライベートチャンネルには常に招待が必要です。
 
 メッセージにボタンやメニューを含める場合は、[インタラクションの受信](#receiving-interactions)のために`SLACK_SIGNING_SECRET`も設定します。顧客のワークスペースにだけ投稿する場合は、`SLACK_BOT_TOKEN`を未設定のままにして、代わりに[ユーザーのワークスペースへの投稿](#posting-to-your-users-workspaces)に従ってください。
 
 <a name="routing-slack-notifications"></a>
 ### Slack通知のルーティング
 
-通知対象の`SlackRoute`メソッドは`slack.Route`を返し、これがそのSlackメッセージの送り先を表します。teamsテーブルに、チャネルを選んでいないチームでは空になる`slack_channel_id`カラムがあるとします。
+通知対象の`SlackRoute`メソッドは`slack.Route`を返し、これがそのSlackメッセージの送り先を表します。teamsテーブルに、チャンネルを選んでいないチームでは空になる`slack_channel_id`カラムがあるとします。
 
 ```go
 // models/team.go
@@ -413,9 +413,9 @@ func (t Team) SlackRoute() slack.Route {
 }
 ```
 
-ルートの`Channel`はチャネルID（`C0123ABCDEF`）または名前（`#ops`）を受け取ります。誰かがチャネルの名前を変えても機能し続けるので、IDを好んで使ってください。チャネルのIDはSlackのその詳細の下部で確認できます。ユーザーID（`U0123ABCDEF`など）は、Slackアプリの設定で**App Home**の下の**Messages Tab**をオンにすると、そのユーザーとのアプリのダイレクトメッセージに投稿します。
+ルートの`Channel`はチャンネルID（`C0123ABCDEF`）または名前（`#ops`）を受け取ります。誰かがチャンネルの名前を変えても機能し続けるので、IDを好んで使ってください。チャンネルのIDはSlackのその詳細の下部で確認できます。ユーザーID（`U0123ABCDEF`など）は、Slackアプリの設定で**App Home**の下の**Messages Tab**をオンにすると、そのユーザーとのアプリのダイレクトメッセージに投稿します。
 
-ボットトークンを管理したくない場合は、代わりにルートの`Webhook`をSlackの[受信Webフック](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks)のURLに設定します。これにより、顧客はWebフックURLを自分の通知設定に貼り付けられます。各Webフックは作成時に選んだ1つのチャネルに投稿し、常にアプリの名前とアイコンを使います。
+ボットトークンを管理したくない場合は、代わりにルートの`Webhook`をSlackの[受信Webフック](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks)のURLに設定します。これにより、顧客はWebフックURLを自分の通知設定に貼り付けられます。各Webフックは作成時に選んだ1つのチャンネルに投稿し、常にアプリの名前とアイコンを使います。
 
 <a name="writing-slack-messages"></a>
 ### Slackメッセージの作成
@@ -481,9 +481,9 @@ message := slack.Message{
 <a name="text-and-escaping"></a>
 #### テキストとエスケープ
 
-Slackは`&`、`<`、`>`をマークアップとして解釈します。たとえば`<!channel>`はチャネル全体に通知し、`<https://example.com|click>`はリンクです。メッセージのテキスト、セクションのテキスト、セクションのフィールドは`slack.Markdown`で、Laravelはそれをそのまま送るので、コードに書くテキストではSlackの書式（`*bold*`、`_italic_`、`` `code` ``など）を使えます。
+Slackは`&`、`<`、`>`をマークアップとして解釈します。たとえば`<!channel>`はチャンネル全体に通知し、`<https://example.com|click>`はリンクです。メッセージのテキスト、セクションのテキスト、セクションのフィールドは`slack.Markdown`で、Laravelはそれをそのまま送るので、コードに書くテキストではSlackの書式（`*bold*`、`_italic_`、`` `code` ``など）を使えます。
 
-それ以外の場所からのテキスト（顧客の名前など）はエスケープする必要があり、`<!channel>`と名乗る顧客がチャネル全体に通知することはできません。Goは`string`変数を`slack.Markdown`フィールドに入れないので、次の関数でmarkdownを組み立てます。
+それ以外の場所からのテキスト（顧客の名前など）はエスケープする必要があり、`<!channel>`と名乗る顧客がチャンネル全体に通知することはできません。Goは`string`変数を`slack.Markdown`フィールドに入れないので、次の関数でmarkdownを組み立てます。
 
 | 関数 | 返すもの |
 | --- | --- |
@@ -509,7 +509,7 @@ text := slack.Markdownf(
 <a name="message-options"></a>
 #### メッセージのオプション
 
-ブロックの他に、メッセージにはスレッドとリンクプレビュー用のフィールドがあります。メッセージのタイムスタンプを`Thread`に設定するとそのスレッド内で返信し、`ReplyBroadcast`で返信をチャネルにも表示し、`HideLinkPreviews`または`HideMediaPreviews`でSlackの自動プレビューをオフにします。
+ブロックの他に、メッセージにはスレッドとリンクプレビュー用のフィールドがあります。メッセージのタイムスタンプを`Thread`に設定するとそのスレッド内で返信し、`ReplyBroadcast`で返信をチャンネルにも表示し、`HideLinkPreviews`または`HideMediaPreviews`でSlackの自動プレビューをオフにします。
 
 別の名前やアイコン（たとえばロケット付きの"Deploy bot"）で投稿するには、`Username`、および`IconEmoji`または`IconURL`を設定します。これらのフィールドには`chat:write.customize`スコープが必要で、Webフックはそれらを無視します。
 
@@ -646,7 +646,7 @@ func (IssueRefund) ActionName() string { return "app/actions.Refund" }
 <a name="replying-to-the-user"></a>
 #### ユーザーへの返信
 
-誰かがボタンをクリックした後、その人は何が起きたかを知りたがります。上の`Refund`アクションは2つの方法でそれを行います。その人が請求書を返金する権限を持たない場合、`Reply`を呼び、その人にしか見えないメッセージを送ります。返金が完了した場合は`Update`を呼び、ボタンを含む元のメッセージを置き換えるので、チャネル全体が結果を見ます。
+誰かがボタンをクリックした後、その人は何が起きたかを知りたがります。上の`Refund`アクションは2つの方法でそれを行います。その人が請求書を返金する権限を持たない場合、`Reply`を呼び、その人にしか見えないメッセージを送ります。返金が完了した場合は`Update`を呼び、ボタンを含む元のメッセージを置き換えるので、チャンネル全体が結果を見ます。
 
 `Refund`はどちらのメソッドにもテキストだけを渡しますが、`slack.Message`はブロックも持てます。
 
@@ -682,20 +682,20 @@ Slackには他のメニューもあります。
 | --- | --- |
 | `slack.Overflow` | 最大5個の`Options`を持つコンパクトな"⋯"ボタン。`Select`のものと同じように記述する |
 | `slack.UsersSelect` | ワークスペースのユーザー。`Handle`で`interaction.SelectedUser`から選ばれたユーザーのIDを読む。 |
-| `slack.ConversationsSelect` | ワークスペースのチャネルと会話。`Handle`で`interaction.SelectedConversation`から選ばれたもののIDを読む。 |
+| `slack.ConversationsSelect` | ワークスペースのチャンネルと会話。`Handle`で`interaction.SelectedConversation`から選ばれたもののIDを読む。 |
 
 `UsersSelect`と`ConversationsSelect`はそれぞれ1つの`Action`を受け取り、選択が行われた後に実行されます。
 
 <a name="posting-to-your-users-workspaces"></a>
 ### ユーザーのワークスペースへの投稿
 
-顧客に通知するプラットフォーム（たとえば各チームのチャネルにデプロイメッセージを投稿する）は、各顧客のワークスペースにアプリを必要とします。各顧客はSlackのOAuthフローを通じてアプリを追加し、それによりアプリケーションはそのワークスペース用のボットトークンを得ます。
+顧客に通知するプラットフォーム（たとえば各チームのチャンネルにデプロイメッセージを投稿する）は、各顧客のワークスペースにアプリを必要とします。各顧客はSlackのOAuthフローを通じてアプリを追加し、それによりアプリケーションはそのワークスペース用のボットトークンを得ます。
 
 <a name="distributing-your-app"></a>
 #### アプリの配布
 
 1. アプリの設定で、**OAuth & Permissions**を開きます。**Redirect URLs**の下に、コールバックURL、たとえば`https://example.com/slack/callback`を追加します。HTTPSを使う必要があります。
-2. アプリが必要とするボットトークンスコープ、たとえば`chat:write`と`incoming-webhook`を追加します。`incoming-webhook`があると、アプリを追加する人がSlackの同意画面でチャネルを選びます。
+2. アプリが必要とするボットトークンスコープ、たとえば`chat:write`と`incoming-webhook`を追加します。`incoming-webhook`があると、アプリを追加する人がSlackの同意画面でチャンネルを選びます。
 3. **Manage Distribution**を開き、公開配布を有効にします。これで他のワークスペースはSlack Marketplaceに掲載されていなくてもアプリを追加できます。
 4. **Basic Information**から**Client ID**と**Client Secret**をコピーし、`.env`ファイルに追加します。
 
@@ -725,7 +725,7 @@ type Team struct {
 }
 ```
 
-`slack.AuthorizeURL`は、クライアントID、スコープ、stateを含むSlackの同意画面のアドレスを返します。顧客がアプリを許可した後、`slack.Install`はSlackが送り返したコードを、ワークスペースのボットトークンと顧客が選んだチャネルと交換します。コールバックはその両方をチームに保存します。
+`slack.AuthorizeURL`は、クライアントID、スコープ、stateを含むSlackの同意画面のアドレスを返します。顧客がアプリを許可した後、`slack.Install`はSlackが送り返したコードを、ワークスペースのボットトークンと顧客が選んだチャンネルと交換します。コールバックはその両方をチームに保存します。
 
 ```go
 // handlers/slackapp/slackapp.go
@@ -827,17 +827,17 @@ func (t Team) SlackRoute() slack.Route {
 
 あなたのアプリを追加していないチームは空のルートを受け取るので、そのチームはSlackメッセージを受け取りません。
 
-チームは後で別のチャネルにメッセージを欲しがることがよくあります。設定ページで選ぶチャネルなどです。代わりにそのチャネルのIDを`slack_channel_id`に保存し、チームに`/invite @YourApp`でチャネルへのアプリの招待を依頼してください。アプリが`chat:write.public`スコープを持つ場合、パブリックチャネルに招待は不要です。
+チームは後で別のチャンネルにメッセージを欲しがることがよくあります。設定ページで選ぶチャンネルなどです。代わりにそのチャンネルのIDを`slack_channel_id`に保存し、チームに`/invite @YourApp`でチャンネルへのアプリの招待を依頼してください。アプリが`chat:write.public`スコープを持つ場合、パブリックチャンネルに招待は不要です。
 
 <a name="package-channels"></a>
-## パッケージチャネル
+## パッケージチャンネル
 
-ユーザーはLaravelにチャネルのない場所、たとえばDiscordでの通知を欲しがることがあります。パッケージがそのチャネルを追加でき、通知はそのメッセージをメールやテキストメッセージの隣に組み立てます。
+ユーザーはLaravelにチャンネルのない場所、たとえばDiscordでの通知を欲しがることがあります。パッケージがそのチャンネルを追加でき、通知はそのメッセージをメールやテキストメッセージの隣に組み立てます。
 
 <a name="sending-through-a-package-channel"></a>
-### パッケージチャネル経由で送信する
+### パッケージチャンネル経由で送信する
 
-パッケージチャネル経由で送るには、そのチャネルのメッセージを通知の`Channels`に追加します。Laravelはメッセージの型でチャネルを見つけます。たとえば、`github.com/example/discord`パッケージが、`discord.Message`をWebフックURLへ送るチャネルを提供しているとします。
+パッケージチャンネル経由で送るには、そのチャンネルのメッセージを通知の`Channels`に追加します。Laravelはメッセージの型でチャンネルを見つけます。たとえば、`github.com/example/discord`パッケージが、`discord.Message`をWebフックURLへ送るチャンネルを提供しているとします。
 
 ```go
 func (n InvoicePaid) Messages(ctx context.Context, user *models.User) (notification.Messages, error) {
@@ -863,12 +863,12 @@ func (u User) DiscordWebhookURL() string {
 }
 ```
 
-組み込みのチャネルと同様に、`DiscordWebhookURL`がURLを返す限りユーザーはDiscordメッセージを受け取ります。ユーザーに[チャネルを選ばせる](#choosing-channels)には、オフにしたユーザーについて`Channels`からDiscordメッセージを除きます。
+組み込みのチャンネルと同様に、`DiscordWebhookURL`がURLを返す限りユーザーはDiscordメッセージを受け取ります。ユーザーに[チャンネルを選ばせる](#choosing-channels)には、オフにしたユーザーについて`Channels`からDiscordメッセージを除きます。
 
 <a name="writing-a-channel"></a>
-### チャネルの作成
+### チャンネルの作成
 
-チャネルは、名前、通知対象がそのルートを提供するために実装するメソッド、および1つのメッセージを1つのルートへ送り、プロバイダがメッセージを受け入れたら返す関数を持ちます。`notification.NewChannel`はこれら3つの部品からチャネルを組み立てます。これはパッケージが提供するDiscordチャネルで、各メッセージをLaravelの[HTTPクライアント](http-client.md)で投稿します。
+チャンネルは、名前、通知対象がそのルートを提供するために実装するメソッド、および1つのメッセージを1つのルートへ送り、プロバイダがメッセージを受け入れたら返す関数を持ちます。`notification.NewChannel`はこれら3つの部品からチャンネルを組み立てます。これはパッケージが提供するDiscordチャンネルで、各メッセージをLaravelの[HTTPクライアント](http-client.md)で投稿します。
 
 ```go
 // discordパッケージはLaravel通知をDiscordウェブフックへ送る
@@ -911,15 +911,15 @@ func send(ctx context.Context, webhookURL string, message Message) error {
 }
 ```
 
-送信関数の引数の型がチャネルのルートとメッセージの型になります。キューに入ったジョブは両方をJSONとして保存するので、文字列や`json`タグ付きの構造体がそうであるように、JSONにエンコードでき、元に戻してデコードできる必要があります。送信関数はワーカまたは送信者の`ctx`を受け取るので、設定やアプリケーションのサービス（たとえばAPIトークン）を読めます。
+送信関数の引数の型がチャンネルのルートとメッセージの型になります。キューに入ったジョブは両方をJSONとして保存するので、文字列や`json`タグ付きの構造体がそうであるように、JSONにエンコードでき、元に戻してデコードできる必要があります。送信関数はワーカまたは送信者の`ctx`を受け取るので、設定やアプリケーションのサービス（たとえばAPIトークン）を読めます。
 
 メッセージ型が`Message`のように`Validate() error`メソッドを持つ場合、Laravelは通知がメッセージを組み立てるときに各メッセージでそれを呼びます。プロバイダが拒否するメッセージは、キューワーカ上ではなく、それを送るコードやテストの中で失敗します。Discordの2,000文字のようにプロバイダが文書化している制限に使ってください。
 
-送信関数が失敗すると、エラーがtrueを返す`Permanent() bool`メソッドを持たない限り、キューに入ったジョブは再試行されます。削除されたWebフックの`404`に対して`EnsureSuccessful`が返すエラーはすでにそのメソッドを持つので、上のDiscordチャネルは独自のコードなしで再試行を停止します。
+送信関数が失敗すると、エラーがtrueを返す`Permanent() bool`メソッドを持たない限り、キューに入ったジョブは再試行されます。削除されたWebフックの`404`に対して`EnsureSuccessful`が返すエラーはすでにそのメソッドを持つので、上のDiscordチャンネルは独自のコードなしで再試行を停止します。
 
-パッケージチャネル用に通知をキューに入れるとき、Laravelはそのチャネルの名前（ここでは`"discord"`）をキューに入ったジョブに記録し、ワーカがどのチャネルの送信関数を呼ぶべきかを知れるようにします。パッケージが使用された後は名前を同じに保ち、すでにキューにあるジョブが実行され続けるようにしてください。
+パッケージチャンネル用に通知をキューに入れるとき、Laravelはそのチャンネルの名前（ここでは`"discord"`）をキューに入ったジョブに記録し、ワーカがどのチャンネルの送信関数を呼ぶべきかを知れるようにします。パッケージが使用された後は名前を同じに保ち、すでにキューにあるジョブが実行され続けるようにしてください。
 
-パッケージはその`Register`メソッドでチャネルを登録し、パッケージをインストールするすべてのアプリケーションがそれを通じて送信できるようになります。
+パッケージはその`Register`メソッドでチャンネルを登録し、パッケージをインストールするすべてのアプリケーションがそれを通じて送信できるようになります。
 
 ```go
 func (p *Package) Register(app *laravel.Registrar) error {
@@ -929,7 +929,7 @@ func (p *Package) Register(app *laravel.Registrar) error {
 }
 ```
 
-代わりに自分のアプリケーション内でチャネルを書く場合は、`bootstrap/app.go`のアプリケーションのオプションに列挙します（`NotificationChannels: []notification.Channel{discord.Channel}`）。2つのチャネルが名前またはメッセージ型を共有すると、アプリケーションは起動に失敗します。
+代わりに自分のアプリケーション内でチャンネルを書く場合は、`bootstrap/app.go`のアプリケーションのオプションに列挙します（`NotificationChannels: []notification.Channel{discord.Channel}`）。2つのチャンネルが名前またはメッセージ型を共有すると、アプリケーションは起動に失敗します。
 
 <a name="testing"></a>
 ## テスト
@@ -973,7 +973,7 @@ func TestPayingAnInvoiceNotifiesTheCustomer(t *testing.T) {
 }
 ```
 
-関数は`notificationtest.Sent`を受け取ります。その`Notification`フィールドは元の通知で、その`Queued`フィールドはキューに入れられたかすぐに送られたかを示します。各チャネルのメッセージも、以下のセクションが示すように利用できます。
+関数は`notificationtest.Sent`を受け取ります。その`Notification`フィールドは元の通知で、その`Queued`フィールドはキューに入れられたかすぐに送られたかを示します。各チャンネルのメッセージも、以下のセクションが示すように利用できます。
 
 フェイクのアサーションは通知の型を受け取ります。`AssertSent`と`AssertSentTo`は、各`notificationtest.Sent`を受け取る任意の関数も受け取り、それを渡すとGoがその型を推論します。上の例がそうしています。渡さない場合は、型を名指しします: `sent.AssertSentTo[notifications.InvoicePaid](&customer)`。
 
@@ -1062,9 +1062,9 @@ func TestOnlyAdminsCanRefundInvoices(t *testing.T) {
 ```
 
 <a name="testing-package-channels"></a>
-### パッケージチャネル
+### パッケージチャンネル
 
-パッケージチャネルも同じように機能します。パッケージが定義するメッセージ型で`Message`を呼びます。
+パッケージチャンネルも同じように機能します。パッケージが定義するメッセージ型で`Message`を呼びます。
 
 ```go
 sent.AssertSentTo(&customer, func(paid notificationtest.Sent[notifications.InvoicePaid]) bool {

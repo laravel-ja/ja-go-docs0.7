@@ -509,7 +509,7 @@ func Channels(channel *routing.Channels) {
 }
 ```
 
-チャネルが型付きユーザーモデルなしで認証する場合（アプリケーションのユーザー型を知らない再利用可能なパッケージや署名付きトークンなど）は、`func(r *web.Request)`シグネチャを保ち、ゲスト確認をコールバックに任せる`channel.PrivateRequest`または`channel.PresenceRequest`に切り替えてください。
+チャンネルが型付きユーザーモデルなしで認証する場合（アプリケーションのユーザー型を知らない再利用可能なパッケージや署名付きトークンなど）は、`func(r *web.Request)`シグネチャを保ち、ゲスト確認をコールバックに任せる`channel.PrivateRequest`または`channel.PresenceRequest`に切り替えてください。
 
 ---
 
