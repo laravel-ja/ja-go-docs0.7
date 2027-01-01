@@ -1,37 +1,37 @@
-# Events
+# イベント
 
-- [Introduction](#introduction)
-- [Defining events](#defining-events)
-- [Defining listeners](#defining-listeners)
-    - [Registering listeners](#registering-listeners)
-    - [Listening for several events](#listening-for-several-events)
-    - [Listeners from packages](#listeners-from-packages)
-    - [Listing listeners](#listing-listeners)
-- [Dispatching events](#dispatching-events)
-    - [Failures](#failures)
-    - [Dispatching in the background](#dispatching-in-the-background)
-- [Queued listeners](#queued-listeners)
-    - [Queue options](#queue-options)
-    - [Job methods](#job-methods)
-    - [Debouncing listeners](#debouncing-listeners)
-- [Database transactions](#database-transactions)
-    - [Running listeners in the transaction](#running-listeners-in-the-transaction)
-- [Testing events](#testing-events)
-    - [Faking selected events](#faking-selected-events)
-    - [Testing a listener](#testing-a-listener)
-    - [Testing queued listeners](#testing-queued-listeners)
+- [イントロダクション](#introduction)
+- [イベントの定義](#defining-events)
+- [リスナの定義](#defining-listeners)
+    - [リスナの登録](#registering-listeners)
+    - [複数のイベントをリッスン](#listening-for-several-events)
+    - [パッケージからのリスナ](#listeners-from-packages)
+    - [リスナの一覧](#listing-listeners)
+- [イベントのディスパッチ](#dispatching-events)
+    - [失敗](#failures)
+    - [バックグラウンドでディスパッチする](#dispatching-in-the-background)
+- [キューに入れたリスナ](#queued-listeners)
+    - [キューオプション](#queue-options)
+    - [ジョブのメソッド](#job-methods)
+    - [リスナのデバウンス](#debouncing-listeners)
+- [データベーストランザクション](#database-transactions)
+    - [トランザクション内でリスナを実行する](#running-listeners-in-the-transaction)
+- [イベントのテスト](#testing-events)
+    - [選択したイベントのフェイク](#faking-selected-events)
+    - [リスナのテスト](#testing-a-listener)
+    - [キューに入れたリスナのテスト](#testing-queued-listeners)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Events let you decouple the parts of your application, so a single action can trigger several side effects. When a customer places an order, you may want to email a receipt, record an audit log entry, and notify the warehouse. Rather than growing your order code with every new step, dispatch an `OrderPlaced` event and let independent listeners react to it.
+イベントを使うと、アプリケーションの各部分を分離できるので、1つのアクションが複数の副作用を引き起こせます。顧客が注文したとき、領収書をメールで送り、監査ログのエントリを記録し、倉庫に通知したいかもしれません。新しい手順が増えるたびに注文のコードを肥大化させる代わりに、`OrderPlaced`イベントをディスパッチし、独立したリスナに反応させましょう。
 
-An event is a plain Go struct, and a listener is a function that takes a context and an event. You list your listeners in `listeners.All`, and your code dispatches events with `event.Dispatch`. Models also dispatch [model events](models.md#events) when you create, update, or delete them, and [broadcasting](broadcasting.md) lets you push events to the browser over WebSockets.
+イベントは素のGo構造体で、リスナはコンテキストとイベントを受け取る関数です。リスナは`listeners.All`に列挙し、コードは`event.Dispatch`でイベントをディスパッチします。モデルも作成、更新、削除のときに[モデルイベント](models.md#events)をディスパッチし、[ブロードキャスト](broadcasting.md)を使うとWebSocketでイベントをブラウザにプッシュできます。
 
 <a name="defining-events"></a>
-## Defining events
+## イベントの定義
 
-An event is a struct that holds what its listeners need to know. You may keep your events in an `events` package:
+イベントは、リスナが知る必要があるデータを保持する構造体です。イベントは`events`パッケージに置くとよいでしょう。
 
 ```go
 // events/order_placed.go
@@ -44,12 +44,12 @@ type OrderPlaced struct {
 }
 ```
 
-An event needs no methods or tags. Copy the IDs and values your listeners need into the event, rather than the `*web.Request`, so the listeners also work when a command or a test dispatches the event.
+イベントにメソッドやタグは不要です。リスナが必要とするIDや値は`*web.Request`ではなくイベントにコピーしてください。そうすれば、コマンドやテストがイベントをディスパッチしたときにもリスナが動作します。
 
 <a name="defining-listeners"></a>
-## Defining listeners
+## リスナの定義
 
-A listener is a function that takes a `context.Context` and an event, and returns an `error`. New applications keep listeners in the `listeners` package. For example, this listener emails an `OrderReceipt` [mailable](mail.md#writing-mailables) to the customer:
+リスナは`context.Context`とイベントを受け取り、`error`を返す関数です。新しいアプリケーションはリスナを`listeners`パッケージに置きます。たとえば、このリスナは`OrderReceipt`[Mailable](mail.md#writing-mailables)を顧客にメールで送ります。
 
 ```go
 // listeners/send_receipt.go
@@ -71,12 +71,12 @@ func SendReceipt(ctx context.Context, e events.OrderPlaced) error {
 }
 ```
 
-The listener reaches the rest of your application through its `ctx`, as a handler does through `r`. Queries and model writes with `ctx` run on your database, `config.From(ctx)` returns your configuration, and [`services.From(ctx)`](services.md) returns your own services, like a payment provider's client. The listener receives the context that the event was dispatched with, so during a request, [`auth.User`](authentication.md#retrieving-the-logged-in-user) returns the logged-in user.
+リスナは`ctx`を通じてアプリケーションの残りの部分に到達します。ハンドラが`r`を通じて行うのと同じです。`ctx`を伴うクエリやモデルの書き込みはデータベース上で実行され、`config.From(ctx)`は設定を返し、[`services.From(ctx)`](services.md)は独自のサービス（支払いプロバイダのクライアントなど）を返します。リスナはイベントがディスパッチされたときのコンテキストを受け取るので、リクエスト中は[`auth.User`](authentication.md#retrieving-the-logged-in-user)がログイン済みユーザーを返します。
 
 <a name="registering-listeners"></a>
-### Registering listeners
+### リスナの登録
 
-A listener runs only once you register it. New applications list their listeners in `listeners.All`, which `bootstrap.Options` passes to the application. Wrap each function in `laravel.Listen`, which takes the event's type from the function's second argument:
+リスナは登録して初めて実行されます。新しいアプリケーションはリスナを`listeners.All`に列挙し、`bootstrap.Options`がそれをアプリケーションに渡します。各関数を`laravel.Listen`で包みます。これは関数の第2引数からイベントの型を取得します。
 
 ```go
 // listeners/listeners.go
@@ -90,12 +90,12 @@ var All = []laravel.Listener{
 }
 ```
 
-An event may have any number of listeners. They run one after another, in the order you list them.
+1つのイベントには任意の数のリスナを登録できます。リスナは列挙した順に1つずつ実行されます。
 
 <a name="listening-for-several-events"></a>
-### Listening for several events
+### 複数のイベントをリッスン
 
-Sometimes one listener should react to several kinds of events, such as recording an audit entry for every change a user makes. When a listener's event type is an interface, the listener receives every event that implements the interface. For example, if each of your auditable events has an `AuditEntry` method, one listener can record all of them:
+ユーザーが行うすべての変更について監査エントリを記録する場合など、1つのリスナが複数の種類のイベントに反応すべきことがあります。リスナのイベント型がインターフェイスの場合、リスナはそのインターフェイスを実装するすべてのイベントを受け取ります。たとえば、監査対象の各イベントが`AuditEntry`メソッドを持つなら、1つのリスナでそれらすべてを記録できます。
 
 ```go
 // listeners/record_audit_entry.go
@@ -116,12 +116,12 @@ func RecordAuditEntry(ctx context.Context, e Auditable) error {
 }
 ```
 
-A listener of `any` receives every event your application dispatches.
+`any`のリスナは、アプリケーションがディスパッチするすべてのイベントを受け取ります。
 
 <a name="listeners-from-packages"></a>
-### Listeners from packages
+### パッケージからのリスナ
 
-A [package](packages.md) may react to your application's events too (sending a quote to each new user, for example). A package registers its listeners in its `Register` method with `app.Listeners`:
+[パッケージ](packages.md)もアプリケーションのイベントに反応できます（たとえば、新しいユーザーごとに見積を送る）。パッケージは`Register`メソッドの中で`app.Listeners`を使ってリスナを登録します。
 
 ```go
 func (q *Quotes) Register(app *laravel.Registrar) error {
@@ -131,29 +131,29 @@ func (q *Quotes) Register(app *laravel.Registrar) error {
 }
 ```
 
-A package's listeners run before the application's own listeners of the same event.
+パッケージのリスナは、同じイベントのアプリケーション自身のリスナより先に実行されます。
 
 <a name="listing-listeners"></a>
-### Listing listeners
+### リスナの一覧
 
-The `event:list` [console command](console.md) lists every registered listener under its event, in the order the listeners run. It marks listeners that run [at dispatch](#running-listeners-in-the-transaction) and [queued listeners](#queued-listeners):
+`event:list`[コンソールコマンド](console.md)は、登録されたすべてのリスナをイベントの下に、実行される順で一覧表示します。[ディスパッチ時](#running-listeners-in-the-transaction)に実行されるリスナと[キューに入れたリスナ](#queued-listeners)には印を付けます。
 
 ```shell
 laravel event:list
 ```
 
-Names are shortened to their package and symbol names. Pass `-vv` to show full paths, `--event` to show only events whose name contains some text, or `--json` to print the listeners as JSON:
+名前はパッケージ名とシンボル名に短縮されます。`-vv`を渡すと完全なパスを表示し、`--event`を渡すと名前に指定のテキストを含むイベントだけを表示し、`--json`を渡すとリスナをJSONで出力します。
 
 ```shell
 laravel event:list --event=OrderPlaced
 ```
 
-A listener that appears twice runs twice, which `event:list` makes easy to spot.
+同じリスナが2回現れると2回実行されますが、`event:list`を使えばそれに気付きやすくなります。
 
 <a name="dispatching-events"></a>
-## Dispatching events
+## イベントのディスパッチ
 
-To notify an event's listeners, pass the event to `event.Dispatch` with a context. For example, given an `Order` [model](models.md), this function creates an order and dispatches `OrderPlaced`:
+イベントのリスナに通知するには、コンテキストと一緒にイベントを`event.Dispatch`に渡します。たとえば、`Order`[モデル](models.md)があるとき、次の関数は注文を作成し、`OrderPlaced`をディスパッチします。
 
 ```go
 // store/orders.go
@@ -185,20 +185,20 @@ func PlaceOrder(ctx context.Context, customer models.User, total int64) (models.
 }
 ```
 
-`Dispatch` runs the event's listeners one after another and returns once they've all finished. A handler calls `PlaceOrder` with `r`, which is a `context.Context`, and a [command](console.md) or a job passes the `ctx` it received.
+`Dispatch`はイベントのリスナを1つずつ実行し、すべて終わると返ります。ハンドラは`r`（`context.Context`）を渡して`PlaceOrder`を呼び、[コマンド](console.md)やジョブは受け取った`ctx`を渡します。
 
-If you need to load an order's line items only for its listeners, you may use `event.HasListeners` to skip the query when no listeners are registered:
+注文の明細をリスナのためだけに読み込む必要がある場合は、`event.HasListeners`を使って、リスナが登録されていないときにクエリをスキップできます。
 
 ```go
 if event.HasListeners[events.OrderPlaced](ctx) {
-	// Load the line items...
+	// 明細を読み込む
 }
 ```
 
 <a name="failures"></a>
-### Failures
+### 失敗
 
-If a listener returns an error, the event's remaining listeners don't run, and `Dispatch` returns that error. A handler that passes the error to `web.Fail` responds with an [error response](errors.md). The order is already saved, so to keep a failing listener from failing the request, report the error with `laravel.Report` instead of returning it:
+リスナがエラーを返すと、そのイベントの残りのリスナは実行されず、`Dispatch`はそのエラーを返します。エラーを`web.Fail`に渡すハンドラは[エラーレスポンス](errors.md)で応答します。注文はすでに保存されているので、失敗したリスナでリクエストを失敗させないためには、エラーを返す代わりに`laravel.Report`で報告します。
 
 ```go
 err := event.Dispatch(ctx, events.OrderPlaced{
@@ -213,12 +213,12 @@ if err != nil {
 return order, nil
 ```
 
-Inside a [database transaction](#database-transactions), listeners run after the transaction commits, so `db.Transaction` reports their errors instead.
+[データベーストランザクション](#database-transactions)の中では、リスナはトランザクションがコミットされた後に実行されるので、代わりに`db.Transaction`がリスナのエラーを報告します。
 
 <a name="dispatching-in-the-background"></a>
-### Dispatching in the background
+### バックグラウンドでディスパッチする
 
-When the caller doesn't need to wait for the listeners (like one that pings an analytics service), dispatch the event as [background work](context.md#background-work). `laravel.Background` runs the dispatch in a goroutine of its own and returns at once:
+呼び出し元がリスナを待つ必要がない場合（分析サービスにpingを送るだけの場合など）は、イベントを[バックグラウンド処理](context.md#background-work)としてディスパッチします。`laravel.Background`はディスパッチを独自のゴルーチンで実行し、すぐに返ります。
 
 ```go
 placed := events.OrderPlaced{OrderID: order.ID, Email: customer.Email, Total: total}
@@ -228,15 +228,15 @@ laravel.Background(ctx, func(ctx context.Context) error {
 })
 ```
 
-In a handler, call `r.Background` with the same function. Because nobody waits for the listeners, Laravel [reports](errors.md#reporting-errors) their errors. Inside a [database transaction](#database-transactions), the background work starts only after the transaction commits, and a rollback discards it. When the server [shuts down](lifecycle.md#shutting-down), it waits for background work up to `SERVER_SHUTDOWN_TIMEOUT`.
+ハンドラでは、同じ関数を`r.Background`で呼びます。誰もリスナを待たないので、Laravelはリスナのエラーを[報告](errors.md#reporting-errors)します。[データベーストランザクション](#database-transactions)の中では、バックグラウンド処理はトランザクションがコミットされた後にだけ始まり、ロールバックすると破棄されます。サーバが[シャットダウン](lifecycle.md#shutting-down)するとき、`SERVER_SHUTDOWN_TIMEOUT`までバックグラウンド処理を待ちます。
 
 > [!WARNING]
-> Background work is kept only in memory and isn't retried, so a crash or restart can lose it. For work that must complete reliably, use a [queued listener](#queued-listeners).
+> バックグラウンド処理はメモリ内にしか保持されず、リトライもされないので、クラッシュや再起動で失われることがあります。確実に完了する必要がある作業には、[キューに入れたリスナ](#queued-listeners)を使ってください。
 
 <a name="queued-listeners"></a>
-## Queued listeners
+## キューに入れたリスナ
 
-When a listener performs slow work, such as sending an email or calling another service, run it on your [queue](queues.md) instead. The queue stores the work until a worker runs it, so a queued listener has two parts: a [job](queues.md#creating-jobs), whose fields hold what the work needs and whose `Handle` method does the work, and a function that builds the job from the event. For example, this queued listener replaces the `SendReceipt` function from [Defining listeners](#defining-listeners):
+リスナがメールの送信や別のサービスの呼び出しなど遅い作業を行う場合は、代わりに[キュー](queues.md)で実行します。キューはワーカが実行するまで作業を保存するので、キューに入れたリスナには2つの部分があります。作業に必要なデータをフィールドに保持し、実際の作業を`Handle`メソッドで行う[ジョブ](queues.md#creating-jobs)と、イベントからそのジョブを組み立てる関数です。たとえば、次のキューに入れたリスナは、[リスナの定義](#defining-listeners)の`SendReceipt`関数に置き換わるものです。
 
 ```go
 // listeners/send_receipt.go
@@ -267,7 +267,7 @@ func (j SendReceipt) Handle(ctx context.Context) error {
 }
 ```
 
-Register the listener with `laravel.ListenQueued`, which takes the event's type from the function's argument:
+リスナは`laravel.ListenQueued`で登録します。これは関数の引数からイベントの型を取得します。
 
 ```go
 var All = []laravel.Listener{
@@ -275,14 +275,14 @@ var All = []laravel.Listener{
 }
 ```
 
-Dispatching `OrderPlaced` now pushes a `SendReceipt` job, so a [queue worker](queues.md#running-the-worker) runs the listener's work, while the event's other listeners still run in the dispatch. Laravel adds the job type of each queued listener to your queue's jobs, so you don't list it in `jobs.All`. Inside a database transaction, the job is pushed only after the transaction commits, like any [queued job](queues.md#jobs-and-database-transactions).
+`OrderPlaced`をディスパッチすると`SendReceipt`ジョブがプッシュされるので、[キューワーカ](queues.md#running-the-worker)がリスナの作業を実行します。一方、イベントの他のリスナはディスパッチの中で従来どおり実行されます。Laravelはキューに入れた各リスナのジョブ型をキューのジョブに追加するので、`jobs.All`に列挙する必要はありません。データベーストランザクションの中では、他の[キューに入れたジョブ](queues.md#jobs-and-database-transactions)と同様に、ジョブはトランザクションがコミットされた後にだけプッシュされます。
 
-The job is an ordinary job, so its `Handle` may [release, delete, or fail](queues.md#releasing-deleting-and-failing) its run. The queue stores the job's fields as JSON, so copy the IDs and values the work needs out of the event, as `QueueReceipt` does. A job field may also hold a [model](queues.md#models-in-jobs), which the worker reads from the database again before `Handle` runs. If the model's row has been deleted by then, the worker deletes the job without running it, unless the job's options set `FailWhenMissingModels`.
+このジョブは普通のジョブなので、その`Handle`は実行を[リリース、削除、または失敗](queues.md#releasing-deleting-and-failing)させられます。キューはジョブのフィールドをJSONとして保存するので、`QueueReceipt`がしているように、作業に必要なIDや値をイベントからコピーします。ジョブのフィールドは[モデル](queues.md#models-in-jobs)も保持でき、ワーカは`Handle`が実行される前にデータベースからモデルを読み直します。その時点でモデルの行が削除されていた場合、ジョブのオプションで`FailWhenMissingModels`が設定されていない限り、ワーカはジョブを実行せずに削除します。
 
 <a name="queue-options"></a>
-### Queue options
+### キューオプション
 
-A receipt email might belong on an `emails` queue and get a few retries in case your mail provider is down. Give the job a `JobOptions` method to choose its queue, tries, backoff, and timeout, as for [any job](queues.md#job-options):
+領収書のメールは`emails`キューに載せるべきで、メールプロバイダが停止している場合に備えて数回リトライしたいかもしれません。ジョブに`JobOptions`メソッドを与えて、[他のジョブ](queues.md#job-options)と同様にキュー、試行回数、バックオフ、タイムアウトを選びます。
 
 ```go
 func (SendReceipt) JobOptions() queue.Options {
@@ -294,29 +294,29 @@ func (SendReceipt) JobOptions() queue.Options {
 }
 ```
 
-To push the job to another connection, or to delay it, call `Connection` and `Delay` on the listener when you register it in `listeners.All`:
+別の接続にジョブをプッシュしたり、遅延したりするには、`listeners.All`で登録するときにリスナの`Connection`と`Delay`を呼びます。
 
 ```go
 laravel.ListenQueued(QueueReceipt).Connection("redis").Delay(10 * time.Minute)
 ```
 
-The queue stores the job under its type's name (`app/listeners.SendReceipt`, for example). Before you rename or move a queued listener whose jobs may still be waiting, give the job a [`JobName`](queues.md#job-names) method that returns the old name.
+キューはジョブをその型の名前（たとえば`app/listeners.SendReceipt`）で保存します。ジョブがまだ待っている可能性があるキューに入れたリスナの名前を変更したり移動したりする前に、古い名前を返す[`JobName`](queues.md#job-names)メソッドをジョブに定義してください。
 
 <a name="job-methods"></a>
-### Job methods
+### ジョブのメソッド
 
-When a queued listener needs more than `Handle`, give its job any of the optional methods below `Handle` in this table:
+キューに入れたリスナが`Handle`以外を必要とする場合は、そのジョブに次の表にある`Handle`以外の任意のメソッドを定義します。
 
-| Method | Purpose |
+| メソッド | 目的 |
 | --- | --- |
-| `Handle(ctx) error` | Runs the listener's work on the worker. |
-| `Failed(ctx, err) error` | Cleans up when the job [fails for good](queues.md#handling-failures). |
-| `ShouldQueue() bool` | Returns `false` to skip pushing the job for this event. |
-| `JobOptions() queue.Options` | Chooses the job's queue, tries, backoff, timeout, and [debouncing](#debouncing-listeners). |
-| `Middleware() []queue.Middleware` | Returns [job middleware](queues.md#job-middleware) that wraps `Handle`. |
-| `DebounceID() string` | Groups [debounced](#debouncing-listeners) runs. |
+| `Handle(ctx) error` | ワーカ上でリスナの作業を実行する。 |
+| `Failed(ctx, err) error` | ジョブが[完全に失敗](queues.md#handling-failures)したときに後片付けをする。 |
+| `ShouldQueue() bool` | `false`を返すと、このイベントでジョブをプッシュしない。 |
+| `JobOptions() queue.Options` | ジョブのキュー、試行回数、バックオフ、タイムアウト、[デバウンス](#debouncing-listeners)を選ぶ。 |
+| `Middleware() []queue.Middleware` | `Handle`を包む[ジョブミドルウェア](queues.md#job-middleware)を返す。 |
+| `DebounceID() string` | [デバウンス](#debouncing-listeners)された実行をグループ化する。 |
 
-For example, this listener awards a gift card for orders of $50 or more (`Total` is in cents), and logs a warning if every try fails:
+たとえば、次のリスナは50ドル以上の注文にギフトカードを付与し（`Total`はセント単位）、すべての試行が失敗したら警告をログに記録します。
 
 ```go
 // listeners/reward_gift_card.go
@@ -361,12 +361,12 @@ func (j RewardGiftCard) Failed(ctx context.Context, err error) error {
 }
 ```
 
-`ShouldQueue` runs before the job is pushed, so a skipped event never reaches the queue.
+`ShouldQueue`はジョブがプッシュされる前に実行されるので、スキップされたイベントはキューに届きません。
 
 <a name="debouncing-listeners"></a>
-### Debouncing listeners
+### リスナのデバウンス
 
-When an event fires repeatedly in quick succession, you may want to handle only the final occurrence. For example, a user who saves their profile five times in a minute should receive one confirmation email, not five. Listen for the [`model.Updated[models.User]`](models.md#events) event, and give the job a `DebounceFor` option and a `DebounceID` method that groups related events:
+イベントが短時間に繰り返し発火するとき、最後の発火だけを処理したいことがあります。たとえば、ユーザーが1分間にプロフィールを5回保存しても、確認メールは5通ではなく1通だけ受け取るべきです。[`model.Updated[models.User]`](models.md#events)イベントをリッスンし、ジョブに`DebounceFor`オプションと、関連するイベントをグループ化する`DebounceID`メソッドを与えます。
 
 ```go
 // listeners/send_profile_updated_email.go
@@ -406,16 +406,16 @@ func (j SendProfileUpdatedEmail) Handle(ctx context.Context) error {
 }
 ```
 
-Each user now receives a single email one minute after their last update. Without `DebounceID`, every `SendProfileUpdatedEmail` job would replace the ones before it, across all users. To make sure the email still goes out when a user keeps saving, cap the wait with `MaxWait`: `queue.Options{DebounceFor: time.Minute, MaxWait: 5 * time.Minute}`.
+これで各ユーザーは、最後の更新から1分後にメールを1通だけ受け取ります。`DebounceID`がないと、すべての`SendProfileUpdatedEmail`ジョブがユーザー全体にわたって前のジョブを置き換えてしまいます。ユーザーが保存を続けてもメールが届くようにするには、`MaxWait`で待ち時間の上限を決めます: `queue.Options{DebounceFor: time.Minute, MaxWait: 5 * time.Minute}`。
 
-The queue tracks debounced jobs in your default [cache](cache.md) store, so use a store that every server shares, like `database` or `redis`. To learn more about debouncing options, check out the queues guide's section on [debounced jobs](queues.md#debounced-jobs).
+キューはデバウンスされたジョブをデフォルトの[キャッシュ](cache.md)ストアで追跡するので、`database`や`redis`のようにすべてのサーバが共有するストアを使ってください。デバウンスのオプションを詳しく知りたい場合は、キューのガイドの[デバウンスされたジョブ](queues.md#debounced-jobs)の節を参照してください。
 
 <a name="database-transactions"></a>
-## Database transactions
+## データベーストランザクション
 
-Events dispatched inside a [database transaction](database.md#transactions) wait until the outermost transaction commits before running their listeners. If the transaction rolls back, Laravel discards the pending events, so listeners never send receipts or read rows that were never saved. Outside a transaction, `Dispatch` runs listeners immediately. [Jobs](queues.md#jobs-and-database-transactions) and [broadcasts](broadcasting.md#delivery-and-transactions) also wait for transactions to commit.
+[データベーストランザクション](database.md#transactions)の中でディスパッチされたイベントは、最も外側のトランザクションがコミットされるまでリスナを実行しません。トランザクションがロールバックされると、Laravelは保留中のイベントを破棄するので、リスナが領収書を送ったり、保存されなかった行を読んだりすることはありません。トランザクションの外では、`Dispatch`はすぐにリスナを実行します。[ジョブ](queues.md#jobs-and-database-transactions)と[ブロードキャスト](broadcasting.md#delivery-and-transactions)もトランザクションのコミットを待ちます。
 
-For example, this version of `PlaceOrder` saves an order and its payment together, and dispatches `OrderPlaced` only once both commit:
+たとえば、このバージョンの`PlaceOrder`は注文と支払いを一緒に保存し、両方がコミットされてから`OrderPlaced`をディスパッチします。
 
 ```go
 // store/orders.go
@@ -455,14 +455,14 @@ func PlaceOrder(ctx context.Context, customer models.User, total int64) (models.
 }
 ```
 
-Inside the transaction, `Dispatch` returns `nil` immediately and holds the event until the commit. If a held listener fails after the commit, the order is already saved, so `db.Transaction` [reports](errors.md#reporting-and-carrying-on) the listener's error and returns `nil`. To learn more about work that waits for a commit, check out the database guide's section on [after-commit work](database.md#after-commit-work).
+トランザクションの中では、`Dispatch`はすぐに`nil`を返し、コミットまでイベントを保留します。保留されたリスナがコミット後に失敗した場合、注文はすでに保存されているので、`db.Transaction`がリスナのエラーを[報告](errors.md#reporting-and-carrying-on)して`nil`を返します。コミットを待つ作業について詳しく知りたい場合は、データベースガイドの[コミット後の作業](database.md#after-commit-work)の節を参照してください。
 
-Dispatch with the `ctx` that `db.Transaction` passes to its function. A context from outside the function (like a handler's `r`) isn't in the transaction, so its dispatch runs the listeners at once, before the commit.
+`db.Transaction`が関数に渡す`ctx`でディスパッチしてください。関数の外のコンテキスト（ハンドラの`r`など）はトランザクション内にないので、そのディスパッチはコミット前にすぐリスナを実行します。
 
 <a name="running-listeners-in-the-transaction"></a>
-### Running listeners in the transaction
+### トランザクション内でリスナを実行する
 
-Some listeners must take part in the transaction itself, like one that reserves stock and should succeed or roll back alongside the order. Register those listeners with `laravel.ListenAtDispatch`, so they run immediately when you dispatch the event instead of waiting for the commit:
+在庫を予約して注文と一緒に成功またはロールバックすべきリスナなど、トランザクションそのものに参加しなければならないリスナもあります。そのようなリスナは`laravel.ListenAtDispatch`で登録し、コミットを待たずにイベントのディスパッチ時にすぐ実行されるようにします。
 
 ```go
 // listeners/reserve_stock.go
@@ -489,9 +489,9 @@ var All = []laravel.Listener{
 }
 ```
 
-The listener receives the dispatch's `ctx`, which is in the transaction, so its writes commit or roll back with the order. Its error fails `Dispatch`, and returning that error from the transaction's function rolls the transaction back. The event's other listeners still wait for the commit. Keep these listeners fast, because the transaction holds its row locks while they run.
+リスナはディスパッチの`ctx`を受け取りますが、それはトランザクション内にあるので、その書き込みは注文と一緒にコミットまたはロールバックします。リスナのエラーは`Dispatch`を失敗させ、そのエラーをトランザクションの関数から返すとトランザクションがロールバックされます。イベントの他のリスナは依然としてコミットを待ちます。これらのリスナが実行されている間、トランザクションは行ロックを保持するので、リスナは速く保ってください。
 
-Some events belong inside the transaction as a whole, such as a `StockReserved` event whose every listener writes rows that must roll back with the order. To run every listener of an event at dispatch time, including those registered with `laravel.Listen`, give the event an `AtDispatch` method that returns `true`:
+イベント全体をトランザクション内に収めたい場合もあります。たとえば`StockReserved`イベントで、すべてのリスナが注文と一緒にロールバックすべき行を書き込む場合です。`laravel.Listen`で登録したものも含め、イベントのすべてのリスナをディスパッチ時に実行するには、`true`を返す`AtDispatch`メソッドをイベントに持たせます。
 
 ```go
 type StockReserved struct {
@@ -504,9 +504,9 @@ func (StockReserved) AtDispatch() bool {
 ```
 
 <a name="testing-events"></a>
-## Testing events
+## イベントのテスト
 
-When you test code that dispatches events, you usually want to check that it dispatched the right event, and test the listeners on their own. `eventtest.New` installs a fake in your test's application that records dispatched events instead of running their listeners. Pass it the test client, then make assertions on the fake it returns:
+イベントをディスパッチするコードをテストするときは、通常、正しいイベントをディスパッチしたかを確認し、リスナは単独でテストしたいはずです。`eventtest.New`はテストのアプリケーションにフェイクをインストールし、リスナを実行する代わりにディスパッチされたイベントを記録します。テストクライアントを渡し、返るフェイクに対してアサーションを行います。
 
 ```go
 // tests/feature/orders_test.go
@@ -541,14 +541,14 @@ func TestPlacingAnOrderDispatchesAnEvent(t *testing.T) {
 }
 ```
 
-You may also call `AssertNotDispatched`, which takes a type or a match function, and `AssertNothingDispatched()`. To inspect the recorded events directly, `dispatched.Dispatched[events.OrderPlaced]()` returns them in the order they were dispatched.
+`AssertNotDispatched`（型または一致関数を取る）や`AssertNothingDispatched()`も呼べます。記録されたイベントを直接調べるには、`dispatched.Dispatched[events.OrderPlaced]()`がディスパッチされた順にイベントを返します。
 
-The fake records model events too, including the `model.Created[models.User]` event of a user that a factory creates. Create the rows your test needs before you install the fake, as the test above does, so the fake records only what the request dispatched. Each test builds its own application with `tests.New`, so tests that run in parallel never see each other's events.
+フェイクはモデルイベントも記録します。ファクトリが作成したユーザーの`model.Created[models.User]`イベントも含みます。上のテストのように、フェイクをインストールする前にテストが必要な行を作成してください。そうすればフェイクはリクエストがディスパッチしたものだけを記録します。各テストは`tests.New`で独自のアプリケーションを構築するので、並行して実行されるテストが互いのイベントを見ることはありません。
 
 <a name="faking-selected-events"></a>
-### Faking selected events
+### 選択したイベントのフェイク
 
-To fake only specific events while all other events run their listeners as usual, name them with `eventtest.Only`:
+他のすべてのイベントは通常どおりリスナを実行しつつ、特定のイベントだけをフェイクするには、`eventtest.Only`でそれらを指定します。
 
 ```go
 dispatched := eventtest.New(client,
@@ -556,12 +556,12 @@ dispatched := eventtest.New(client,
 )
 ```
 
-To fake every event except specific ones, use `eventtest.Except` (`eventtest.New(client, eventtest.Except(events.OrderShipped{}))`).
+特定のイベントを除くすべてのイベントをフェイクするには、`eventtest.Except`を使います（`eventtest.New(client, eventtest.Except(events.OrderShipped{}))`）。
 
 <a name="testing-a-listener"></a>
-### Testing a listener
+### リスナのテスト
 
-To test a single listener without running the other listeners of the same event, call the listener with `client.Context()` and an event. The context carries the application under test, so the listener's queries run on the test's database, and fakes you install on the client (like the [mail fake](mail.md#testing)) apply to the listener too:
+同じイベントの他のリスナを実行せずに1つのリスナをテストするには、`client.Context()`とイベントを渡してリスナを呼びます。コンテキストはテスト対象のアプリケーションを運ぶので、リスナのクエリはテストのデータベース上で実行され、クライアントにインストールしたフェイク（[メールのフェイク](mail.md#testing)など）もリスナに適用されます。
 
 ```go
 func TestReservingStock(t *testing.T) {
@@ -575,12 +575,12 @@ func TestReservingStock(t *testing.T) {
 }
 ```
 
-With [`RefreshDatabase`](testing.md#refreshing-the-database), listeners that wait for a commit still run once your application's own transaction commits, even though the test rolls everything back afterwards.
+[`RefreshDatabase`](testing.md#refreshing-the-database)を使うと、コミットを待つリスナも、アプリケーション自身のトランザクションがコミットされた時点で実行されます。テストはその後にすべてをロールバックしますが、関係ありません。
 
 <a name="testing-queued-listeners"></a>
-### Testing queued listeners
+### キューに入れたリスナのテスト
 
-A queued listener pushes a job. To verify that dispatching an event queued the listener's job, use the [queue fake](queues.md#faking-the-queue):
+キューに入れたリスナはジョブをプッシュします。イベントをディスパッチするとリスナのジョブがキューに入ったことを検証するには、[キューのフェイク](queues.md#faking-the-queue)を使います。
 
 ```go
 func TestPlacingAnOrderQueuesTheReceipt(t *testing.T) {
@@ -598,9 +598,9 @@ func TestPlacingAnOrderQueuesTheReceipt(t *testing.T) {
 }
 ```
 
-Because the event fake keeps listeners from running at all, nothing reaches the queue when both fakes are installed. Use the queue fake on its own when you test queued listeners.
+イベントのフェイクはリスナがまったく実行されないようにするので、両方のフェイクをインストールするとキューに何も届きません。キューに入れたリスナをテストするときは、キューのフェイクだけを使ってください。
 
-To test the job's work (a release or a failure, for example), build the job with your function and run one attempt with [`client.Attempt`](queues.md#testing-a-job):
+ジョブの作業（リリースや失敗など）をテストするには、自分の関数でジョブを組み立て、[`client.Attempt`](queues.md#testing-a-job)で1回の試行を実行します。
 
 ```go
 job := listeners.QueueReceipt(events.OrderPlaced{

@@ -1,26 +1,26 @@
-# Resetting Passwords
+# パスワードのリセット
 
-- [Introduction](#introduction)
-- [Preparing your application](#preparing-your-application)
-- [Routing](#routing)
-- [Sending reset links](#sending-reset-links)
-- [Resetting the password](#resetting-the-password)
-    - [Logging the user in after a reset](#logging-the-user-in-after-a-reset)
-    - [Checking a link before showing the form](#checking-a-link-before-showing-the-form)
-- [Customizing the reset email](#customizing-the-reset-email)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [アプリケーションの準備](#preparing-your-application)
+- [ルーティング](#routing)
+- [リセットリンクの送信](#sending-reset-links)
+- [パスワードのリセット](#resetting-the-password)
+    - [リセット後のユーザーのログイン](#logging-the-user-in-after-a-reset)
+    - [フォームを表示する前のリンクの確認](#checking-a-link-before-showing-the-form)
+- [リセットメールのカスタマイズ](#customizing-the-reset-email)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Laravel includes password reset support for creating and verifying reset tokens, emailing reset links, and updating hashed passwords while leaving the routes and forms under your application's control.
+Laravel には、リセットトークンの作成と検証、リセットリンクのメール送信、ハッシュ化されたパスワードの更新といったパスワードリセットのサポートが含まれており、ルートとフォームはアプリケーションの管理下に置かれます。
 
-Before getting started, set up [authentication](authentication.md) so users can log in.
+始める前に、ユーザーがログインできるよう[認証](authentication.md)を設定してください。
 
 <a name="preparing-your-application"></a>
-## Preparing your application
+## アプリケーションの準備
 
-Laravel sends password reset emails through your [mailer](mail.md), to the address that your `User` model's `MailAddress` method returns. Add this method to your `User` model in `models/user.go`, as the mail guide's section on [recipients](mail.md#recipients) describes:
+Laravel は、あなたの[メーラ](mail.md)を通じて、`User` モデルの `MailAddress` メソッドが返すアドレスにパスワードリセットメールを送信します。メールガイドの[受信者](mail.md#recipients)の節で説明されているように、このメソッドを `User` モデルに追加してください（`models/user.go`）。
 
 ```go
 func (u User) MailAddress() mail.Address {
@@ -28,18 +28,18 @@ func (u User) MailAddress() mail.Address {
 }
 ```
 
-Reset emails are [queued](mail.md#queueing-mail) so the response doesn't wait for your mail provider, which means a [queue worker](queues.md#running-the-worker) must be running to deliver them.
+リセットメールは[キューに入れられる](mail.md#queueing-mail)ため、レスポンスはメールプロバイダを待ちません。つまり、配信するには[キューワーカ](queues.md#running-the-worker)が動作している必要があります。
 
-Laravel keeps reset tokens in your default [cache](cache.md) store. When you run more than one server, use a store that every server shares, such as `database` or `redis`, not `memory`.
+Laravel はリセットトークンをデフォルトの[キャッシュ](cache.md)ストアに保存します。複数のサーバを運用する場合は、`database` や `redis` のようにすべてのサーバが共有するストアを使い、`memory` は使わないでください。
 
-Reset links start with the request's host. In production, Laravel answers only requests for the host in your `APP_URL` and its subdomains, so a forged `Host` header can't point a link at another site. If you serve other domains too, add them to your [trusted hosts](middleware.md#trusting-hosts).
+リセットリンクはリクエストのホストで始まります。本番環境では、Laravel は `APP_URL` のホストとそのサブドメインへのリクエストにのみ応答するので、偽造された `Host` ヘッダがリンクを別のサイトに向けることはできません。他のドメインも配信する場合は、[信頼するホスト](middleware.md#trusting-hosts)に追加してください。
 
 <a name="routing"></a>
-## Routing
+## ルーティング
 
-A reset needs four routes: two to show the forgot password form and send the link, and two to show the reset form and save the new password. Add them to `routes/web.go`, pointing at handlers in a `passwords` package of your own, behind `RedirectIfAuthenticated`, which sends a user who is already logged in to their home page instead.
+リセットには4つのルートが必要です。2つはパスワード忘れフォームを表示してリンクを送信するため、2つはリセットフォームを表示して新しいパスワードを保存するためです。`routes/web.go` に追加し、自前の `passwords` パッケージのハンドラを指すようにして、`RedirectIfAuthenticated` の背後に置きます。これは既にログインしているユーザーを代わりにホームページへ送ります。
 
-Name the reset form's route `password.reset`, because the links in reset emails [point to it](authentication.md#naming-pages). Each link carries its reset token in the route's `{token}` parameter, so if the `password.reset` route lacks that parameter, the application refuses to start:
+リセットフォームのルートには `password.reset` と命名してください。リセットメール内のリンクが[そこを指す](authentication.md#naming-pages)からです。各リンクはルートの `{token}` パラメータでリセットトークンを運ぶので、`password.reset` ルートにそのパラメータが欠けていると、アプリケーションは起動を拒否します。
 
 ```go
 import (
@@ -58,9 +58,9 @@ route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Route
 ```
 
 <a name="sending-reset-links"></a>
-## Sending reset links
+## リセットリンクの送信
 
-Your forgot password page should show a form with an `email` field. When the user submits it, validate the email and pass it to `auth.SendResetLink`, which emails the user a link to your reset page:
+パスワード忘れページには `email` フィールドを持つフォームを表示してください。ユーザーが送信したら、メールを検証して `auth.SendResetLink` に渡します。これはユーザーにリセットページへのリンクをメールで送信します。
 
 ```go
 package passwords
@@ -103,16 +103,16 @@ func SendResetLink(r *web.Request) *web.Response {
 }
 ```
 
-The handler flashes its status with `inertia.Flash` before it redirects, so the forgot password page receives the message in its `flash` field. To learn more, check out the Inertia guide's section on [flash data](inertia.md#flash-data).
+ハンドラはリダイレクト前に `inertia.Flash` でステータスをフラッシュするので、パスワード忘れページは `flash` フィールドでメッセージを受け取ります。詳しくは Inertia ガイドの[フラッシュデータ](inertia.md#flash-data)の節をご覧ください。
 
-When no user matches the email, `SendResetLink` sends nothing and returns `nil`, so the response never reveals whether an account exists. Keep your status message identical in both cases. If the user requests another link within 60 seconds, `SendResetLink` skips sending; otherwise, the new link replaces the previous one.
+メールに一致するユーザーがいない場合、`SendResetLink` は何も送信せず `nil` を返すので、レスポンスがアカウントの有無を明かすことはありません。ステータスメッセージはどちらの場合も同じにしてください。ユーザーが60秒以内に別のリンクを要求すると、`SendResetLink` は送信をスキップします。そうでなければ、新しいリンクが前のリンクを置き換えます。
 
 <a name="resetting-the-password"></a>
-## Resetting the password
+## パスワードのリセット
 
-The link in the email opens your `password.reset` route. The reset token arrives in the `{token}` route parameter and the email address arrives in the query string, as in `https://acme.test/reset-password/4Fq…?email=taylor%40laravel.com`.
+メール内のリンクは `password.reset` ルートを開きます。リセットトークンは `{token}` ルートパラメータで届き、メールアドレスはクエリ文字列で届きます。例えば `https://acme.test/reset-password/4Fq…?email=taylor%40laravel.com` のようになります。
 
-Your reset page should show a form with the email, a new password and its confirmation, and the token in a hidden field. When the user submits it, pass the form's values to `auth.ResetPassword`:
+リセットページには、メールアドレス、新しいパスワードとその確認、そして隠しフィールドのトークンを含むフォームを表示してください。ユーザーが送信したら、フォームの値を `auth.ResetPassword` に渡します。
 
 ```go
 package passwords
@@ -165,14 +165,14 @@ func ResetPassword(r *web.Request) *web.Response {
 }
 ```
 
-Make the email field read-only, with `autocomplete="username"`, so a password manager saves the new password for that account.
+メールフィールドは `autocomplete="username"` 付きの読み取り専用にして、パスワードマネージャがそのアカウント用に新しいパスワードを保存できるようにしてください。
 
-`ResetPassword` verifies the reset token, stores the new password, and returns the user. Each reset token is single-use and valid for 60 minutes. If a reset token is invalid or expired, `ResetPassword` returns a validation error on the `email` field with the message "This password reset token is invalid.", so display errors for that field. Like [changing a password](authentication.md#changing-a-password), a reset logs the user out on every device.
+`ResetPassword` はリセットトークンを検証し、新しいパスワードを保存し、ユーザーを返します。各リセットトークンは一回限りで、60分間有効です。リセットトークンが無効または期限切れの場合、`ResetPassword` は `email` フィールドに「このパスワードリセットトークンは無効です。」というメッセージのバリデーションエラーを返すので、そのフィールドのエラーを表示してください。[パスワードの変更](authentication.md#changing-a-password)と同様に、リセットするとすべてのデバイスでユーザーがログアウトされます。
 
 <a name="logging-the-user-in-after-a-reset"></a>
-### Logging the user in after a reset
+### リセット後にユーザーをログインさせる
 
-`ResetPassword` doesn't log the user in. To log them in instead of sending them to the login page, pass the user that `ResetPassword` returns to `auth.LoginWithTwoFactor` so users who have enabled [two-factor authentication](two-factor-authentication.md) still need to enter a code:
+`ResetPassword` はユーザーをログインさせません。ログインページへ送る代わりにログインさせるには、`ResetPassword` が返すユーザーを `auth.LoginWithTwoFactor` に渡します。これにより[二要素認証](two-factor-authentication.md)を有効にしているユーザーはやはりコードを入力する必要があります。
 
 ```go
 func ResetPassword(r *web.Request) *web.Response {
@@ -195,9 +195,9 @@ func ResetPassword(r *web.Request) *web.Response {
 ```
 
 <a name="checking-a-link-before-showing-the-form"></a>
-### Checking a link before showing the form
+### フォームを表示する前にリンクを確認する
 
-A user may open an expired or already-used link. To notify them before they enter a new password, call `auth.ValidateResetToken` in the reset page's handler. It returns the matching user without consuming the token. If the link is invalid, check for `auth.ErrInvalidResetToken` with `errors.Is`:
+ユーザーは期限切れや既に使用済みのリンクを開くことがあります。新しいパスワードを入力する前にそのことを知らせるには、リセットページのハンドラで `auth.ValidateResetToken` を呼びます。これはトークンを消費せずに一致するユーザーを返します。リンクが無効なら、`auth.ErrInvalidResetToken` を `errors.Is` で確認します。
 
 ```go
 import "errors"
@@ -218,19 +218,19 @@ func ShowResetPassword(r *web.Request) *web.Response {
 ```
 
 <a name="customizing-the-reset-email"></a>
-## Customizing the reset email
+## リセットメールのカスタマイズ
 
-By default, Laravel sends password reset links with the built-in `auth.ResetPasswordEmail` mailable, which uses the subject "Reset your password" and renders with Laravel's [mail layout](mail.md#customizing-the-layout).
+デフォルトでは、Laravel は組み込みの `auth.ResetPasswordEmail` メーラブルでパスワードリセットリンクを送信します。これは「パスワードをリセット」という件名を使い、Laravel の[メールレイアウト](mail.md#customizing-the-layout)でレンダします。
 
-To customize the email's wording without writing a mailable of your own, run `vendor:publish` with the `auth` namespace and the view's name:
+自前のメーラブルを書かずにメールの文言をカスタマイズするには、`vendor:publish` を、`auth` 名前空間とビューの名前を指定して実行します。
 
 ```shell
 laravel vendor:publish auth reset-password
 ```
 
-The command copies Laravel's view to `resources/views/vendor/auth/reset-password.html`. Edit that file to fit your brand, and Laravel renders your copy whenever it sends a reset email. The view receives `.URL` for the reset link and `.Minutes` for the expiration window.
+コマンドは Laravel のビューを `resources/views/vendor/auth/reset-password.html` にコピーします。そのファイルをブランドに合わせて編集すれば、リセットメールを送信するたびに Laravel があなたのコピーをレンダします。ビューはリセットリンク用の `.URL` と有効期限用の `.Minutes` を受け取ります。
 
-To change the subject, or to send a [mailable](mail.md#writing-mailables) of your own, such as a `mails.ResetPassword` email that greets the user by name, call `auth.SendResetLinkWith` in place of `SendResetLink`. It generates a reset token and passes the user and their reset link to your function, so you can queue the email. Like `SendResetLink`, it calls your function only when the email belongs to a user who hasn't requested a link within the last minute:
+件名を変更する場合や、ユーザーを名前で呼びかける `mails.ResetPassword` メールのような自前の[メーラブル](mail.md#writing-mailables)を送信する場合は、`auth.SendResetLinkWith` を `SendResetLink` の代わりに呼びます。リセットトークンを生成し、ユーザーとそのリセットリンクをあなたの関数に渡すので、メールをキューに入れられます。`SendResetLink` と同様に、これはメールが直近1分以内にリンクを要求していないユーザーのものである場合にだけ関数を呼びます。
 
 ```go
 err := auth.SendResetLinkWith(
@@ -242,12 +242,12 @@ err := auth.SendResetLinkWith(
 )
 ```
 
-Because a reset link allows changing the user's password, keep it out of your logs and unencrypted storage. Queue the email with `mail.To(..).Queue(..)`, which encrypts queued mail, rather than placing the link in a plain [queued job](queues.md).
+リセットリンクはユーザーのパスワードを変更できるため、ログや暗号化されていないストレージに残さないでください。リンクを平文の[キュー済みジョブ](queues.md)に置くのではなく、キュー内のメールを暗号化する `mail.To(..).Queue(..)` でメールをキューに入れてください。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-To test a password reset, give your application a [mail fake](mail.md#testing), read the reset token from the link in the queued `auth.ResetPasswordEmail`, and submit the reset form with it:
+パスワードリセットをテストするには、アプリケーションに[メールをフェイク](mail.md#testing)させ、キューに入った `auth.ResetPasswordEmail` のリンクからリセットトークンを読み取り、それを使ってリセットフォームを送信します。
 
 ```go
 package feature_test

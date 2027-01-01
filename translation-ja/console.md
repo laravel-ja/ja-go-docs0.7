@@ -1,56 +1,56 @@
-# Console
+# コンソール
 
-- [Introduction](#introduction)
-- [Writing commands](#writing-commands)
-    - [Arguments and options](#arguments-and-options)
-    - [Exit status](#exit-status)
-    - [Isolatable commands](#isolatable-commands)
-- [Registering commands](#registering-commands)
-- [Writing output](#writing-output)
-    - [Styled text](#styled-text)
-    - [Quiet and verbose output](#quiet-and-verbose-output)
-- [Prompting for input](#prompting-for-input)
-    - [Validating answers](#validating-answers)
-    - [Menus](#menus)
-    - [Searching](#searching)
-    - [Suggestions and multiline answers](#suggestions-and-multiline-answers)
-    - [Running unattended](#running-unattended)
-- [Showing progress](#showing-progress)
-    - [Processing collections](#processing-collections)
-    - [Running work with a spinner](#running-work-with-a-spinner)
-- [Handling signals](#handling-signals)
-    - [Long-running commands](#long-running-commands)
-- [Background work](#background-work)
-- [Testing commands](#testing-commands)
+- [イントロダクション](#introduction)
+- [コマンドの記述](#writing-commands)
+    - [引数とオプション](#arguments-and-options)
+    - [終了ステータス](#exit-status)
+    - [分離可能なコマンド](#isolatable-commands)
+- [コマンドの登録](#registering-commands)
+- [出力の書き込み](#writing-output)
+    - [スタイル付きテキスト](#styled-text)
+    - [クワイエット出力と冗長出力](#quiet-and-verbose-output)
+- [入力のプロンプト](#prompting-for-input)
+    - [回答の検証](#validating-answers)
+    - [メニュー](#menus)
+    - [検索](#searching)
+    - [候補提示と複数行回答](#suggestions-and-multiline-answers)
+    - [非対話実行](#running-unattended)
+- [進捗の表示](#showing-progress)
+    - [コレクションの処理](#processing-collections)
+    - [スピナーで処理を実行](#running-work-with-a-spinner)
+- [シグナルの処理](#handling-signals)
+    - [長時間実行コマンド](#long-running-commands)
+- [バックグラウンド処理](#background-work)
+- [コマンドのテスト](#testing-commands)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Not every task in your application begins with an HTTP request. You may need to import a CSV file every night, delete stale drafts, or fix a few rows in production. Console commands handle these tasks from your application's own binary, with full access to your configuration, services, and models.
+アプリケーションのすべてのタスクがHTTPリクエストから始まるわけではありません。毎晩CSVファイルをインポートしたり、古い下書きを削除したり、本番環境の数行を修正したりする必要があるかもしれません。コンソールコマンドは、アプリケーション自身のバイナリからこれらのタスクを処理し、設定、サービス、モデルへ完全にアクセスできます。
 
-Running your application's binary with no command serves your application. Passing a command name runs that command instead. While you develop, run commands through the [Laravel CLI](installation.md#installing-the-laravel-cli), which builds your application and then runs the command you name:
+アプリケーションのバイナリをコマンドなしで実行すると、アプリケーションをサーブします。コマンド名を渡すと、代わりにそのコマンドを実行します。開発中は、[Laravel CLI](installation.md#installing-the-laravel-cli)を通じてコマンドを実行します。これはアプリケーションをビルドしてから、指定したコマンドを実行します。
 
 ```shell
-laravel serve                 # serve the application
-laravel route:list            # run a command
-laravel list                  # list every command
-laravel help route:list       # show a command's help
+laravel serve                 # アプリケーションをサーブする
+laravel route:list            # コマンドを実行する
+laravel list                  # すべてのコマンドを一覧表示する
+laravel help route:list       # コマンドのヘルプを表示する
 ```
 
-In production, you run the binary you built with the same arguments, for example `./app migrate --force`.
+本番環境では、ビルドしたバイナリを同じ引数で実行します。たとえば`./app migrate --force`です。
 
-Every command receives a context that carries your application, so `config.From(ctx)`, your database queries, and your [log channels](logging.md) work as they do in handlers. Because there is no incoming HTTP request, a command has no session or cookies.
+すべてのコマンドはアプリケーションを運ぶコンテキストを受け取るため、`config.From(ctx)`、データベースクエリ、[ログチャネル](logging.md)はハンドラと同じように動作します。受信HTTPリクエストが存在しないため、コマンドにはセッションやクッキーがありません。
 
 <a name="writing-commands"></a>
-## Writing commands
+## コマンドの記述
 
-Beyond the built-in commands, you may write your own. New applications keep each command in its own file in the `commands` package. To start a new command, run `make:command` with the name you'll type to run it:
+組み込みのコマンドに加えて、独自のコマンドを作成できます。新しいアプリケーションでは、各コマンドを`commands`パッケージ内の専用ファイルに保持します。新しいコマンドを始めるには、実行時にタイプする名前を指定して`make:command`を実行します。
 
 ```shell
 laravel make:command posts:prune
 ```
 
-`make:command` writes `commands/prune_posts.go` and adds the command to the `All` list in `commands/commands.go`, which your application [registers](#registering-commands). A command is a type with a `Name`, which you type to run it, a `Description`, which `list` and `--help` show, and a `Run` method, which does the work. For example, this command deletes drafts that nobody has edited in a while:
+`make:command`は`commands/prune_posts.go`を書き込み、コマンドを`commands/commands.go`の`All`リストに追加します。アプリケーションはこのリストを[登録](#registering-commands)します。コマンドは、実行するためにタイプする`Name`、`list`と`--help`が表示する`Description`、実際の処理を行う`Run`メソッドを持つ型です。たとえば、このコマンドはしばらく誰も編集していない下書きを削除します。
 
 ```go
 package commands
@@ -64,7 +64,7 @@ import (
 	"go.laravel.com/db"
 )
 
-// PrunePosts deletes stale drafts.
+// PrunePosts は古い下書きを削除する
 type PrunePosts struct {
 	days int
 }
@@ -93,21 +93,21 @@ func (p *PrunePosts) Run(ctx context.Context, c *console.Console) error {
 }
 ```
 
-Once the command is in the `All` list, you may run it and read its help:
+コマンドが`All`リストに入ったら、実行してヘルプを読むことができます。
 
 ```shell
 laravel posts:prune --days=90
 laravel posts:prune --help
 ```
 
-The `ctx` that `Run` receives carries your application, as `r` does in a handler, so the queries you run with `ctx` use your application's database. `services.From(ctx)` returns your application's own [services](services.md), like a payment provider's client. The `*console.Console`, `c`, writes the command's [output](#writing-output) and asks its [questions](#prompting-for-input).
+`Run`が受け取る`ctx`はアプリケーションを運ぶので、ハンドラの`r`と同じように、`ctx`で実行するクエリはアプリケーションのデータベースを使用します。`services.From(ctx)`は、決済プロバイダのクライアントのようなアプリケーション自身の[サービス](services.md)を返します。`*console.Console`、`c`はコマンドの[出力](#writing-output)を書き込み、その[質問](#prompting-for-input)を行います。
 
 <a name="arguments-and-options"></a>
-### Arguments and options
+### 引数とオプション
 
-The `Flags` method declares the command's options on a standard `flag.FlagSet`, usually bound to the command's fields, as `--days` is bound to `p.days` above. Laravel parses the options before it calls `Run` and lists them in `--help`. Each run starts from the defaults you declared, so an option set on one run doesn't carry over to the next. If a command has no options, leave out `Flags`.
+`Flags`メソッドは標準の`flag.FlagSet`にコマンドのオプションを宣言します。通常は、上記で`--days`が`p.days`に束縛されているように、コマンドのフィールドに束縛されます。Laravelは`Run`を呼び出す前にオプションを解析し、`--help`にそれらを一覧表示します。各実行は宣言したデフォルト値から始まるため、ある実行で設定したオプションが次へ引き継がれることはありません。コマンドにオプションがない場合は、`Flags`を省略します。
 
-Sometimes a command needs values that aren't options, like the IDs of the posts to publish. Laravel puts the arguments that follow the options in `c.Args`. Describe them in an `Arguments` method, so `--help` lists them and Laravel exits with status 2 when a required argument is missing. This command publishes the posts whose IDs it receives, and accepts a `--force` switch to publish posts that are already published again:
+コマンドがオプションではない値を必要とすることがあります。たとえば公開する投稿のIDなどです。Laravelはオプションの後ろに続く引数を`c.Args`に入れます。それらを`Arguments`メソッドで記述すると、`--help`に一覧表示され、必須引数が欠けている場合はLaravelがステータス2で終了します。このコマンドは受け取ったIDの投稿を公開し、すでに公開済みの投稿を再公開するための`--force`スイッチを受け付けます。
 
 ```go
 package commands
@@ -122,7 +122,7 @@ import (
 	"go.laravel.com/db"
 )
 
-// PublishPosts publishes draft posts.
+// PublishPosts は下書き投稿を公開する
 type PublishPosts struct {
 	force bool
 }
@@ -161,14 +161,14 @@ func (p *PublishPosts) Run(ctx context.Context, c *console.Console) error {
 laravel posts:publish 3 7 12 --force
 ```
 
-Without an `Arguments` method, a command takes no arguments, and Laravel rejects any it receives. Every command also accepts `-q`, `-v`, `-vv`, and `-vvv` for its [output](#quiet-and-verbose-output), `-n` for its [prompts](#running-unattended), and `-h` for its help, so your commands can't declare options with those names.
+`Arguments`メソッドがなければ、コマンドは引数を取らず、Laravelは受け取った引数すべてを拒否します。すべてのコマンドはまた、[出力](#quiet-and-verbose-output)用に`-q`、`-v`、`-vv`、`-vvv`、[プロンプト](#running-unattended)用に`-n`、ヘルプ用に`-h`も受け付けるので、あなたのコマンドはそれらの名前でオプションを宣言できません。
 
 <a name="exit-status"></a>
-### Exit status
+### 終了ステータス
 
-A command whose `Run` returns `nil` exits with status 0. If `Run` returns an error or panics, Laravel prints the error, [reports](errors.md#reporting-errors) it through your report hook, and exits with status 1. So if a nightly import can't reach the server it reads from, the error reaches your error tracker as well as the cron log, and you don't need to report it yourself before you return it. A mistake on the command line (for example, an option the command doesn't have) exits with status 2 and shows the command's usage.
+`Run`が`nil`を返すコマンドはステータス0で終了します。`Run`がエラーを返すかパニックすると、Laravelはエラーを出力し、レポートフックを通じて[報告](errors.md#reporting-errors)し、ステータス1で終了します。したがって、夜間のインポートが読み込み元のサーバに到達できない場合、エラーはcronログと同様にエラートラッカーにも届き、返す前に自分で報告する必要はありません。コマンドライン上の間違い（たとえば、コマンドが持っていないオプション）はステータス2で終了し、コマンドの使い方を表示します。
 
-Sometimes a script that runs your command needs a status of its own, like a check that exits with 3 when it finds problems. Return `console.Exit` with the status, and Laravel exits with that status without printing or reporting anything more:
+コマンドを実行するスクリプトが独自のステータスを必要とすることがあります。たとえば、問題が見つかったときに3で終了するチェックです。ステータスを指定して`console.Exit`を返すと、Laravelはそれ以上何も出力・報告せずにそのステータスで終了します。
 
 ```go
 if len(problems) > 0 {
@@ -179,9 +179,9 @@ if len(problems) > 0 {
 ```
 
 <a name="isolatable-commands"></a>
-### Isolatable commands
+### 分離可能なコマンド
 
-Sometimes you may want to ensure that only one instance of a command can run at a time. For example, if your nightly cleanup is still running, you may want to skip a second cleanup. To let callers run `posts:prune` in isolation, add an `Isolation` method to `PrunePosts`:
+同時に1つのコマンドインスタンスだけが実行されるように保証したい場合があります。たとえば、夜間のクリーンアップがまだ実行中なら、2回目のクリーンアップをスキップしたいかもしれません。呼び出し元が`posts:prune`を分離して実行できるように、`PrunePosts`に`Isolation`メソッドを追加します。
 
 ```go
 func (*PrunePosts) Isolation([]string) console.Isolation {
@@ -189,18 +189,18 @@ func (*PrunePosts) Isolation([]string) console.Isolation {
 }
 ```
 
-Laravel automatically adds an `--isolated` option to the command. You don't need to declare it in `Flags`. When you run the command with `--isolated`, Laravel tries to acquire an [atomic lock](cache.md#atomic-locks) using your application's default cache store:
+Laravelは自動的に`--isolated`オプションをコマンドに追加します。`Flags`で宣言する必要はありません。`--isolated`を付けてコマンドを実行すると、Laravelはアプリケーションのデフォルトキャッシュストアを使用して[アトミックロック](cache.md#atomic-locks)の取得を試みます。
 
 ```shell
 laravel posts:prune --isolated
 ```
 
-If another instance holds the lock, Laravel prints `The [posts:prune] command is already running.` and skips `Run`. Without `--isolated`, the command runs normally without checking or acquiring the lock.
+別のインスタンスがロックを保持している場合、Laravelは`The [posts:prune] command is already running.`と出力し、`Run`をスキップします。`--isolated`を付けない場合、コマンドはロックの確認や取得を行わずに通常どおり実行されます。
 
 > [!WARNING]
-> To coordinate locks across processes or servers, configure each instance to use the same [cache store](cache.md#configuration) and prefix. New applications use the `database` store. You may also use `redis`. The `memory` store only coordinates runs within a single process.
+> プロセスやサーバをまたいでロックを調整するには、各インスタンスが同じ[キャッシュストア](cache.md#configuration)とプレフィックスを使用するよう設定してください。新しいアプリケーションは`database`ストアを使用します。`redis`も使用できます。`memory`ストアは単一プロセス内の実行のみを調整します。
 
-If you'd like the command to acquire the lock on every run without callers needing to pass `--isolated`, set `Always` to `true`:
+呼び出し元が`--isolated`を渡さなくても、毎回の実行でロックを取得したい場合は、`Always`を`true`に設定します。
 
 ```go
 func (*PrunePosts) Isolation([]string) console.Isolation {
@@ -209,20 +209,20 @@ func (*PrunePosts) Isolation([]string) console.Isolation {
 ```
 
 <a name="customizing-the-exit-code"></a>
-#### Customizing the exit code
+#### 終了コードのカスタマイズ
 
-By default, a command that Laravel skips because another instance holds the lock exits with status `0` (success). If a script or monitoring job needs to know that Laravel skipped the command, pass a custom exit code between `0` and `255`:
+デフォルトでは、別のインスタンスがロックを保持しているためにLaravelがスキップしたコマンドは、ステータス`0`（成功）で終了します。スクリプトや監視ジョブがLaravelによるスキップを検知する必要がある場合は、`0`から`255`の間のカスタム終了コードを渡します。
 
 ```shell
 laravel posts:prune --isolated=12
 ```
 
 <a name="lock-id"></a>
-#### Lock ID
+#### ロックID
 
-By default, Laravel uses the command's name for the lock, regardless of its arguments. Sometimes you may want to allow concurrent runs for different inputs. For example, you might let two teams import users at the same time while preventing duplicate imports for the same team.
+デフォルトでは、Laravelは引数に関係なく、コマンド名をロックに使用します。異なる入力に対して同時実行を許可したい場合があります。たとえば、2つのチームが同時にユーザーをインポートできるようにしつつ、同じチームの重複インポートを防ぐことができます。
 
-Laravel calls `Isolation` after parsing your flags and checking the required arguments. You may use the command's fields or the positional arguments passed to `Isolation` to choose the lock ID. For example, on a `users:import` command, use the required team ID as the lock ID:
+Laravelはフラグを解析し、必須引数を確認した後に`Isolation`を呼び出します。ロックIDを選ぶために、コマンドのフィールドまたは`Isolation`に渡された位置引数を使用できます。たとえば`users:import`コマンドでは、必須のチームIDをロックIDに使用します。
 
 ```go
 func (*ImportUsers) Arguments() []laravel.Argument {
@@ -237,11 +237,11 @@ func (*ImportUsers) Isolation(args []string) console.Isolation {
 ```
 
 <a name="lock-expiration"></a>
-#### Lock expiration
+#### ロックの有効期限
 
-Laravel releases the lock as soon as your command finishes, even if it returns an error. If the process stops before it can release the lock, the lock expires automatically after one hour.
+Laravelは、コマンドがエラーを返した場合でも、コマンドが終了するとすぐにロックを解放します。プロセスがロックを解放する前に停止した場合、ロックは1時間後に自動的に期限切れになります。
 
-To change the expiration, set `ExpiresAfter` to a `time.Duration`. Choose a duration longer than the command's expected runtime, since another instance can start once the lock expires:
+有効期限を変更するには、`ExpiresAfter`に`time.Duration`を設定します。ロックが期限切れになると別のインスタンスが開始できるため、コマンドの想定実行時間より長い期間を選択してください。
 
 ```go
 func (*ImportUsers) Isolation(args []string) console.Isolation {
@@ -254,9 +254,9 @@ func (*ImportUsers) Isolation(args []string) console.Isolation {
 ```
 
 <a name="registering-commands"></a>
-## Registering commands
+## コマンドの登録
 
-Your application lists its commands in `commands/commands.go`, and `make:command` adds each new command to the end of the list. When you write a command by hand, add it to `All` yourself:
+アプリケーションは`commands/commands.go`にコマンドを一覧表示し、`make:command`は各新規コマンドをリストの末尾に追加します。コマンドを手書きする場合は、自分で`All`に追加します。
 
 ```go
 var All = []laravel.Command{
@@ -265,31 +265,31 @@ var All = []laravel.Command{
 }
 ```
 
-`bootstrap/app.go` registers the list through the `Commands` option:
+`bootstrap/app.go`は`Commands`オプションを通じてリストを登録します。
 
 ```go
 func Options() laravel.Options {
 	return laravel.Options{
-		// ...
+		// …
 		Commands: commands.All,
 	}
 }
 ```
 
-The `list` command shows your commands beside Laravel's, grouped by the prefix before the colon (like `posts`). If you run a command often, you may give it a shorter name to type as well. Add an `Aliases` method that lists the other names, and the command's help shows them:
+`list`コマンドはLaravelのコマンドと並べてあなたのコマンドを、コロンの前のプレフィックス（`posts`など）でグループ化して表示します。コマンドを頻繁に実行する場合は、タイプしやすい短い名前も付けられます。他の名前を列挙する`Aliases`メソッドを追加すると、コマンドのヘルプにそれらが表示されます。
 
 ```go
 func (*PublishPosts) Aliases() []string { return []string{"publish"} }
 ```
 
-[Packages](packages.md#commands) may add commands too. If one of your commands has the same name as a package's command, your command replaces the package's. If it has the same name or alias as one of Laravel's commands, or as another of your own, the application refuses to start, and the error names the duplicate command.
+[パッケージ](packages.md#commands)もコマンドを追加できます。あなたのコマンドがパッケージのコマンドと同じ名前の場合、あなたのコマンドがパッケージのコマンドを置き換えます。Laravelのコマンド、またはあなたの他のコマンドと同じ名前やエイリアスを持つ場合、アプリケーションは起動を拒否し、エラーに重複したコマンド名が示されます。
 
-To run console commands on a recurring schedule, configure them in the [task scheduler](scheduling.md).
+コンソールコマンドを定期的なスケジュールで実行するには、[タスクスケジューラ](scheduling.md)で設定します。
 
 <a name="writing-output"></a>
-## Writing output
+## 出力の書き込み
 
-While a command works, it tells the person running it what it's doing and what it did. Each message starts with a colored marker. Messages go to standard error, and the command's results, such as `Line` and `Table` output, go to standard output, so a script piping the command's output gets only its results:
+コマンドは動作中に、何をしているか、何をしたかを実行する人に伝えます。各メッセージは色付きのマーカーで始まります。メッセージは標準エラーに送られ、`Line`や`Table`の出力のようなコマンドの結果は標準出力に送られるため、コマンドの出力をパイプするスクリプトは結果のみを受け取ります。
 
 ```go
 c.Info("Importing users...")
@@ -300,7 +300,7 @@ c.Warn("Skipping a duplicate.")
 c.Error("Could not read users.csv.")
 ```
 
-Use `Line` to write a plain line of text and `NewLine` to write an empty line:
+通常のテキスト行を書き込むには`Line`を、空行を書き込むには`NewLine`を使用します。
 
 ```go
 c.Line("Import complete.")
@@ -308,7 +308,7 @@ c.NewLine()
 c.Line("Next steps...")
 ```
 
-`Table` writes rows under their headers to standard output, wrapping cells to fit the terminal's width. To color a cell by its value, like a status, pass it through `Paint` with a tone: `console.Success`, `console.Warning`, `console.Error`, `console.Info`, `console.Accent`, or `console.Muted`. The columns still line up:
+`Table`はヘッダ付きの行を標準出力に書き込み、ターミナルの幅に収まるようにセルを折り返します。ステータスのようなセルの値をその値に応じて色付けするには、トーンを指定して`Paint`を通します: `console.Success`、`console.Warning`、`console.Error`、`console.Info`、`console.Accent`、または`console.Muted`。列は揃ったままです。
 
 ```go
 c.Table([]string{"Invoice", "Status"}, [][]string{
@@ -317,25 +317,25 @@ c.Table([]string{"Invoice", "Status"}, [][]string{
 })
 ```
 
-Each method has a version ending in `f` that formats its message as `fmt.Sprintf` does:
+各メソッドには、`fmt.Sprintf`のようにメッセージをフォーマットする`f`で終わるバージョンがあります。
 
 ```go
 c.Successf("Imported %d users.", imported)
 c.Linef("%d rows skipped", skipped)
 ```
 
-To display a titled message block (for example, the next steps after an install), use `Note`:
+タイトル付きのメッセージブロック（たとえばインストール後の次の手順）を表示するには、`Note`を使用します。
 
 ```go
 c.Note("Next steps", "Review your configuration, then run the import.")
 ```
 
-If you use a library that writes to an `io.Writer`, like an `encoding/csv` writer, pass it `c.Stdout()`.
+`io.Writer`に書き込むライブラリ（`encoding/csv`ライタなど）を使用する場合は、それに`c.Stdout()`を渡します。
 
 <a name="styled-text"></a>
-### Styled text
+### スタイル付きテキスト
 
-To style parts of a line, use `Markup`. Tags accept `fg`, `bg`, and `options` separated by semicolons, and `</>` closes the tag:
+行の一部にスタイルを適用するには、`Markup`を使用します。タグはセミコロンで区切られた`fg`、`bg`、`options`を受け付け、`</>`がタグを閉じます。
 
 ```go
 c.Markup("<fg=black;bg=cyan> Notice </> <fg=emerald-400;options=bold>Ready</>")
@@ -348,12 +348,12 @@ if err != nil {
 c.Markup("<fg=sky-400>Hello, " + console.Escape(name) + ".</>")
 ```
 
-Colors accept ANSI names (`red`), [Tailwind CSS colors](https://tailwindcss.com/docs/colors) (`emerald-400`), or hex codes (`#ff8800`). Always wrap text you didn't write, like the user's answer above, in `console.Escape`, so a `<` in the text isn't read as a tag. When the output isn't a terminal, `Markup` writes the text without its styles.
+色はANSI名（`red`）、[Tailwind CSSの色](https://tailwindcss.com/docs/colors)（`emerald-400`）、または16進コード（`#ff8800`）を受け付けます。上のユーザーの回答のように、自分で書いていないテキストは常に`console.Escape`で囲み、テキスト内の`<`がタグとして読み取られないようにしてください。出力がターミナルでない場合、`Markup`はスタイルなしでテキストを書き込みます。
 
 <a name="quiet-and-verbose-output"></a>
-### Quiet and verbose output
+### クワイエット出力と冗長出力
 
-Every command accepts the `--quiet` (`-q`) and `--verbose` (`-v`) options. Repeat `-v` up to three times for more detail:
+すべてのコマンドは`--quiet`（`-q`）と`--verbose`（`-v`）オプションを受け付けます。より詳細な情報を得るには、`-v`を3回まで繰り返します。
 
 ```shell
 laravel users:import -v
@@ -361,7 +361,7 @@ laravel users:import -vvv
 laravel users:import --quiet
 ```
 
-Write lines that only appear with more detail using `Verbose`, `VeryVerbose`, and `Debug`, or their versions ending in `f`. Each line prints only when the person passes that level or higher:
+より詳細な場合にのみ表示される行は、`Verbose`、`VeryVerbose`、`Debug`、またはそれらの`f`で終わるバージョンを使って書き込みます。各行は、そのレベル以上を指定した場合にのみ表示されます。
 
 ```go
 c.Info("Importing users...")
@@ -370,15 +370,15 @@ c.VeryVerbose("Checking each user record")
 c.Debug("Using the CSV importer")
 ```
 
-| Option | Output shown |
+| オプション | 表示される出力 |
 | --- | --- |
-| `-q`, `--quiet` | `c.Error` and command failures only. |
-| None | Standard messages, results, and progress. |
-| `-v` | Adds `Verbose` lines. |
-| `-vv` | Adds `VeryVerbose` lines. |
-| `-vvv` | Adds `Debug` lines. |
+| `-q`、`--quiet` | `c.Error`とコマンドの失敗のみ。 |
+| なし | 標準メッセージ、結果、進捗。 |
+| `-v` | `Verbose`行を追加。 |
+| `-vv` | `VeryVerbose`行を追加。 |
+| `-vvv` | `Debug`行を追加。 |
 
-When working out a detail is expensive, such as a count that runs a query, compare `c.Verbosity` with the level first, so the query only runs when the line will show:
+詳細を計算するのが高コストな場合（クエリを実行するカウントなど）、その行が表示されるときにのみクエリが実行されるよう、まず`c.Verbosity`をレベルと比較します。
 
 ```go
 if c.Verbosity >= console.Verbose {
@@ -392,9 +392,9 @@ if c.Verbosity >= console.Verbose {
 ```
 
 <a name="prompting-for-input"></a>
-## Prompting for input
+## 入力のプロンプト
 
-When a command needs answers from the person running it (for example, the name and email address of a new user), you may ask for them. Use `Ask` for text, `Secret` for input that stays hidden as it's typed (like a password), and `Confirm` for yes or no questions:
+コマンドが実行する人からの回答を必要とする場合（たとえば新規ユーザーの名前とメールアドレス）、それを尋ねることができます。テキストには`Ask`、入力中は隠されたままの入力（パスワードなど）には`Secret`、はい・いいえの質問には`Confirm`を使用します。
 
 ```go
 package commands
@@ -407,7 +407,7 @@ import (
 	"go.laravel.com/hash"
 )
 
-// CreateUser creates a user.
+// CreateUser はユーザーを作成する
 type CreateUser struct{}
 
 func (*CreateUser) Name() string        { return "user:create" }
@@ -450,15 +450,15 @@ func (*CreateUser) Run(ctx context.Context, c *console.Console) error {
 }
 ```
 
-`Ask` and `Secret` return a `string`, while `Confirm` returns a `bool`. The last argument to `Confirm` is the answer the person gets by pressing Enter. To give `Ask` a default that the person can accept by pressing Enter, pass `console.Default`:
+`Ask`と`Secret`は`string`を返し、`Confirm`は`bool`を返します。`Confirm`の最後の引数は、Enterキーを押したときに得られる回答です。`Ask`にEnterキーを押して受け入れられるデフォルトを与えるには、`console.Default`を渡します。
 
 ```go
 queue, err := c.Ask(ctx, "Which queue?", console.Default("default"))
 ```
 
-Each prompt takes the command's context, so if the person presses Ctrl+C during a prompt, the prompt returns the context's error. Returning that error exits the command with status 130 without reporting an error.
+各プロンプトはコマンドのコンテキストを受け取るため、プロンプト中にCtrl+Cを押すと、プロンプトはコンテキストのエラーを返します。そのエラーを返すと、エラーを報告せずにコマンドがステータス130で終了します。
 
-For destructive commands that should pause before running in production, call `ConfirmToProceed` with your command's `--force` flag. When `APP_ENV` is `production` and `force` is `false`, Laravel warns that the application is in production and asks for confirmation with a default of no, returning `false` after printing `"Command cancelled."` if the user declines:
+本番環境で実行する前に一時停止すべき破壊的なコマンドでは、コマンドの`--force`フラグを渡して`ConfirmToProceed`を呼び出します。`APP_ENV`が`production`で`force`が`false`の場合、Laravelはアプリケーションが本番環境にあることを警告し、デフォルトをいいえとして確認を求めます。ユーザーが拒否した場合は`"Command cancelled."`と出力した後に`false`を返します。
 
 ```go
 ok, err := c.ConfirmToProceed(ctx, p.force)
@@ -471,9 +471,9 @@ if !ok {
 ```
 
 <a name="validating-answers"></a>
-### Validating answers
+### 回答の検証
 
-Passing `console.Required()` rejects empty answers. For rules of your own, pass `console.Validate` with a function that returns an error when the answer is invalid. The prompt shows the error's message and asks again until the person gives a valid answer:
+`console.Required()`を渡すと空の回答を拒否します。独自のルールには、回答が無効な場合にエラーを返す関数を`console.Validate`に渡します。プロンプトはエラーのメッセージを表示し、有効な回答が得られるまで再び尋ねます。
 
 ```go
 email, err := c.Ask(ctx, "What is their email address?",
@@ -489,7 +489,7 @@ email, err := c.Ask(ctx, "What is their email address?",
 )
 ```
 
-`console.Placeholder` shows dimmed example text in an empty answer without making the example the answer. `console.Hint` shows a line under the question explaining what the answer is for:
+`console.Placeholder`は、例を回答にせずに、空の回答に薄く表示された例のテキストを表示します。`console.Hint`は質問の下に回答の用途を説明する行を表示します。
 
 ```go
 email, err := c.Ask(ctx, "What is their email address?",
@@ -498,9 +498,9 @@ email, err := c.Ask(ctx, "What is their email address?",
 ```
 
 <a name="menus"></a>
-### Menus
+### メニュー
 
-When the answer must be one of a few values, like an environment, show a menu. `Choice` asks for one choice, which the person picks with the arrow keys, and returns it. `MultiChoice` lets the person pick several with the space bar, and returns them in the order you listed them:
+回答が環境のようないくつかの値のいずれかでなければならない場合、メニューを表示します。`Choice`は1つの選択肢を求め、矢印キーで選んだものを返します。`MultiChoice`はスペースバーで複数選べ、リストした順序で返します。
 
 ```go
 env, err := c.Choice(ctx, "Which environment?", []string{"production", "staging"},
@@ -515,9 +515,9 @@ roles, err := c.MultiChoice(ctx, "Which roles?", []string{"admin", "editor", "vi
 )
 ```
 
-A default must be one of the choices, and `console.Defaults` lists the choices that `MultiChoice` starts with picked. Add `console.Searchable()` to either menu to let the person filter the choices by typing, and `console.Required()` to make `MultiChoice` require at least one choice.
+デフォルトは選択肢のいずれかでなければならず、`console.Defaults`は`MultiChoice`が最初から選択されている状態で始まる選択肢を列挙します。どちらのメニューにも`console.Searchable()`を追加すると入力で選択肢をフィルタでき、`console.Required()`を`MultiChoice`に追加すると少なくとも1つの選択を必須にできます。
 
-When you want a choice's label to differ from the value it returns, such as an environment constant of your own or a record's ID beside its name, pass `console.Item` values to `c.Select`. Each item has the `Value` that `Select` returns, the `Label` the menu shows, and an optional `Hint` shown dimmed beside the label:
+選択肢のラベルを返される値と異ならせたい場合（たとえば独自の環境定数や、レコードのIDをその名前と並べたい場合）、`console.Item`値を`c.Select`に渡します。各アイテムは`Select`が返す`Value`、メニューに表示される`Label`、ラベルの横に薄く表示される任意の`Hint`を持ちます。
 
 ```go
 type Environment int
@@ -533,12 +533,12 @@ env, err := c.Select(ctx, "Which environment?", []console.Item[Environment]{
 }, console.Default(Staging))
 ```
 
-`c.MultiSelect` does the same for several choices and returns their values. Defaults and validation functions take the items' values (like `Staging`) rather than their labels.
+`c.MultiSelect`は複数の選択肢に対して同じことを行い、それらの値を返します。デフォルトと検証関数は、ラベルではなくアイテムの値（`Staging`など）を受け取ります。
 
 <a name="searching"></a>
-### Searching
+### 検索
 
-A searchable menu filters choices that are already in memory, so picking one user from thousands would mean loading every user first. Use `c.Search` to query the options as the person types instead. Laravel calls your function with the current query, starting with an empty string when the prompt opens, and lists the `console.Item` results it returns. Like `c.Select`, `c.Search` returns the chosen item's `Value`:
+検索可能なメニューはすでにメモリ内にある選択肢をフィルタするため、数千人のユーザーから1人を選ぶにはまずすべてのユーザーを読み込む必要があります。代わりに、ユーザーが入力するたびにオプションをクエリする`c.Search`を使用します。Laravelはプロンプトを開いたときに空文字列から始まる現在のクエリであなたの関数を呼び出し、返された`console.Item`の結果を一覧表示します。`c.Select`と同様に、`c.Search`は選ばれたアイテムの`Value`を返します。
 
 ```go
 userID, err := c.Search(ctx, "Which user?", func(ctx context.Context, query string) ([]console.Item[int64], error) {
@@ -559,7 +559,7 @@ userID, err := c.Search(ctx, "Which user?", func(ctx context.Context, query stri
 }, console.Placeholder("Search by name..."))
 ```
 
-Laravel waits for each search to finish before redrawing the prompt, so limit the result count and keep the query fast. If your search function returns an error, `c.Search` closes the prompt and returns that error. You may also pass `console.Hint` and `console.Validate` to guide the user or check the selected value before accepting it:
+Laravelはプロンプトを再描画する前に各検索の完了を待つため、結果件数を制限し、クエリを高速に保ってください。検索関数がエラーを返す場合、`c.Search`はプロンプトを閉じてそのエラーを返します。ユーザーを導いたり、受け入れる前に選択された値をチェックしたりするために、`console.Hint`と`console.Validate`を渡すこともできます。
 
 ```go
 userID, err := c.Search(ctx, "Which user?", findUsers,
@@ -574,12 +574,12 @@ userID, err := c.Search(ctx, "Which user?", findUsers,
 )
 ```
 
-Search prompts don't accept `console.Default`, so they fail when the command [runs unattended](#running-unattended). Accept the value as a flag or positional argument as well, and prompt only when it's omitted.
+検索プロンプトは`console.Default`を受け付けないため、コマンドが[非対話実行](#running-unattended)される場合は失敗します。値をフラグまたは位置引数としても受け付け、省略された場合にのみプロンプトを表示してください。
 
 <a name="suggestions-and-multiline-answers"></a>
-### Suggestions and multiline answers
+### 候補提示と複数行回答
 
-`Ask` can suggest answers as the person types, from either a fixed list with `console.Suggest` or a function of what's typed so far with `console.SuggestFunc`. Tab takes the highlighted suggestion:
+`Ask`は、固定リストの`console.Suggest`またはこれまでに入力された内容の関数の`console.SuggestFunc`のいずれかから、ユーザーが入力するたびに回答を候補提示できます。Tabはハイライトされた候補を採用します。
 
 ```go
 language, err := c.Ask(ctx, "Which language?", console.Suggest("Go", "Python", "TypeScript"))
@@ -604,29 +604,29 @@ email, err := c.Ask(ctx, "Which user?", console.SuggestFunc(func(input string) [
 }))
 ```
 
-Suggestions don't restrict what the person may enter, so add `console.Validate` if the answer must match a known option. The function runs on every key the person presses, so load what it needs first, as this command loads `emails`, rather than querying the database inside the function.
+候補はユーザーが入力できる内容を制限しないため、回答が既知のオプションと一致しなければならない場合は`console.Validate`を追加します。関数はユーザーが押すたびに実行されるので、このコマンドが`emails`を読み込むように、必要なものを先に読み込み、関数内でデータベースをクエリしないでください。
 
-For longer answers, add `console.Multiline()`. Pressing Enter starts a new line, and pressing Escape shows the whole answer, which Enter then submits:
+より長い回答には`console.Multiline()`を追加します。Enterを押すと新しい行が始まり、Escapeを押すと回答全体が表示され、その後Enterで送信されます。
 
 ```go
 description, err := c.Ask(ctx, "Describe your project", console.Multiline())
 ```
 
 <a name="running-unattended"></a>
-### Running unattended
+### 非対話実行
 
-When a deploy script or cron job runs your command, nobody is there to answer its prompts. Pass `--no-interaction` (`-n`), and each prompt uses its default. Laravel does the same when standard input isn't a terminal. If the default is missing or fails validation, the prompt returns an error that names the question. Give each prompt a valid default or provide an option that skips it, as `migrate --force` skips its confirmation.
+デプロイスクリプトやcronジョブがコマンドを実行するとき、プロンプトに答える人はいません。`--no-interaction`（`-n`）を渡すと、各プロンプトはデフォルトを使用します。Laravelは標準入力がターミナルでない場合も同じことをします。デフォルトがないか検証に失敗した場合、プロンプトは質問名を含むエラーを返します。各プロンプトに有効なデフォルトを与えるか、`migrate --force`が確認をスキップするように、プロンプトをスキップするオプションを提供してください。
 
-Because `--quiet` doesn't turn off prompts on its own, pass both options for fully unattended runs:
+`--quiet`だけではプロンプトをオフしないため、完全に非対話で実行するには両方のオプションを渡します。
 
 ```shell
 laravel user:create --quiet --no-interaction
 ```
 
 <a name="showing-progress"></a>
-## Showing progress
+## 進捗の表示
 
-When a command works through thousands of records, a progress bar shows the person running it how far along the work is. Use a progress bar when you know the total number of items, or a spinner when you don't. For example, this command deletes unpublished drafts while advancing a progress bar:
+コマンドが数千件のレコードを処理するとき、プログレスバーは作業の進み具合を実行する人に示します。項目の総数がわかっている場合はプログレスバーを、わからない場合はスピナーを使用します。たとえば、このコマンドはプログレスバーを進めながら未公開の下書きを削除します。
 
 ```go
 package commands
@@ -640,7 +640,7 @@ import (
 	"app/models"
 )
 
-// PrunePosts deletes unpublished drafts.
+// PrunePosts は未公開の下書きを削除する
 type PrunePosts struct{}
 
 func (*PrunePosts) Name() string        { return "posts:prune" }
@@ -670,7 +670,7 @@ func (*PrunePosts) Run(ctx context.Context, c *console.Console) error {
 }
 ```
 
-A spinner follows the same lifecycle without a total count:
+スピナーは総数なしで同じライフサイクルに従います。
 
 ```go
 spinner := c.Spinner("Loading users...")
@@ -685,14 +685,14 @@ if err != nil {
 spinner.Finish("Users loaded.")
 ```
 
-Call `Message` to change the display's label and `Hint` to show dimmed text under it. End every progress bar or spinner with `Finish`, `Cancel`, or `Fail`. These methods only change what the terminal shows, so return an error from `Run` to fail the command as well. You may call `Advance` from several goroutines at once.
+表示のラベルを変更するには`Message`を、その下に薄く表示するテキストを出すには`Hint`を呼び出します。すべてのプログレスバーやスピナーは`Finish`、`Cancel`、または`Fail`で終了します。これらのメソッドはターミナルの表示を変更するだけなので、コマンドも失敗させるには`Run`からエラーを返してください。`Advance`は複数のゴルーチンから同時に呼び出せます。
 
-While a progress bar or spinner is showing, the messages your command writes (like `c.Warn`) appear above it. Ask any questions before you start one, and show one at a time. When the output isn't a terminal, for example in a log file, a progress bar shows only the message it ends with.
+プログレスバーやスピナーが表示されている間、コマンドが書き込むメッセージ（`c.Warn`など）はその上に表示されます。開始する前にすべての質問を済ませ、一度に1つだけ表示してください。出力がターミナルでない場合（ログファイルなど）、プログレスバーはそれが終わるメッセージのみを表示します。
 
 <a name="processing-collections"></a>
-### Processing collections
+### コレクションの処理
 
-`c.ProgressEach` runs a function for each item of a slice and advances the progress bar after each one. Here is `posts:prune` written with `ProgressEach`:
+`c.ProgressEach`はスライスの各項目に対して関数を実行し、それぞれの後にプログレスバーを進めます。以下は`ProgressEach`で書き直した`posts:prune`です。
 
 ```go
 drafts, err := model.Query[models.Post]().WhereNull("published_at").Get(ctx)
@@ -711,12 +711,12 @@ return c.ProgressEach(
 )
 ```
 
-If the function returns an error, `ProgressEach` stops at once, fails the progress bar, and returns the error.
+関数がエラーを返す場合、`ProgressEach`は即座に停止し、プログレスバーを失敗にし、そのエラーを返します。
 
 <a name="running-work-with-a-spinner"></a>
-### Running work with a spinner
+### スピナーで処理を実行
 
-Use `c.Spin` to show a spinner while a function runs and return what the function returns:
+`c.Spin`を使用すると、関数の実行中にスピナーを表示し、関数が返すものを返します。
 
 ```go
 users, err := c.Spin("Loading users...", func() ([]models.User, error) {
@@ -724,16 +724,16 @@ users, err := c.Spin("Loading users...", func() ([]models.User, error) {
 })
 ```
 
-If the function returns an error, the spinner shows the failure and `Spin` returns the error.
+関数がエラーを返す場合、スピナーは失敗を表示し、`Spin`はそのエラーを返します。
 
-To show several progress bars and spinners together under one heading (for example, for work running in its own goroutines), start them from the `*console.ProgressGroup` that `c.ProgressGroup` returns, then end that group with `Finish`.
+複数のプログレスバーやスピナーを1つの見出しの下にまとめて表示するには（たとえば独自のゴルーチンで動く処理の場合）、`c.ProgressGroup`が返す`*console.ProgressGroup`からそれらを開始し、その後`Finish`でそのグループを終了します。
 
 <a name="handling-signals"></a>
-## Handling signals
+## シグナルの処理
 
-The operating system sends your command a signal when someone presses Ctrl+C or when a process manager sends `SIGTERM`. By default, Laravel then ends the context that `Run` receives, so a query in progress fails. If your command returns an error that wraps the context's error, it exits with status 130 and prints nothing more, and a second Ctrl+C ends the process at once.
+誰かがCtrl+Cを押したとき、またはプロセスマネージャが`SIGTERM`を送信したとき、オペレーティングシステムはコマンドにシグナルを送ります。デフォルトでは、Laravelはその後`Run`が受け取るコンテキストを終了するため、実行中のクエリは失敗します。あなたのコマンドがコンテキストのエラーをラップするエラーを返す場合、ステータス130で終了し、それ以上何も出力せず、2回目のCtrl+Cはプロセスを即座に終了します。
 
-Sometimes a command shouldn't stop partway through a step. To finish the current unit of work before exiting, trap the signal. List the signals in a `Signals` method, and Laravel sends them to `c.Signals` instead of ending the command's context, so you may stop at a safe checkpoint. `console.ShutdownSignals()` returns the standard shutdown signals for the current platform (`os.Interrupt` and `SIGTERM` on Unix, `os.Interrupt` on Windows). For example, this command deletes drafts a hundred at a time and stops after finishing the current page:
+コマンドがステップの途中で停止すべきでないことがあります。終了する前に現在の作業単位を完了するには、シグナルをトラップします。シグナルを`Signals`メソッドに列挙すると、Laravelはコマンドのコンテキストを終了する代わりにそれらを`c.Signals`に送るため、安全なチェックポイントで停止できます。`console.ShutdownSignals()`は現在のプラットフォームの標準シャットダウンシグナル（Unixでは`os.Interrupt`と`SIGTERM`、Windowsでは`os.Interrupt`）を返します。たとえば、このコマンドは下書きを100件ずつ削除し、現在のページを終えた後に停止します。
 
 ```go
 package commands
@@ -746,7 +746,7 @@ import (
 	"go.laravel.com/db"
 )
 
-// PrunePosts deletes unpublished drafts.
+// PrunePosts は未公開の下書きを削除する
 type PrunePosts struct{}
 
 func (*PrunePosts) Name() string         { return "posts:prune" }
@@ -779,14 +779,14 @@ func (*PrunePosts) Run(ctx context.Context, c *console.Console) error {
 }
 ```
 
-Trapping a signal doesn't stop the command or change its exit status, and a second Ctrl+C doesn't end the process either. Returning `console.Exit(130)` when interrupted follows the standard shell convention for Ctrl+C, so calling scripts know the work didn't finish. A prompt still stops when the signal arrives while it waits for an answer, and the command exits with status 130.
+シグナルをトラップしてもコマンドは停止せず、終了ステータスも変わりません。また、2回目のCtrl+Cもプロセスを終了しません。中断時に`console.Exit(130)`を返すことはCtrl+Cに対する標準的なシェルの規約に従っており、呼び出すスクリプトは作業が完了していないことを知ることができます。回答を待っている間にシグナルが届くとプロンプトは停止し、コマンドはステータス130で終了します。
 
-`os.Interrupt` handles Ctrl+C on every platform. On Unix, you may also trap `syscall.SIGTERM`, `syscall.SIGHUP`, `syscall.SIGQUIT`, `syscall.SIGUSR1`, and `syscall.SIGUSR2`.
+`os.Interrupt`はすべてのプラットフォームでCtrl+Cを処理します。Unixでは、`syscall.SIGTERM`、`syscall.SIGHUP`、`syscall.SIGQUIT`、`syscall.SIGUSR1`、`syscall.SIGUSR2`もトラップできます。
 
 <a name="long-running-commands"></a>
-### Long-running commands
+### 長時間実行コマンド
 
-Commands such as `serve`, `queue:work`, or a feed poller of your own run until they're stopped. Wait for the context with `select`, and return when the context ends. By default, Laravel runs each command inside a [trace](tracing.md) span for its whole lifetime. On a command that never exits, that span stays open forever and groups all of the command's work into a single unfinished trace. Add a `LongRunning` method that returns `true`, and the command runs without the span:
+`serve`、`queue:work`、または独自のフィードポーラのようなコマンドは停止されるまで実行されます。`select`でコンテキストを待ち、コンテキストが終了したら返ります。デフォルトでは、Laravelは各コマンドをその生存期間全体にわたって[トレース](tracing.md)スパン内で実行します。終了しないコマンドでは、そのスパンは永遠に開いたままになり、コマンドのすべての作業を1つの未完了のトレースにまとめます。`true`を返す`LongRunning`メソッドを追加すると、コマンドはスパンなしで実行されます。
 
 ```go
 package commands
@@ -800,7 +800,7 @@ import (
 	"app/feeds"
 )
 
-// WatchFeeds fetches new posts until it's stopped.
+// WatchFeeds は停止されるまで新しい投稿を取得する
 type WatchFeeds struct{}
 
 func (*WatchFeeds) Name() string        { return "feeds:watch" }
@@ -825,21 +825,21 @@ func (*WatchFeeds) Run(ctx context.Context, c *console.Console) error {
 }
 ```
 
-When the work only needs to happen on a timetable, [schedule](scheduling.md) it instead, so you don't need a process manager to keep the command running.
+作業がタイムテーブルでのみ発生すればよい場合は、代わりに[スケジュール](scheduling.md)し、コマンドを動かし続けるプロセスマネージャを不要にします。
 
-If a long-running command keeps state in memory that needs periodic upkeep, such as counters you flush to the database, enable your application's [ticks](tasks.md#ticks) for that command by adding a `WithTicks` method returning `true`:
+長時間実行コマンドが、定期的なメンテナンスを必要とする状態をメモリに保持する場合（データベースにフラッシュするカウンタなど）、`true`を返す`WithTicks`メソッドを追加して、そのコマンドに対してアプリケーションの[ティック](tasks.md#ticks)を有効にします。
 
 ```go
 func (*WatchFeeds) LongRunning() bool { return true }
 func (*WatchFeeds) WithTicks() bool   { return true }
 ```
 
-Inside those ticks, `laravel.CurrentHost(ctx)` reports `HostCommand` with `Command` set to `"feeds:watch"`, and any tick with `RunOnShutdown` runs one final time when the command exits.
+それらのティック内で、`laravel.CurrentHost(ctx)`は`HostCommand`を報告し、`Command`は`"feeds:watch"`に設定されます。また、`RunOnShutdown`を持つティックはコマンド終了時に最後にもう一度実行されます。
 
 <a name="background-work"></a>
-## Background work
+## バックグラウンド処理
 
-Console commands and [scheduled tasks](scheduling.md) can start [background work](context.md#background-work) by passing their `ctx` to `laravel.Background`, as handlers call `r.Background`. When the command returns, Laravel waits for the background work to finish before the process exits. For example, this command announces a post to a webhook in the background:
+コンソールコマンドと[スケジュールされたタスク](scheduling.md)は、ハンドラが`r.Background`を呼ぶのと同じように、`ctx`を`laravel.Background`に渡して[バックグラウンド処理](context.md#background-work)を開始できます。コマンドが返ると、Laravelはプロセスが終了する前にバックグラウンド処理が完了するのを待ちます。たとえば、このコマンドは投稿をバックグラウンドでWebhookに通知します。
 
 ```go
 package commands
@@ -855,7 +855,7 @@ import (
 	"app/models"
 )
 
-// AnnouncePost announces a published post.
+// AnnouncePost は公開済みの投稿を通知する
 type AnnouncePost struct{}
 
 func (*AnnouncePost) Name() string        { return "posts:announce" }
@@ -891,12 +891,12 @@ func (*AnnouncePost) Run(ctx context.Context, c *console.Console) error {
 }
 ```
 
-Laravel waits up to `SERVER_SHUTDOWN_TIMEOUT` (20 seconds by default), then cancels the context of any work still running. Background work's errors and panics are logged without changing the command's exit status.
+Laravelは最大で`SERVER_SHUTDOWN_TIMEOUT`（デフォルトでは20秒）待機し、その後、まだ実行中の作業のコンテキストをキャンセルします。バックグラウンド処理のエラーとパニックは、コマンドの終了ステータスを変更せずにログに記録されます。
 
 <a name="testing-commands"></a>
-## Testing commands
+## コマンドのテスト
 
-To test a command, build a test client with [`laraveltest.New`](testing.md#configuring-your-tests), then pass the command line (the part after `laravel`) to its `Command` method:
+コマンドをテストするには、[`laraveltest.New`](testing.md#configuring-your-tests)でテストクライアントを構築し、コマンドライン（`laravel`の後の部分）をその`Command`メソッドに渡します。
 
 ```go
 package feature_test
@@ -932,15 +932,15 @@ func TestPruningDeletesOnlyStaleDrafts(t *testing.T) {
 }
 ```
 
-The command runs in the test's process with the test client's database, so it sees the rows the test created. Laravel captures standard output and standard error separately. Results from `Line` and `Table` go to standard output (`AssertOutputContains`), while messages (from `Info`, `Success`, `Warn`, and `Error`) and the error `Run` returns go to standard error (`AssertErrorOutputContains`). Use `AssertOutputMissing`, `AssertErrorOutputMissing`, and `AssertNoOutput` to check for absent output, and `AssertExitCode` or `AssertFailed` to check the exit status.
+コマンドはテストクライアントのデータベースを使ってテストのプロセス内で実行されるため、テストが作成した行を参照します。Laravelは標準出力と標準エラーを別々にキャプチャします。`Line`と`Table`の結果は標準出力（`AssertOutputContains`）へ、メッセージ（`Info`、`Success`、`Warn`、`Error`から）と`Run`が返すエラーは標準エラー（`AssertErrorOutputContains`）へ送られます。出力が存在しないことを確認するには`AssertOutputMissing`、`AssertErrorOutputMissing`、`AssertNoOutput`を、終了ステータスを確認するには`AssertExitCode`または`AssertFailed`を使用します。
 
-`Command` splits the command line on spaces, and quotes group words into one argument. To pass exact argument strings, use `CommandArgs`:
+`Command`はコマンドラインをスペースで分割し、引用符は単語を1つの引数にまとめます。正確な引数文字列を渡すには、`CommandArgs`を使用します。
 
 ```go
 client.CommandArgs([]string{"posts:publish", "42", "--force"}).AssertSuccessful()
 ```
 
-To test prompts, pass a `laraveltest.Answer` for each question, in the order the command asks them:
+プロンプトをテストするには、コマンドが尋ねる順序で、各質問に`laraveltest.Answer`を渡します。
 
 ```go
 client.Command("user:create",
@@ -951,7 +951,7 @@ client.Command("user:create",
 ).AssertSuccessful()
 ```
 
-Answer a `MultiChoice` with the choices separated by commas (like `"admin, editor"`), a `Select` or `MultiSelect` with the items' labels (like `"Staging"`), and a multiline prompt with the lines joined by `\n`. For `c.Search` prompts, pass `laraveltest.AnswerSearch` with the query to run and the label or 1-based position of the result to pick:
+`MultiChoice`にはカンマで区切られた選択肢（`"admin, editor"`など）で回答し、`Select`または`MultiSelect`にはアイテムのラベル（`"Staging"`など）で、複数行プロンプトには`\n`で結合した行で回答します。`c.Search`プロンプトには、実行するクエリと、選ぶ結果のラベルまたは1始まりの位置を指定して`laraveltest.AnswerSearch`を渡します。
 
 ```go
 client.Command("users:ban",
@@ -960,9 +960,9 @@ client.Command("users:ban",
 ).AssertSuccessful()
 ```
 
-The test fails when the command asks a question that the next answer isn't for, or never asks a question that you answered. Without any answers, each prompt takes its default, as with `-n`.
+コマンドが尋ねる質問が次の回答と一致しない場合、または回答した質問を一度も尋ねない場合、テストは失敗します。回答がなければ、`-n`と同様に、各プロンプトはデフォルトを使用します。
 
-To test signal traps, send a simulated signal with `laraveltest.Signal`:
+シグナルトラップをテストするには、`laraveltest.Signal`で模擬シグナルを送信します。
 
 ```go
 client.Command("posts:prune", laraveltest.Signal(os.Interrupt)).
@@ -971,4 +971,4 @@ client.Command("posts:prune", laraveltest.Signal(os.Interrupt)).
 ```
 
 > [!WARNING]
-> Commands do their real work in tests. For example, running `key:generate` without `--show` writes your `.env` file. `serve` doesn't return until its context ends, so test your routes with [HTTP tests](testing.md#making-requests) instead.
+> コマンドはテスト内で実際の処理を行います。たとえば、`key:generate`を`--show`なしで実行すると`.env`ファイルに書き込みます。`serve`はコンテキストが終了するまで返らないため、代わりに[HTTPテスト](testing.md#making-requests)でルートをテストしてください。

@@ -1,34 +1,34 @@
-# Database: Schema Builder
+# データベース：スキーマビルダ
 
-- [Introduction](#introduction)
-- [Tables](#tables)
-    - [Creating tables](#creating-tables)
-    - [Changing tables](#changing-tables)
-    - [Renaming and dropping tables](#renaming-and-dropping-tables)
-    - [Table options](#table-options)
-- [Columns](#columns)
-    - [Column types](#column-types)
-    - [Column modifiers](#column-modifiers)
-    - [Defaults](#defaults)
-    - [Generated columns](#generated-columns)
-    - [Changing columns](#changing-columns)
-    - [Renaming and dropping columns](#renaming-and-dropping-columns)
-- [Indexes](#indexes)
-    - [Creating indexes](#creating-indexes)
-    - [Renaming and dropping indexes](#renaming-and-dropping-indexes)
-- [Foreign keys](#foreign-keys)
-    - [Turning foreign key checks off](#turning-foreign-key-checks-off)
-- [Check constraints](#check-constraints)
-- [Vector columns](#vector-columns)
-- [Changing large tables](#changing-large-tables)
-- [Inspecting the schema](#inspecting-the-schema)
+- [イントロダクション](#introduction)
+- [テーブル](#tables)
+    - [テーブルの作成](#creating-tables)
+    - [テーブルの変更](#changing-tables)
+    - [テーブルのリネームと削除](#renaming-and-dropping-tables)
+    - [テーブルオプション](#table-options)
+- [カラム](#columns)
+    - [カラムの型](#column-types)
+    - [カラム修飾子](#column-modifiers)
+    - [デフォルト値](#defaults)
+    - [生成カラム](#generated-columns)
+    - [カラムの変更](#changing-columns)
+    - [カラムのリネームと削除](#renaming-and-dropping-columns)
+- [インデックス](#indexes)
+    - [インデックスの作成](#creating-indexes)
+    - [インデックスのリネームと削除](#renaming-and-dropping-indexes)
+- [外部キー](#foreign-keys)
+    - [外部キーチェックをオフにする](#turning-foreign-key-checks-off)
+- [チェック制約](#check-constraints)
+- [ベクトルカラム](#vector-columns)
+- [大きなテーブルの変更](#changing-large-tables)
+- [スキーマの検査](#inspecting-the-schema)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Each database spells `CREATE TABLE` and `ALTER TABLE` a little differently, so a table written in SQL for PostgreSQL may not run on the SQLite database on a teammate's laptop. Laravel's schema builder lets you describe your tables, columns, and indexes once in Go. Laravel then writes the SQL for your database, so the same code runs on PostgreSQL, MySQL, MariaDB, and SQLite.
+各データベースは `CREATE TABLE` と `ALTER TABLE` の綴りが少しずつ異なるので、PostgreSQL向けにSQLで書いたテーブルは、同僚のラップトップ上のSQLiteデータベースでは動かないことがあります。Laravelのスキーマビルダを使えば、テーブル、カラム、インデックスをGoで一度だけ記述できます。あとはLaravelがデータベース向けのSQLを書くので、同じコードがPostgreSQL、MySQL、MariaDB、SQLiteで動きます。
 
-You'll use the schema builder in [migrations](migrations.md) most of the time. The functions of the `schema` package change the tables of the database that `ctx` runs on, which in a migration is the migration's transaction. For example, this migration passes `schema.Create` a function that describes a `posts` table:
+スキーマビルダはほとんどの場合、[マイグレーション](migrations.md)で使います。`schema`パッケージの関数は、`ctx`が実行されるデータベースのテーブルを変更します。マイグレーションでは、それがマイグレーションのトランザクションです。たとえば次のマイグレーションは、`posts`テーブルを記述する関数を`schema.Create`に渡しています。
 
 ```go
 // database/migrations/2026_11_10_120000_create_posts_table.go
@@ -55,7 +55,7 @@ func createPostsTable(ctx context.Context) error {
 }
 ```
 
-Each function in the `schema` package runs its change as soon as you call it and returns an error, so a migration that makes several changes checks each error before it makes the next change:
+`schema`パッケージの各関数は呼び出した時点で変更を実行し、エラーを返します。そのため、複数の変更を行うマイグレーションは、次の変更を行う前に各エラーをチェックします。
 
 ```go
 if err := schema.DropIfExists(ctx, "drafts"); err != nil {
@@ -66,12 +66,12 @@ return schema.Rename(ctx, "articles", "posts")
 ```
 
 <a name="tables"></a>
-## Tables
+## テーブル
 
 <a name="creating-tables"></a>
-### Creating tables
+### テーブルの作成
 
-To create a new table, pass `schema.Create` the table's name and a function. The function receives a `*schema.Blueprint`, and you add the table's columns, indexes, and foreign keys to the blueprint:
+新しいテーブルを作成するには、テーブル名と関数を`schema.Create`に渡します。関数は`*schema.Blueprint`を受け取り、テーブルのカラム、インデックス、外部キーをブループリントに追加します。
 
 ```go
 return schema.Create(ctx, "flights", func(table *schema.Blueprint) {
@@ -83,9 +83,9 @@ return schema.Create(ctx, "flights", func(table *schema.Blueprint) {
 ```
 
 <a name="changing-tables"></a>
-### Changing tables
+### テーブルの変更
 
-To change a table that already exists, call `schema.Alter` with the same kind of function. `Alter` adds each column you define to the table, while methods such as `RenameColumn` and `DropColumn` change the columns the table already has:
+すでに存在するテーブルを変更するには、同じ形の関数を指定して`schema.Alter`を呼び出します。`Alter`は定義した各カラムをテーブルに追加し、`RenameColumn`や`DropColumn`のようなメソッドはテーブルがすでに持つカラムを変更します。
 
 ```go
 return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
@@ -95,12 +95,12 @@ return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 })
 ```
 
-SQLite can't make some changes in place, such as changing or dropping a column or adding a foreign key. For those changes, Laravel rebuilds the table for you and keeps its rows and indexes.
+SQLiteは、カラムの変更や削除、外部キーの追加など、一部の変更をその場では実行できません。そうした変更では、Laravelがテーブルを再構築し、その行とインデックスを保ちます。
 
 <a name="renaming-and-dropping-tables"></a>
-### Renaming and dropping tables
+### テーブルのリネームと削除
 
-To give a table a new name, call `schema.Rename`. To delete a table and its rows, call `schema.Drop` or `schema.DropIfExists`:
+テーブルに新しい名前を付けるには`schema.Rename`を呼び出します。テーブルとその行を削除するには`schema.Drop`または`schema.DropIfExists`を呼び出します。
 
 ```go
 if err := schema.Rename(ctx, "articles", "posts"); err != nil {
@@ -110,83 +110,83 @@ if err := schema.Rename(ctx, "articles", "posts"); err != nil {
 return schema.Drop(ctx, "legacy_posts")
 ```
 
-`Drop` returns an error when the table doesn't exist, and `DropIfExists` doesn't. Renaming a table doesn't rename its indexes or foreign keys, so a later migration drops them by their old names, such as `articles_user_id_foreign`.
+`Drop`はテーブルが存在しないときエラーを返し、`DropIfExists`は返しません。テーブルをリネームしてもそのインデックスや外部キーはリネームされないので、後のマイグレーションでは`articles_user_id_foreign`のような古い名前でそれらを削除します。
 
 <a name="table-options"></a>
-### Table options
+### テーブルオプション
 
-You may set these options on the blueprint in `Create`. MySQL and MariaDB use all of them, and other databases ignore the options they don't support:
+次のオプションは`Create`内のブループリントで設定できます。MySQLとMariaDBはすべてを使用し、他のデータベースはサポートしないオプションを無視します。
 
-| Method | Effect |
+| メソッド | 効果 |
 | --- | --- |
-| `table.Temporary()` | Creates a temporary table, which only this database session sees |
-| `table.Engine("InnoDB")` | Sets the MySQL and MariaDB storage engine |
-| `table.Charset("utf8mb4")` | Sets the MySQL and MariaDB default character set |
-| `table.Collation("utf8mb4_unicode_ci")` | Sets the MySQL and MariaDB default collation |
-| `table.Comment("Blog posts")` | Adds a comment on PostgreSQL, MySQL, and MariaDB. It works in `Alter` too |
+| `table.Temporary()` | このデータベースセッションだけが見える一時テーブルを作成する |
+| `table.Engine("InnoDB")` | MySQLとMariaDBのストレージエンジンを設定する |
+| `table.Charset("utf8mb4")` | MySQLとMariaDBのデフォルト文字セットを設定する |
+| `table.Collation("utf8mb4_unicode_ci")` | MySQLとMariaDBのデフォルト照合順序を設定する |
+| `table.Comment("Blog posts")` | PostgreSQL、MySQL、MariaDBでコメントを追加する。`Alter`でも動作する |
 
 <a name="columns"></a>
-## Columns
+## カラム
 
 <a name="column-types"></a>
-### Column types
+### カラムの型
 
-The blueprint has a method for each common column type. Unless the method is shown with `()`, it takes the column's name:
+ブループリントは一般的なカラム型ごとにメソッドを持ちます。`()`付きで示されていない限り、そのメソッドはカラムの名前を受け取ります。
 
-| Method | Column |
+| メソッド | カラム |
 | --- | --- |
-| `ID()` | An auto-incrementing big integer primary key named `id` |
-| `Increments`, `BigIncrements`, `MediumIncrements`, `SmallIncrements`, `TinyIncrements` | An auto-incrementing integer primary key of that size |
-| `Integer`, `BigInteger`, `MediumInteger`, `SmallInteger`, `TinyInteger` | An integer of that size |
-| `Float`, `Double` | A floating-point number |
-| `Decimal(name, total, places)` | An exact decimal with `total` digits, `places` of them after the decimal point |
-| `Boolean` | A boolean |
-| `Char`, `String` | Text of up to 255 characters. Set another length with `.Length(n)` |
-| `TinyText`, `Text`, `MediumText`, `LongText` | Longer text. Only MySQL and MariaDB distinguish the sizes |
-| `Enum(name, "draft", "published")` | Text that must be one of the listed values |
-| `Set(name, "parking", "wifi")` | Any number of the listed values, on MySQL and MariaDB |
-| `JSON`, `JSONB` | A JSON document. Only PostgreSQL distinguishes `JSONB` |
-| `Date`, `Time`, `TimeTZ` | A calendar date or a time of day. Only PostgreSQL stores the time zone of `TimeTZ` |
-| `DateTime` | A wall-clock date and time without a time zone, such as an appointment at 9:00 wherever it takes place |
-| `Timestamp` | A moment in time, which Laravel writes in UTC: `timestamp` on PostgreSQL, and `datetime` on MySQL, MariaDB, and SQLite |
-| `Timestamps()` | Nullable `created_at` and `updated_at` timestamps |
-| `SoftDeletes()` | A nullable `deleted_at` timestamp |
-| `TimestampTZ`, `TimestampsTZ()`, `SoftDeletesTZ()` | The same columns with a time zone: `timestamp with time zone` on PostgreSQL, and the same as `Timestamp` on other databases |
-| `Year` | A year |
-| `Binary` | Binary data |
-| `UUID`, `ULID` | A UUID or ULID |
-| `ForeignID`, `ForeignUUID`, `ForeignULID` | A key of another table, ready for [a foreign key](#foreign-keys) |
-| `IPAddress`, `MACAddress` | A network address |
-| `Geometry`, `Geography` | A spatial value. PostgreSQL needs the PostGIS extension |
-| `Vector(name, dimensions)` | A fixed-length embedding for [vector columns](#vector-columns) |
-| `Morphs`, `UUIDMorphs`, `ULIDMorphs`, and their `Nullable` forms | `{name}_type` and `{name}_id` columns with an index on both |
-| `RememberToken()` | A nullable `remember_token` of 100 characters |
+| `ID()` | `id`という名前の自動増分のbig integer主キー |
+| `Increments`, `BigIncrements`, `MediumIncrements`, `SmallIncrements`, `TinyIncrements` | そのサイズの自動増分整数主キー |
+| `Integer`, `BigInteger`, `MediumInteger`, `SmallInteger`, `TinyInteger` | そのサイズの整数 |
+| `Float`, `Double` | 浮動小数点数 |
+| `Decimal(name, total, places)` | `total`桁で、小数点以下が`places`桁の正確な10進数 |
+| `Boolean` | 真偽値 |
+| `Char`, `String` | 最大255文字のテキスト。別の長さは`.Length(n)`で設定する |
+| `TinyText`, `Text`, `MediumText`, `LongText` | より長いテキスト。サイズを区別するのはMySQLとMariaDBのみ |
+| `Enum(name, "draft", "published")` | 指定した値のいずれかでなければならないテキスト |
+| `Set(name, "parking", "wifi")` | 指定した値の任意の個数。MySQLとMariaDBで使用可能 |
+| `JSON`, `JSONB` | JSONドキュメント。`JSONB`を区別するのはPostgreSQLのみ |
+| `Date`, `Time`, `TimeTZ` | 暦の日付または時刻。`TimeTZ`のタイムゾーンを保存するのはPostgreSQLのみ |
+| `DateTime` | タイムゾーンを持たない時計の日時。どこで行う予定でも9:00の予定のようなもの |
+| `Timestamp` | ある瞬間の時刻。LaravelはUTCで書き込む: PostgreSQLでは`timestamp`、MySQL、MariaDB、SQLiteでは`datetime` |
+| `Timestamps()` | NULL許容の`created_at`と`updated_at`タイムスタンプ |
+| `SoftDeletes()` | NULL許容の`deleted_at`タイムスタンプ |
+| `TimestampTZ`, `TimestampsTZ()`, `SoftDeletesTZ()` | タイムゾーン付きの同じカラム: PostgreSQLでは`timestamp with time zone`、他のデータベースでは`Timestamp`と同じ |
+| `Year` | 年 |
+| `Binary` | バイナリデータ |
+| `UUID`, `ULID` | UUIDまたはULID |
+| `ForeignID`, `ForeignUUID`, `ForeignULID` | 別のテーブルのキー。[外部キー](#foreign-keys)の準備ができている |
+| `IPAddress`, `MACAddress` | ネットワークアドレス |
+| `Geometry`, `Geography` | 空間値。PostgreSQLにはPostGIS拡張が必要 |
+| `Vector(name, dimensions)` | [ベクトルカラム](#vector-columns)用の固定長の埋め込み |
+| `Morphs`, `UUIDMorphs`, `ULIDMorphs`, およびそれらの`Nullable`形式 | `{name}_type`と`{name}_id`カラム、およびその両方のインデックス |
+| `RememberToken()` | 100文字のNULL許容の`remember_token` |
 
-Each column reads into the same Go type on every database, whether you scan it into a [model](models.md) or your own struct:
+各カラムはどのデータベースでも同じGo型に読み込まれます。[model](models.md)にスキャンする場合も、独自のstructにスキャンする場合も同じです。
 
-| Columns | Go type |
+| カラム | Go型 |
 | --- | --- |
-| `ID`, `ForeignID`, and the integers | `int64`, or a smaller integer such as `int32` |
+| `ID`, `ForeignID`, および整数 | `int64`、または`int32`のようなより小さな整数 |
 | `Float`, `Double` | `float64` |
-| `Decimal` | [`numeric.Decimal`](database.md#dates-times-and-decimals), so no digits are lost |
+| `Decimal` | [`numeric.Decimal`](database.md#dates-times-and-decimals)。桁が失われない |
 | `Boolean` | `bool` |
-| `Char`, `String`, the text types, `Enum`, `Set`, `ULID`, and `MACAddress` | `string` |
-| `UUID`, `ForeignUUID` | `uuid.UUID`, from the standard library's `uuid` package |
-| `IPAddress` | `netip.Addr`, from `net/netip` |
-| `JSON`, `JSONB` | Your own type in [`db.JSON`](database.md#json-columns-and-types-of-your-own), or `string` or `[]byte` |
-| `Date` | [`date.Date`](time.md#calendar-dates), or `time.Time` |
-| `DateTime`, `Timestamp`, `TimestampTZ`, and the columns of `Timestamps()`, `SoftDeletes()`, and their `TZ` forms | `time.Time` |
+| `Char`, `String`, テキスト型, `Enum`, `Set`, `ULID`, および`MACAddress` | `string` |
+| `UUID`, `ForeignUUID` | `uuid.UUID`。標準ライブラリの`uuid`パッケージから |
+| `IPAddress` | `netip.Addr`。`net/netip`から |
+| `JSON`, `JSONB` | [`db.JSON`](database.md#json-columns-and-types-of-your-own)内の独自型、または`string`か`[]byte` |
+| `Date` | [`date.Date`](time.md#calendar-dates)、または`time.Time` |
+| `DateTime`, `Timestamp`, `TimestampTZ`, および`Timestamps()`, `SoftDeletes()`, それらの`TZ`形式のカラム | `time.Time` |
 | `Time`, `TimeTZ` | `string` |
 | `Year` | `int64` |
 | `Binary` | `[]byte` |
 | `Vector` | `db.Vector` |
 
-When a column is `.Nullable()`, read it into a pointer to its type, such as `*string` or `*time.Time`. The pointer is nil when the column holds NULL.
+カラムが`.Nullable()`のときは、その型へのポインタ（`*string`や`*time.Time`など）に読み込みます。カラムがNULLを保持するとき、ポインタはnilです。
 
 <a name="column-modifiers"></a>
-### Column modifiers
+### カラム修飾子
 
-Columns are `not null` unless you say otherwise. To change a column's definition, chain modifiers onto the column. For example, this column holds up to 50 characters, allows NULL, and has a comment:
+カラムはそう指定しない限り`not null`です。カラムの定義を変えるには、カラムに修飾子をチェーンします。たとえば次のカラムは最大50文字で、NULLを許可し、コメントを持ちます。
 
 ```go
 return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
@@ -194,26 +194,26 @@ return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 })
 ```
 
-| Modifier | Effect |
+| 修飾子 | 効果 |
 | --- | --- |
-| `.Nullable()` | Allows NULL |
-| `.Default(value)` | Sets the column's [default value](#defaults) for an insert that leaves it out |
-| `.UseCurrent()` | Defaults a date or time column to the current time |
-| `.UseCurrentOnUpdate()` | On MySQL and MariaDB, sets a timestamp to the current time whenever its row changes |
-| `.StoredAs(expr)`, `.VirtualAs(expr)` | Defines a [generated column](#generated-columns) |
-| `.Unsigned()` | Makes a number unsigned on MySQL and MariaDB |
-| `.AutoIncrement()` | Makes an integer auto-incrementing, which also makes it the primary key |
-| `.StartingValue(1000)` | Sets the first value of an auto-incrementing column on PostgreSQL, MySQL, and MariaDB |
-| `.Length(n)` | Sets the length of a `String`, `Char`, or `Binary` column |
-| `.Precision(n)` | Sets the fractional digits of seconds a time column keeps, in place of the connection's [time precision](database.md#time-precision), or the bits of a `Float` |
-| `.Comment(text)` | Adds a comment on PostgreSQL, MySQL, and MariaDB |
-| `.Charset(name)`, `.Collation(name)` | Sets a text column's character set on MySQL and MariaDB, or its collation |
-| `.After(column)`, `.First()` | Places a new column on MySQL and MariaDB |
-| `.Invisible()` | Leaves the column out of `select *` on MySQL and MariaDB |
-| `.Instant()`, `.Lock(schema.LockNone)` | On MySQL and MariaDB, changes a [large table](#changing-large-tables) without copying its rows or blocking writes |
-| `.Primary()`, `.Unique()`, `.Index()`, `.FullText()`, `.SpatialIndex()` | Adds an [index](#indexes) on the column |
+| `.Nullable()` | NULLを許可する |
+| `.Default(value)` | 値を省略した挿入時に使うカラムの[デフォルト値](#defaults)を設定する |
+| `.UseCurrent()` | 日付または時刻カラムを現在時刻にデフォルト設定する |
+| `.UseCurrentOnUpdate()` | MySQLとMariaDBで、行が変わるたびにタイムスタンプを現在時刻に設定する |
+| `.StoredAs(expr)`, `.VirtualAs(expr)` | [生成カラム](#generated-columns)を定義する |
+| `.Unsigned()` | MySQLとMariaDBで数値を符号なしにする |
+| `.AutoIncrement()` | 整数を自動増分にし、同時に主キーにもする |
+| `.StartingValue(1000)` | PostgreSQL、MySQL、MariaDBで自動増分カラムの最初の値を設定する |
+| `.Length(n)` | `String`、`Char`、または`Binary`カラムの長さを設定する |
+| `.Precision(n)` | 接続の[時間精度](database.md#time-precision)の代わりに、時刻カラムが保持する秒の小数桁数を設定する。または`Float`のビット数を設定する |
+| `.Comment(text)` | PostgreSQL、MySQL、MariaDBでコメントを追加する |
+| `.Charset(name)`, `.Collation(name)` | MySQLとMariaDBでテキストカラムの文字セット、または照合順序を設定する |
+| `.After(column)`, `.First()` | MySQLとMariaDBで新しいカラムを配置する |
+| `.Invisible()` | MySQLとMariaDBで`select *`からカラムを外す |
+| `.Instant()`, `.Lock(schema.LockNone)` | MySQLとMariaDBで、行をコピーしたり書き込みをブロックしたりせずに[大きなテーブル](#changing-large-tables)を変更する |
+| `.Primary()`, `.Unique()`, `.Index()`, `.FullText()`, `.SpatialIndex()` | カラムに[インデックス](#indexes)を追加する |
 
-To add several columns after a given column on MySQL or MariaDB, such as the lines of an address after `password`, define them inside `table.After`. Each column goes right after the column before it, so the columns keep the order you write them in. Other databases add the columns at the end of the table:
+MySQLまたはMariaDBで指定したカラムの後に複数のカラムを追加するには、たとえば`password`の後に住所の行を追加するなら、`table.After`内で定義します。各カラムは直前のカラムのすぐ後に置かれるので、書いた順序が保たれます。他のデータベースはカラムをテーブルの末尾に追加します。
 
 ```go
 return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
@@ -226,9 +226,9 @@ return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 ```
 
 <a name="defaults"></a>
-### Defaults
+### デフォルト値
 
-A default fills a column when an insert leaves the column out. `.Default` takes a string, a number, a bool, or a raw expression from `db.Raw`. Laravel escapes a string, number, or bool as a literal for your database, and copies a `db.Raw` expression into the SQL exactly as you wrote it:
+デフォルトは、挿入がカラムを省略したときにそのカラムを埋めます。`.Default`は文字列、数値、bool、または`db.Raw`からの生の式を受け取ります。Laravelは文字列、数値、boolを使用中のデータベース向けのリテラルとしてエスケープし、`db.Raw`の式は書いたままSQLにコピーします。
 
 ```go
 return schema.Create(ctx, "flights", func(table *schema.Blueprint) {
@@ -241,14 +241,14 @@ return schema.Create(ctx, "flights", func(table *schema.Blueprint) {
 })
 ```
 
-MySQL accepts an expression default only in parentheses, such as `(current_date)` in this example, and PostgreSQL and SQLite accept the parentheses too.
+MySQLは式のデフォルトを括弧内でのみ受け付けます（この例の`(current_date)`のように）。PostgreSQLとSQLiteも括弧を受け付けます。
 
-For a [model](models.md) to leave a column out of its insert so the database's default applies, tag the model's field [`db:",default"`](models.md#database-defaults).
+[model](models.md)が挿入からカラムを省略してデータベースのデフォルト値が適用されるようにするには、モデルのフィールドに[`db:",default"`](models.md#database-defaults)をタグ付けします。
 
 <a name="generated-columns"></a>
-### Generated columns
+### 生成カラム
 
-Sometimes a column's value always follows from other columns in the same row, such as a line item's total. A generated column lets the database compute that value for you. Pass the SQL expression to `StoredAs` or `VirtualAs`:
+同じ行の他のカラムからカラムの値が常に決まる場合があります。明細行の合計などです。生成カラムを使うと、データベースがその値を計算してくれます。SQL式を`StoredAs`または`VirtualAs`に渡します。
 
 ```go
 return schema.Create(ctx, "line_items", func(table *schema.Blueprint) {
@@ -259,12 +259,12 @@ return schema.Create(ctx, "line_items", func(table *schema.Blueprint) {
 })
 ```
 
-`StoredAs` computes the value whenever a row is inserted or updated, and stores the value in the table. `VirtualAs` computes the value each time you read the column, and needs PostgreSQL 18 or later on PostgreSQL.
+`StoredAs`は行が挿入または更新されるたびに値を計算し、テーブルに値を保存します。`VirtualAs`はカラムを読むたびに値を計算し、PostgreSQLではPostgreSQL 18以降が必要です。
 
 <a name="changing-columns"></a>
-### Changing columns
+### カラムの変更
 
-To change an existing column's type or modifiers, define the column again in `Alter` and end the chain with `.Change()`:
+既存のカラムの型や修飾子を変更するには、`Alter`でカラムを再度定義し、チェーンの最後に`.Change()`を付けます。
 
 ```go
 return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
@@ -272,18 +272,18 @@ return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 })
 ```
 
-The new definition replaces the old one, so list every modifier the column should keep. For example, a nullable column that you don't mark `.Nullable()` again becomes `not null`.
+新しい定義が古い定義を置き換えるので、カラムに残したい修飾子をすべて列挙します。たとえば、もう`.Nullable()`を付けないNULL許容カラムは`not null`になります。
 
-When PostgreSQL can't convert a column's existing values to the new type on its own, pass a cast to `.Using`:
+PostgreSQLがカラムの既存の値を新しい型に自力で変換できないときは、キャストを`.Using`に渡します。
 
 ```go
 table.Date("birthday").Change().Using("birthday::date")
 ```
 
 <a name="renaming-and-dropping-columns"></a>
-### Renaming and dropping columns
+### カラムのリネームと削除
 
-To rename or remove columns, call `RenameColumn` and `DropColumn` in `Alter`:
+カラムをリネームまたは削除するには、`Alter`で`RenameColumn`と`DropColumn`を呼び出します。
 
 ```go
 return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
@@ -292,15 +292,15 @@ return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 })
 ```
 
-`DropColumn` takes one name or several, and also drops the indexes on those columns. You may also call `DropTimestamps`, `DropSoftDeletes`, `DropRememberToken`, and `DropMorphs` to drop the columns that `Timestamps`, `SoftDeletes`, `RememberToken`, and `Morphs` add.
+`DropColumn`は1つの名前または複数の名前を受け取り、それらのカラムのインデックスも削除します。`Timestamps`、`SoftDeletes`、`RememberToken`、`Morphs`が追加するカラムを削除するために、`DropTimestamps`、`DropSoftDeletes`、`DropRememberToken`、`DropMorphs`を呼び出すこともできます。
 
 <a name="indexes"></a>
-## Indexes
+## インデックス
 
 <a name="creating-indexes"></a>
-### Creating indexes
+### インデックスの作成
 
-An index lets the database find rows without reading the whole table, and a unique index also refuses a second row with the same value. You may add an index on one column with a column modifier, or an index on several columns with a blueprint method:
+インデックスを使うとデータベースはテーブル全体を読まずに行を見つけられ、一意インデックスは同じ値の2行目も拒否します。単一のカラムのインデックスはカラム修飾子で追加でき、複数カラムのインデックスはブループリントのメソッドで追加できます。
 
 ```go
 return schema.Create(ctx, "users", func(table *schema.Blueprint) {
@@ -313,33 +313,33 @@ return schema.Create(ctx, "users", func(table *schema.Blueprint) {
 })
 ```
 
-| Method | Index |
+| メソッド | インデックス |
 | --- | --- |
-| `Primary(columns...)` | The primary key |
-| `Unique(columns...)` | A unique index |
-| `Index(columns...)` | An index |
-| `FullText(columns...)` | A full-text index for a [full-text search](queries.md#full-text-search), on PostgreSQL, MySQL, and MariaDB |
-| `SpatialIndex(columns...)` | A spatial index on a `Geometry` or `Geography` column, except on SQLite |
-| `VectorIndex(column)` | A cosine-distance index for [vector similarity](queries.md#vector-similarity) search, on PostgreSQL and MariaDB |
+| `Primary(columns...)` | 主キー |
+| `Unique(columns...)` | 一意インデックス |
+| `Index(columns...)` | インデックス |
+| `FullText(columns...)` | PostgreSQL、MySQL、MariaDBで[全文検索](queries.md#full-text-search)用の全文インデックス |
+| `SpatialIndex(columns...)` | SQLite以外で、`Geometry`または`Geography`カラムの空間インデックス |
+| `VectorIndex(column)` | PostgreSQLとMariaDBで[ベクトル類似性](queries.md#vector-similarity)検索用のコサイン距離インデックス |
 
-Laravel names an index `{table}_{columns}_{kind}`, such as `users_email_unique` or `users_team_id_created_at_index`. To give an index another name, call `.Name`:
+Laravelは`{table}_{columns}_{kind}`という規則でインデックスに名前を付けます。`users_email_unique`や`users_team_id_created_at_index`などです。インデックスに別の名前を付けるには`.Name`を呼び出します。
 
 ```go
 table.Unique("team_id", "email").Name("users_team_email_unique")
 ```
 
-To choose an index algorithm, such as `gin` for a PostgreSQL `JSONB` column, call `.Algorithm`:
+PostgreSQLの`JSONB`カラムに`gin`を使うなど、インデックスのアルゴリズムを選ぶには`.Algorithm`を呼び出します。
 
 ```go
 table.Index("attributes").Algorithm("gin")
 ```
 
-On PostgreSQL, a full-text index uses the `english` text search configuration by default. To use another configuration, call `.Language("simple")` on the index, and give your [full-text search](queries.md#full-text-search) the same language so the search can use the index.
+PostgreSQLでは、全文インデックスはデフォルトで`english`テキスト検索設定を使います。別の設定を使うには、インデックスで`.Language("simple")`を呼び出し、[全文検索](queries.md#full-text-search)にも同じ言語を指定して、検索がそのインデックスを使えるようにします。
 
 <a name="renaming-and-dropping-indexes"></a>
-### Renaming and dropping indexes
+### インデックスのリネームと削除
 
-To drop or rename an index, pass the index's name in `Alter`:
+インデックスを削除またはリネームするには、`Alter`でインデックスの名前を渡します。
 
 ```go
 return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
@@ -349,12 +349,12 @@ return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 })
 ```
 
-Use the drop method that matches the kind of index: `DropUnique` for a unique index, `DropFullText`, `DropSpatialIndex`, or `DropVectorIndex` for those kinds, and `DropIndex` for a plain index. `DropPrimary()` takes no arguments, because a table has only one primary key.
+インデックスの種類に合った削除メソッドを使います: 一意インデックスには`DropUnique`、それぞれの種類には`DropFullText`、`DropSpatialIndex`、`DropVectorIndex`、通常のインデックスには`DropIndex`です。`DropPrimary()`は引数を取りません。テーブルの主キーは1つだけだからです。
 
 <a name="foreign-keys"></a>
-## Foreign keys
+## 外部キー
 
-A foreign key makes the database check that a row's key refers to a row that exists. For example, every post belongs to a user, so a post's `user_id` should always match a user's `id`. `Constrained` adds a foreign key to a key column, and finds the referenced table from the column's name, so `user_id` references `id` on `users`:
+外部キーは、行のキーが存在する行を参照していることをデータベースにチェックさせます。たとえばすべての投稿はユーザーに属するので、投稿の`user_id`は常にユーザーの`id`に一致すべきです。`Constrained`はキーカラムに外部キーを追加し、参照先テーブルをカラム名から見つけるので、`user_id`は`users`の`id`を参照します。
 
 ```go
 return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
@@ -363,7 +363,7 @@ return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
 })
 ```
 
-When the column's name doesn't match the table, call `References` with the table's name, and the referenced column if it isn't `id`. To add a foreign key on columns you've already defined, such as a key made of several columns, pass the columns to `Foreign`. Chain column modifiers such as `.Nullable()` before `Constrained` or `References`, because those methods return the foreign key rather than the column:
+カラム名がテーブル名と一致しないときは、テーブル名を指定して`References`を呼び出し、参照先カラムが`id`でなければそれも指定します。すでに定義したカラム（複数カラムで作るキーなど）に外部キーを追加するには、カラムを`Foreign`に渡します。`Constrained`や`References`はカラムではなく外部キーを返すので、`.Nullable()`などのカラム修飾子はそれらの前にチェーンします。
 
 ```go
 table.ForeignID("author_id").Nullable().References("users").NullOnDelete()
@@ -371,16 +371,16 @@ table.ForeignUUID("team_uuid").References("teams", "uuid")
 table.Foreign("order_number").References("orders", "number").CascadeOnUpdate()
 ```
 
-When the referenced row is deleted or its key changes, the database needs to know what to do with the rows that refer to it. Choose with these methods:
+参照先の行が削除されるか、そのキーが変わるとき、それに参照する行をデータベースがどう扱うかを知る必要があります。次のメソッドで選びます。
 
-| Method | Effect |
+| メソッド | 効果 |
 | --- | --- |
-| `CascadeOnDelete()`, `CascadeOnUpdate()` | Deletes the row, or changes its key |
-| `RestrictOnDelete()`, `RestrictOnUpdate()` | Refuses the change |
-| `NullOnDelete()`, `NullOnUpdate()` | Sets the key to NULL |
-| `NoActionOnDelete()`, `NoActionOnUpdate()` | Refuses the change, checked at the end of the statement |
+| `CascadeOnDelete()`, `CascadeOnUpdate()` | 行を削除する、またはキーを変更する |
+| `RestrictOnDelete()`, `RestrictOnUpdate()` | 変更を拒否する |
+| `NullOnDelete()`, `NullOnUpdate()` | キーをNULLに設定する |
+| `NoActionOnDelete()`, `NoActionOnUpdate()` | 変更を拒否する。文の終わりにチェックする |
 
-Laravel names a foreign key `{table}_{columns}_foreign`, such as `posts_user_id_foreign`, and you may give it another name with `.Name`. To drop a foreign key, pass its name to `DropForeign`. To drop a foreign key and its column together, call `DropConstrainedForeignID` with the column's name:
+Laravelは外部キーに`{table}_{columns}_foreign`という名前を付けます。`posts_user_id_foreign`などです。`.Name`で別の名前を付けられます。外部キーを削除するには、その名前を`DropForeign`に渡します。外部キーとそのカラムをまとめて削除するには、カラム名を指定して`DropConstrainedForeignID`を呼び出します。
 
 ```go
 table.DropForeign("posts_user_id_foreign")
@@ -388,9 +388,9 @@ table.DropConstrainedForeignID("author_id")
 ```
 
 <a name="turning-foreign-key-checks-off"></a>
-### Turning foreign key checks off
+### 外部キーチェックをオフにする
 
-When you clear or seed related tables, foreign keys force an order on you. For example, you'd have to delete the comments before the posts they belong to. `schema.WithoutForeignKeyConstraints` runs your function in a transaction with foreign key checks off, and turns the checks back on when the transaction ends, even if your function returns an error. You may call it in a migration, a [seeder](seeding.md), or a console command:
+関連するテーブルをクリアまたはシードするとき、外部キーが実行順序を強制します。たとえば、属する投稿より先にコメントを削除しなければなりません。`schema.WithoutForeignKeyConstraints`は、外部キーチェックをオフにしたトランザクション内で関数を実行し、関数がエラーを返しても、トランザクションが終わるときにチェックを再びオンにします。マイグレーション、[シーダ](seeding.md)、またはコンソールコマンドで呼び出せます。
 
 ```go
 err := schema.WithoutForeignKeyConstraints(ctx, func(ctx context.Context) error {
@@ -404,18 +404,18 @@ err := schema.WithoutForeignKeyConstraints(ctx, func(ctx context.Context) error 
 })
 ```
 
-Run the queries inside with the function's `ctx`, because the checks are off only on the transaction's connection.
+チェックはトランザクションの接続でのみオフなので、中のクエリは関数の`ctx`を使って実行します。
 
-On PostgreSQL and SQLite, every reference must be valid again by the time your function returns. SQLite checks every reference before the commit. PostgreSQL can't turn checks off, so it only delays the checks of foreign keys created with `.Deferrable()` until the commit:
+PostgreSQLとSQLiteでは、関数が返る時点ですべての参照が再び有効でなければなりません。SQLiteはコミット前にすべての参照をチェックします。PostgreSQLはチェックをオフにできないので、`.Deferrable()`で作成した外部キーのチェックをコミットまで遅らせるだけです。
 
 ```go
 table.ForeignID("post_id").Constrained().Deferrable()
 ```
 
 <a name="check-constraints"></a>
-## Check constraints
+## チェック制約
 
-A check constraint is a condition every row must meet, such as a product price that's never negative. The database refuses any insert or update that breaks the condition, no matter which code writes the row. Give the check a name, and write its condition in SQL:
+チェック制約はすべての行が満たさなければならない条件で、たとえば決して負にならない製品価格などです。データベースは、どのコードが行を書いても、条件を破る挿入や更新を拒否します。チェックに名前を付け、その条件をSQLで書きます。
 
 ```go
 return schema.Create(ctx, "products", func(table *schema.Blueprint) {
@@ -425,14 +425,14 @@ return schema.Create(ctx, "products", func(table *schema.Blueprint) {
 })
 ```
 
-A check's condition can't take bound arguments, so write each value into the SQL. To remove a check, pass its name to `table.DropCheck("products_price_check")` in `Alter`.
+チェックの条件はバインド引数を取れないので、各値をSQLに書きます。チェックを削除するには、`Alter`でその名前を`table.DropCheck("products_price_check")`に渡します。
 
 <a name="vector-columns"></a>
-## Vector columns
+## ベクトルカラム
 
-If your application searches documents by meaning, such as finding help articles similar to a user's question, you'll store an embedding for each document in a vector column. A vector column holds the number of dimensions your AI model's embeddings have, and works with [vector similarity](queries.md#vector-similarity) queries. Vector columns work on PostgreSQL with the pgvector extension, and on MariaDB 11.7 or later.
+アプリケーションが意味でドキュメントを検索する場合、たとえばユーザーの質問に似たヘルプ記事を見つけるなら、各ドキュメントの埋め込みをベクトルカラムに保存します。ベクトルカラムはAIモデルの埋め込みが持つ次元数を持ち、[ベクトル類似性](queries.md#vector-similarity)クエリとともに動作します。ベクトルカラムはpgvector拡張を備えたPostgreSQLと、MariaDB 11.7以降で動作します。
 
-On PostgreSQL, `schema.EnsureVectorExtension` installs pgvector if the database doesn't have the extension yet. MariaDB has vectors built in, so on MariaDB the function does nothing:
+PostgreSQLでは、データベースにまだ拡張がなければ`schema.EnsureVectorExtension`がpgvectorをインストールします。MariaDBはベクトルを内蔵しているので、MariaDBではこの関数は何もしません。
 
 ```go
 func createDocumentsTable(ctx context.Context) error {
@@ -448,19 +448,19 @@ func createDocumentsTable(ctx context.Context) error {
 }
 ```
 
-Calling `.Index()` on a vector column adds a cosine-distance index, so similarity searches don't read every row. To index a vector column that already exists, call `table.VectorIndex("embedding")` in `Alter` rather than `table.Index("embedding")`. MariaDB indexes at most one vector column per table, and the column must be `not null`.
+ベクトルカラムで`.Index()`を呼び出すとコサイン距離インデックスが追加されるので、類似性検索はすべての行を読みません。すでに存在するベクトルカラムにインデックスを付けるには、`Alter`で`table.Index("embedding")`ではなく`table.VectorIndex("embedding")`を呼び出します。MariaDBはテーブルごとに最大1つのベクトルカラムにしかインデックスを付けられず、そのカラムは`not null`でなければなりません。
 
 <a name="changing-large-tables"></a>
-## Changing large tables
+## 大きなテーブルの変更
 
-A change that finishes at once on a new table can block a busy production table for minutes, while the database copies its rows or holds a lock on it. PostgreSQL, MySQL, and MariaDB each offer options that keep a table available while you change it.
+新しいテーブルでは一瞬で終わる変更も、使用中の本番テーブルでは、データベースが行をコピーしたりロックを保持したりする間、数分間ブロックすることがあります。PostgreSQL、MySQL、MariaDBはそれぞれ、変更中もテーブルを利用可能に保つオプションを提供します。
 
-On PostgreSQL, building an index blocks writes to the table until the index is ready. Call `.Online()` to build the index concurrently, so writes continue. PostgreSQL can't build an index concurrently inside a transaction, so set `NoTransaction` on the migration's entry in `All` to [run the migration without a transaction](migrations.md#running-a-migration-without-a-transaction). Other databases ignore `.Online()`:
+PostgreSQLでは、インデックスの構築はインデックスが完成するまでテーブルへの書き込みをブロックします。`.Online()`を呼び出すとインデックスを並行して構築するので、書き込みが続きます。PostgreSQLはトランザクション内でインデックスを並行して構築できないので、`All`のマイグレーションのエントリで`NoTransaction`を設定し、[トランザクションなしでマイグレーションを実行](migrations.md#running-a-migration-without-a-transaction)します。他のデータベースは`.Online()`を無視します。
 
 ```go
 // database/migrations/migrations.go
 var All = []db.Migration{
-	// ...
+	// …
 	{Name: "2026_11_12_090000_index_users_last_seen_at", Run: indexUsersLastSeenAt, NoTransaction: true},
 }
 ```
@@ -474,7 +474,7 @@ func indexUsersLastSeenAt(ctx context.Context) error {
 }
 ```
 
-On MySQL and MariaDB, `.Instant()` adds, changes, or drops a column by changing only the table's metadata, without copying its rows. `.Lock(...)` on a column, an index, or a foreign key sets the strongest lock the database may take while it makes the change: `schema.LockNone` lets reads and writes go on, and `schema.LockShared` lets reads go on while writes wait. If the database can't make the change within those limits, the statement fails rather than copy or lock the table, so you find out before a deploy stalls. Other databases ignore both:
+MySQLとMariaDBでは、`.Instant()`はテーブルのメタデータだけを変更してカラムを追加、変更、削除し、行をコピーしません。カラム、インデックス、外部キーに対する`.Lock(...)`は、変更中にデータベースが取ってもよい最も強いロックを設定します: `schema.LockNone`は読み取りと書き込みを続けさせ、`schema.LockShared`は読み取りを続けさせて書き込みを待たせます。データベースがその制限内で変更できない場合、テーブルをコピーしたりロックしたりせずに文が失敗するので、デプロイが止まる前に気づけます。他のデータベースは両方を無視します。
 
 ```go
 return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
@@ -485,9 +485,9 @@ return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
 ```
 
 <a name="inspecting-the-schema"></a>
-## Inspecting the schema
+## スキーマの検査
 
-Sometimes a migration needs to know what the database already has, such as whether an earlier deploy added a column by hand. `schema.HasTable` and `schema.HasColumn` read the database's current schema:
+マイグレーションがデータベースにすでにあるもの（以前のデプロイで手作業でカラムを追加したかなど）を知る必要があることがあります。`schema.HasTable`と`schema.HasColumn`はデータベースの現在のスキーマを読みます。
 
 ```go
 has, err := schema.HasColumn(ctx, "users", "email")
@@ -503,16 +503,16 @@ if !has {
 return nil
 ```
 
-The `schema` package has these functions for reading the database's schema:
+`schema`パッケージには、データベースのスキーマを読むための次の関数があります。
 
-| Function | Returns |
+| 関数 | 戻り値 |
 | --- | --- |
-| `HasTable(ctx, table)` | Whether the table exists |
-| `HasColumn(ctx, table, column)`, `HasColumns(ctx, table, columns...)` | Whether the table has the column, or every one of the columns |
-| `HasView(ctx, view)` | Whether the view exists |
-| `HasIndex(ctx, table, nameOrColumns...)`, `HasUnique(...)` | Whether the table has an index, or a unique index, with that name or on those columns in order |
-| `Tables(ctx)`, `Views(ctx)` | The database's tables and views |
-| `Columns(ctx, table)`, `Indexes(ctx, table)`, `ForeignKeys(ctx, table)` | The table's columns, indexes, and foreign keys |
-| `Types(ctx)` | A PostgreSQL database's own types, such as its enums |
+| `HasTable(ctx, table)` | テーブルが存在するかどうか |
+| `HasColumn(ctx, table, column)`, `HasColumns(ctx, table, columns...)` | テーブルがそのカラムを持つか、すべてのカラムを持つか |
+| `HasView(ctx, view)` | ビューが存在するかどうか |
+| `HasIndex(ctx, table, nameOrColumns...)`, `HasUnique(...)` | テーブルがその名前の、またはその順序のカラム上のインデックス、もしくは一意インデックスを持つか |
+| `Tables(ctx)`, `Views(ctx)` | データベースのテーブルとビュー |
+| `Columns(ctx, table)`, `Indexes(ctx, table)`, `ForeignKeys(ctx, table)` | テーブルのカラム、インデックス、外部キー |
+| `Types(ctx)` | PostgreSQLデータベース自身の型（enumなど） |
 
-`Columns` returns each column's type and default as the database reports them, so the same column reads differently on PostgreSQL, MySQL, MariaDB, and SQLite.
+`Columns`は各カラムの型とデフォルトをデータベースが報告するままに返すので、同じカラムでもPostgreSQL、MySQL、MariaDB、SQLiteで読み方が異なります。

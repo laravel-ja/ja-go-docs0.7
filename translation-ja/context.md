@@ -1,26 +1,26 @@
-# The Context
+# コンテキスト
 
-- [Introduction](#introduction)
-    - [Where each context comes from](#where-each-context-comes-from)
-- [Adding to the context](#adding-to-the-context)
-    - [Hidden values](#hidden-values)
-    - [Adding values of your own](#adding-values-of-your-own)
-- [Memoizing with Once](#memoizing-with-once)
-    - [Keyed values](#keyed-values)
-- [Finish callbacks](#finish-callbacks)
-    - [Deduplicating callbacks](#deduplicating-callbacks)
-- [When a request ends](#when-a-request-ends)
-- [Running work after the response](#running-work-after-the-response)
-- [Background work](#background-work)
+- [イントロダクション](#introduction)
+    - [各コンテキストの出どころ](#where-each-context-comes-from)
+- [コンテキストへの追加](#adding-to-the-context)
+    - [隠し値](#hidden-values)
+    - [独自の値の追加](#adding-values-of-your-own)
+- [Onceによるメモ化](#memoizing-with-once)
+    - [キー付きの値](#keyed-values)
+- [終了コールバック](#finish-callbacks)
+    - [コールバックの重複排除](#deduplicating-callbacks)
+- [リクエストが終了するとき](#when-a-request-ends)
+- [レスポンス後に作業を実行する](#running-work-after-the-response)
+- [バックグラウンド処理](#background-work)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Every request and console command your application handles runs in its own context, a standard Go `context.Context` that holds your application along with the values that belong to that request or command. In a handler, the request `r` is that context.
+アプリケーションが処理するすべてのリクエストとコンソールコマンドは、それぞれ独自のコンテキスト内で実行されます。コンテキストは、アプリケーションと、そのリクエストまたはコマンドに属する値を保持する標準のGo `context.Context`です。ハンドラでは、リクエスト`r`がそのコンテキストです。
 
-Deep inside your application, a function often needs a configuration value, a route's URL, or a service. Instead of passing the application down to every function that might need it, give the function a `ctx context.Context` as its first parameter. Laravel's functions (including `config.From`, `urls.Route`, and `services.From`) read what they need from that context.
+アプリケーションの奥深くにある関数が、設定値、ルートのURL、またはサービスを必要とすることがよくあります。必要とする可能性のあるすべての関数へアプリケーションを渡して回る代わりに、その関数の最初の引数として`ctx context.Context`を受け取らせてください。Laravelの関数（`config.From`、`urls.Route`、`services.From`など）は、必要なものをそのコンテキストから読み取ります。
 
-For example, a method on your `User` model in `models/user.go` may build the user's profile URL without taking the application as an argument:
+たとえば、`models/user.go`の`User`モデルのメソッドは、アプリケーションを引数として受け取らずにユーザーのプロフィールURLを組み立てられます。
 
 ```go
 package models
@@ -36,27 +36,27 @@ func (u *User) ProfileURL(ctx context.Context) (string, error) {
 }
 ```
 
-A handler calls `user.ProfileURL(r)`, and code that runs outside a request passes the `ctx` it received. Since `r` is the same context that `r.Context()` returns, you may also pass `r` to any other Go library that takes a context, like an HTTP client.
+ハンドラは`user.ProfileURL(r)`を呼び、リクエストの外で実行されるコードは受け取った`ctx`を渡します。`r`は`r.Context()`が返すのと同じコンテキストなので、HTTPクライアントなどコンテキストを受け取る他のGoライブラリにも`r`を渡せます。
 
 <a name="where-each-context-comes-from"></a>
-### Where each context comes from
+### 各コンテキストの出どころ
 
-Laravel hands your code a context that carries the application wherever it runs that code. A handler and a [middleware](middleware.md) receive the request, `r`. A [queued job](queues.md), a [listener](events.md), a [command](console.md), and a [scheduled task](scheduling.md) each receive a `ctx` of their own, and so do your [tests](testing.md#calling-your-code-directly), through `client.Context()`. A job, a command, or a scheduled task has no logged-in user, so give a job the user it acts for in a [model field](queues.md#models-in-jobs).
+Laravelは、あなたのコードを実行するあらゆる場所で、アプリケーションを運ぶコンテキストをそのコードへ渡します。ハンドラと[ミドルウェア](middleware.md)はリクエスト`r`を受け取ります。[キューに入ったジョブ](queues.md)、[リスナ](events.md)、[コマンド](console.md)、[スケジュールされたタスク](scheduling.md)は、それぞれ独自の`ctx`を受け取ります。[テスト](testing.md#calling-your-code-directly)も`client.Context()`を通じて受け取ります。ジョブ、コマンド、スケジュールされたタスクにはログイン済みのユーザーがいないので、ジョブにはそのジョブが代理するユーザーを[モデルフィールド](queues.md#models-in-jobs)で渡してください。
 
-Declare your own functions' parameter as a `context.Context`, not a `*web.Request`. A function that takes a `*web.Request` can only run during a request, while a function that takes a context also runs from a job, a command, or a test. Everything else about a request stays on the request itself, such as its input, its session, and its route, so read the values you need in the handler and pass them on as arguments.
+自分の関数の引数は`*web.Request`ではなく`context.Context`として宣言してください。`*web.Request`を受け取る関数はリクエスト中しか実行できませんが、コンテキストを受け取る関数はジョブ、コマンド、テストからも実行できます。入力、セッション、ルートなど、リクエストに関するそれ以外のものはリクエスト自体に残るので、必要な値はハンドラで読み取り、引数として渡してください。
 
-If you pass a context that doesn't carry the application (like `context.Background()` or `t.Context()`), Laravel's functions panic with a message that names the function and says which context to pass instead:
+アプリケーションを運ばないコンテキスト（`context.Background()`や`t.Context()`など）を渡すと、Laravelの関数はパニックし、その関数名と、代わりにどのコンテキストを渡すべきかを示すメッセージを出します。
 
 ```text
 urls.Route needs the application's context, but ctx doesn't carry it: pass the request, the ctx that your job, listener, or command received, or client.Context() in a test, not context.Background() or t.Context()
 ```
 
-In code that holds the application but runs outside all of these places, like a `main` function of your own, `app.Context(ctx)` returns a context that carries the application.
+アプリケーションを保持しつつ、これらすべての場所の外で実行されるコード（独自の`main`関数など）では、`app.Context(ctx)`がアプリケーションを運ぶコンテキストを返します。
 
 <a name="adding-to-the-context"></a>
-## Adding to the context
+## コンテキストへの追加
 
-When you're reading logs, you often want to know which tenant or user a line came from. The `log` package adds values like these to the context, and every line you log with that context carries them, so you can find every line a tenant's request logged. A [middleware](middleware.md) is a good place to add them:
+ログを読んでいるとき、その行がどのテナントやユーザーからのものかを知りたくなることがよくあります。`log`パッケージはこのような値をコンテキストに追加し、そのコンテキストで記録するすべての行がそれらを引き継ぐので、あるテナントのリクエストが記録したすべての行を見つけられます。それらを追加するのに適した場所は[ミドルウェア](middleware.md)です。
 
 ```go
 package tenants
@@ -69,20 +69,20 @@ import (
 )
 
 func Identify(r *web.Request, next web.Next) *web.Response {
-	// acme.example.com is the acme tenant...
+	// acme.example.comはacmeテナントです
 	tenant, _, _ := strings.Cut(r.Host, ".")
 
 	return next(r.WithContext(log.With(r, "tenant", tenant)))
 }
 ```
 
-Like `context.WithValue`, `log.With` returns a new context rather than changing the one you pass it, so the `Identify` middleware passes the request on with `r.WithContext`. Adding a key again replaces its value. Log with one of `slog`'s context functions (`slog.InfoContext`, for example) so the line carries the log values, along with the [request's ID](logging.md#request-ids) that Laravel adds for you:
+`context.WithValue`と同様に、`log.With`は渡したコンテキストを変更せず、新しいコンテキストを返すので、`Identify`ミドルウェアは`r.WithContext`でリクエストを次の処理へ渡します。同じキーをもう一度追加すると、その値は置き換えられます。行がログ値と、Laravelが自動で追加する[リクエストID](logging.md#request-ids)を保持するように、`slog`のコンテキスト関数（たとえば`slog.InfoContext`）でログを記録してください。
 
 ```go
 slog.InfoContext(ctx, "Order placed.", "order", order.ID)
 ```
 
-Any code that runs later in the request may read a value back with `log.Value`, which reports whether the context carries the key. You may remove a key with `log.Without`, which returns a new context too:
+リクエスト内で後から実行されるコードは、`log.Value`で値を読み戻せます。これはコンテキストがそのキーを保持しているかどうかを返します。`log.Without`でキーを削除できます。これも新しいコンテキストを返します。
 
 ```go
 if tenant, ok := log.Value(ctx, "tenant"); ok {
@@ -90,12 +90,12 @@ if tenant, ok := log.Value(ctx, "tenant"); ok {
 }
 ```
 
-A [queued job](queues.md) starts with the log values of the context that dispatched it, so the job's log lines carry the same tenant as the request. When the request reports a server error, the report carries the log values too, and your [report hook](errors.md#reporting-errors) may read them with `log.Attrs(r)`, for example to tag the error in your error tracker. To see how log values look in your log files, check out the logging guide's section on [adding context](logging.md#adding-context).
+[キューに入ったジョブ](queues.md)は、ディスパッチしたコンテキストのログ値で開始されるため、そのジョブのログ行はリクエストと同じテナントを引き継ぎます。リクエストがサーバエラーを報告するときは、その報告もログ値を運び、たとえばエラートラッカーでエラーにタグを付けるために、[レポートフック](errors.md#reporting-errors)が`log.Attrs(r)`でそれらを読み取れます。ログ値がログファイルでどのように見えるかは、ログガイドの[コンテキストの追加](logging.md#adding-context)セクションを参照してください。
 
 <a name="hidden-values"></a>
-### Hidden values
+### 隠し値
 
-Sometimes a queued job needs a value that shouldn't appear in your logs, like the ID of an admin who is acting as another user. Add it with `log.WithHidden`, which the context's jobs carry but its log lines don't show. Read the value back with `log.Hidden`, which returns it as the type you name, and remove it with `log.WithoutHidden`:
+キューに入ったジョブが、ログに表示されるべきでない値（別のユーザーとして操作している管理者のIDなど）を必要とすることがあります。`log.WithHidden`で追加してください。コンテキストのジョブはその値を引き継ぎますが、ログ行には表示されません。`log.Hidden`で値を読み戻します。これは指定した型として値を返します。削除には`log.WithoutHidden`を使います。
 
 ```go
 ctx = log.WithHidden(ctx, "impersonator", admin.ID)
@@ -103,12 +103,12 @@ ctx = log.WithHidden(ctx, "impersonator", admin.ID)
 impersonator, ok := log.Hidden[int64](ctx, "impersonator")
 ```
 
-A job receives hidden values as JSON, so name a type that the value's JSON decodes into (for example, `int64` for an ID).
+ジョブは隠し値をJSONとして受け取るので、その値のJSONがデコードできる型を指定してください（たとえばIDなら`int64`）。
 
 <a name="adding-values-of-your-own"></a>
-### Adding values of your own
+### 独自の値の追加
 
-For a value that only code in the same request needs, such as the team that a subdomain names, add it to the context with `context.WithValue` instead. Keep the context key private to one package, and give that package a function that reads the value, so no other package can overwrite the value or read it as the wrong type. For example, this `teams` package loads the team in its `Resolve` middleware, and returns it from `FromContext`:
+サブドメインが示すチームなど、同じリクエスト内のコードだけが必要とする値は、代わりに`context.WithValue`でコンテキストへ追加してください。コンテキストのキーは1つのパッケージに閉じておき、そのパッケージに値を読み取る関数を用意すると、他のパッケージが値を上書きしたり、誤った型として読み取ったりできなくなります。たとえば、次の`teams`パッケージは`Resolve`ミドルウェアでチームを読み込み、`FromContext`でそれを返します。
 
 ```go
 package teams
@@ -144,12 +144,12 @@ func FromContext(ctx context.Context) (models.Team, bool) {
 }
 ```
 
-A handler behind the `Resolve` middleware calls `teams.FromContext(r)`, and so does any function the handler passes its context to. Use the context only for values that describe the whole request, like the team. When only one function needs a value, pass the value as an argument, since a function's signature can't show what the function reads from the context.
+`Resolve`ミドルウェアの後ろのハンドラは`teams.FromContext(r)`を呼び、ハンドラがコンテキストを渡す関数も同様に呼びます。コンテキストはチームのようなリクエスト全体を表す値にだけ使ってください。1つの関数だけが必要とする値は、関数のシグネチャからはコンテキストの何を読むか分からないので、引数として渡してください。
 
 <a name="memoizing-with-once"></a>
-## Memoizing with Once
+## Onceによるメモ化
 
-Sometimes several parts of a request need the same value, like a count of users that both the handler and a shared Inertia prop show. Rather than query it twice, wrap the function that loads the value with `laravel.Once`. The function runs once per request, and later calls in the same request get the first call's result. Declare the wrapped function as a package variable (for example, in `models/user.go`, next to your `User` model):
+リクエストの複数の箇所が同じ値を必要とすることがあります。たとえば、ハンドラと共有のInertiaプロパティの両方が表示するユーザー数などです。二度クエリする代わりに、値を読み込む関数を`laravel.Once`で包んでください。その関数はリクエストごとに一度だけ実行され、同じリクエスト内の後の呼び出しは最初の呼び出しの結果を取得します。包んだ関数はパッケージ変数として宣言してください（たとえば、`models/user.go`で`User`モデルの隣に）。
 
 ```go
 package models
@@ -166,14 +166,14 @@ var UserCount = laravel.Once(func(ctx context.Context) (int, error) {
 })
 ```
 
-A handler calls `models.UserCount(r)`. The function runs once even when several goroutines ask at the same time. The result is only remembered for the current request, so the next request runs the function again, and each job attempt, command, and run of a scheduled task remembers results of its own. `Once` remembers an error like any other result, so a failed query isn't run again until the next request. A call that panics, or that fails because its context ended, isn't remembered.
+ハンドラは`models.UserCount(r)`を呼びます。複数のゴルーチンが同時に関数を要求しても、関数は一度だけ実行されます。結果は現在のリクエストの間だけ記憶されるので、次のリクエストでは関数が再び実行されます。また、ジョブの試行、コマンド、スケジュールされたタスクの実行は、それぞれ独自の結果を記憶します。`Once`は他の結果と同様にエラーも記憶するので、失敗したクエリは次のリクエストまで再実行されません。パニックした呼び出しや、コンテキストが終了したために失敗した呼び出しは記憶されません。
 
-Every caller gets the same result, so when the function returns a pointer, a slice, or a map, every caller shares what it points to. Don't change that value in one caller, or copy it before you change it.
+すべての呼び出し元は同じ結果を取得するので、関数がポインタ、スライス、またはマップを返す場合、呼び出し元は全員、それが指すものを共有します。1つの呼び出し元でその値を変更したり、変更する前にコピーしたりしないでください。
 
 <a name="keyed-values"></a>
-### Keyed values
+### キー付きの値
 
-When the function takes an argument (a user's ID, for instance), use `laravel.OnceFor`, which remembers a separate result for each argument. Calling `models.FindUser(r, 1)` twice in a request queries the database once, while `models.FindUser(r, 2)` runs its own query and remembers its own result:
+関数が引数（たとえばユーザーのID）を受け取る場合は、`laravel.OnceFor`を使います。これは引数ごとに別々の結果を記憶します。リクエスト内で`models.FindUser(r, 1)`を2回呼び出してもデータベースへのクエリは1回で済み、`models.FindUser(r, 2)`は独自のクエリを実行して独自の結果を記憶します。
 
 ```go
 var FindUser = laravel.OnceFor(func(ctx context.Context, id int64) (User, error) {
@@ -181,12 +181,12 @@ var FindUser = laravel.OnceFor(func(ctx context.Context, id int64) (User, error)
 })
 ```
 
-The argument must be a value Go can compare with `==`, like an `int64` ID or a `string`. For example, pass `user.ID` rather than a whole `User`.
+引数は`==`で比較できるGoの値である必要があります。`int64`のIDや`string`などです。たとえば`User`全体ではなく`user.ID`を渡してください。
 
 <a name="finish-callbacks"></a>
-## Finish callbacks
+## 終了コールバック
 
-Sometimes you need to run cleanup or flush buffered work when a request, command, or queued job wraps up. For example, a file import might create a temporary directory that should be removed even if an error interrupts the import. Register a callback with `laravel.OnFinish`:
+リクエスト、コマンド、キューに入ったジョブが終わるときに、クリーンアップを実行したり、バッファした処理をフラッシュしたりする必要が生じることがあります。たとえば、ファイルのインポートが一時ディレクトリを作成し、エラーでインポートが中断された場合でもそのディレクトリを削除したいとします。`laravel.OnFinish`でコールバックを登録してください。
 
 ```go
 package contacts
@@ -203,39 +203,39 @@ func Import(ctx context.Context, workingDir string) error {
 		return os.RemoveAll(workingDir)
 	})
 
-	// Read and import the contacts...
+	// 連絡先を読み込んでインポートする
 
 	return nil
 }
 ```
 
-Laravel runs each callback in registration order with the same context values, even if the handler returns an error. If a callback returns an error or panics, Laravel reports it and continues running the remaining callbacks without affecting the response or exit code.
+Laravelは、ハンドラがエラーを返しても、同じコンテキスト値で各コールバックを登録順に実行します。コールバックがエラーを返すかパニックすると、Laravelはそれを報告し、レスポンスや終了コードに影響を与えずに残りのコールバックの実行を続けます。
 
-For HTTP requests, finish callbacks run before the response is sent. If you don't want a callback to delay the response, run it as [background work](#background-work) instead.
+HTTPリクエストでは、終了コールバックはレスポンスが送信される前に実行されます。コールバックでレスポンスを遅延させたくない場合は、代わりに[バックグラウンド処理](#background-work)として実行してください。
 
 <a name="deduplicating-callbacks"></a>
-### Deduplicating callbacks
+### コールバックの重複排除
 
-When code runs repeatedly within a single request or job (such as a listener buffering writes during a bulk import), pass a key to `laravel.OnFinishFor` so Laravel keeps at most one pending callback for that key:
+単一のリクエストまたはジョブの中でコードが繰り返し実行される場合（たとえば一括インポート中に書き込みをバッファするリスナなど）は、`laravel.OnFinishFor`にキーを渡すと、Laravelはそのキーについて保留中のコールバックを最大1つだけ保持します。
 
 ```go
 laravel.OnFinishFor(ctx, "bulk-ops", func(ctx context.Context) error {
-	// Flush buffered changes...
+	// バッファされた変更をフラッシュする
 
 	return nil
 })
 ```
 
-Calling `laravel.OnFinishFor` again with the same key replaces the earlier pending callback in place. Any comparable Go value works as a key, so packages may use an unexported struct type to avoid colliding with other callers.
+同じキーで`laravel.OnFinishFor`を再び呼び出すと、以前の保留中のコールバックがその場で置き換えられます。比較可能なGoの値なら何でもキーとして使えるので、パッケージは他の呼び出し元と衝突しないように非公開の構造体型を使えます。
 
 <a name="when-a-request-ends"></a>
-## When a request ends
+## リクエストが終了するとき
 
-A request's context carries one more thing: whether anybody still needs the request's work. Laravel cancels the context when the visitor leaves (by closing the page, for example), when the route's [timeout](routing.md#timeouts) passes, when the server is [shutting down](lifecycle.md#shutting-down) and the request is still running at the deadline, and once Laravel has sent the response. For a timeout or a shutdown, Laravel answers the visitor with a `503`.
+リクエストのコンテキストはもう1つ、リクエストの処理がまだ誰かに必要とされているかどうかを運びます。Laravelは、訪問者が離れたとき（たとえばページを閉じたとき）、ルートの[タイムアウト](routing.md#timeouts)を過ぎたとき、サーバが[シャットダウン中](lifecycle.md#shutting-down)でリクエストが期限の時点でもまだ実行中のとき、そしてLaravelがレスポンスを送信し終えたときに、コンテキストをキャンセルします。タイムアウトまたはシャットダウンの場合、Laravelは訪問者に`503`で応答します。
 
-Go can't stop a running function from outside, so canceling the context doesn't end your handler. Instead, it ends the work that watches the context. A query that received `r` returns an error within moments, your handler fails with that error, and Laravel answers without reporting it, because the handler did nothing wrong. So a handler that passes `r` to every query and HTTP call needs no other code to handle timeouts and shutdown.
+Goは実行中の関数を外から止められないので、コンテキストをキャンセルしてもハンドラは終わりません。代わりに、コンテキストを監視している処理が終わります。`r`を受け取ったクエリはすぐにエラーを返し、ハンドラはそのエラーで失敗し、Laravelはハンドラが何も悪いことをしていないので報告せずに応答します。したがって、すべてのクエリとHTTP呼び出しに`r`を渡すハンドラは、タイムアウトとシャットダウンを処理するための他のコードを必要としません。
 
-A loop that only computes, without waiting on a query or a call, never sees the cancellation. If the loop runs long, check the context yourself on each pass:
+クエリや呼び出しを待たずに計算だけを行うループは、キャンセルに気づきません。ループの実行が長引く場合は、各回で自分でコンテキストを確認してください。
 
 ```go
 for _, row := range rows {
@@ -248,9 +248,9 @@ for _, row := range rows {
 ```
 
 <a name="running-work-after-the-response"></a>
-## Running work after the response
+## レスポンス後に作業を実行する
 
-Some cleanup must wait until the response has finished sending, such as removing a temporary file that a download sent. Register the cleanup with `r.AfterResponse`, and Laravel runs it once the response has been flushed, whether the request succeeded or failed:
+ダウンロードで送信した一時ファイルの削除など、レスポンスの送信が終わるまで待たなければならないクリーンアップがあります。クリーンアップは`r.AfterResponse`で登録してください。Laravelはレスポンスがフラッシュされた時点で、リクエストが成功したか失敗したかに関係なくそれを実行します。
 
 ```go
 package reports
@@ -273,12 +273,12 @@ func Download(r *web.Request) *web.Response {
 }
 ```
 
-Here `build` stands for a function of your own that writes the report and returns its path. The request's context has ended by the time your `AfterResponse` functions run, and the connection stays busy until they return, so keep `AfterResponse` for quick cleanup like this, and run anything slower as [background work](#background-work).
+ここで`build`は、レポートを書き出してそのパスを返すあなた自身の関数を表します。`AfterResponse`の関数が実行される時点でリクエストのコンテキストは終了しており、それらが返るまで接続は占有されたままなので、`AfterResponse`はこのような素早いクリーンアップに使い、それより遅い処理は[バックグラウンド処理](#background-work)として実行してください。
 
 <a name="background-work"></a>
-## Background work
+## バックグラウンド処理
 
-A goroutine you start with `go` gets only the context you pass it. If you pass `r`, the goroutine's queries fail as soon as the response is sent, because the request's context has ended by then, and a panic in the goroutine ends your whole application. To run work that doesn't need to hold up the response, like telling a webhook that an order shipped, start it with `r.Background` instead, and the handler returns without waiting for it:
+`go`で起動したゴルーチンは、渡したコンテキストだけを受け取ります。`r`を渡した場合、レスポンスが送信された時点でリクエストのコンテキストが終了しているので、ゴルーチンのクエリはすぐに失敗します。また、ゴルーチン内のパニックはアプリケーション全体を終了させます。注文が発送されたことをWebhookに通知するなど、レスポンスを遅らせる必要のない処理を実行するには、代わりに`r.Background`で開始してください。ハンドラはそれを待たずに返ります。
 
 ```go
 package orders
@@ -306,11 +306,11 @@ func Ship(r *web.Request) *web.Response {
 }
 ```
 
-Here `app/store` and `app/webhooks` stand for code of your own. The work's `ctx` carries the application and the values you've [added](#adding-to-the-context), and it shares the request's `Once` results, but it doesn't end when the response is sent, so pass that `ctx` to the work, not `r`. If you start the work inside a [transaction](database.md#transactions), it starts once the transaction commits, and a rollback discards it. Read what the work needs from the request before you start it, as the handler loads `order` here, because Laravel closes the request's body and removes its uploaded files once the handler returns.
+ここで`app/store`と`app/webhooks`はあなた自身のコードを表します。処理の`ctx`はアプリケーションと、[追加](#adding-to-the-context)した値を運び、リクエストの`Once`の結果を共有しますが、レスポンスが送信されても終了しないので、処理には`r`ではなくその`ctx`を渡してください。[トランザクション](database.md#transactions)内で処理を開始した場合、処理はトランザクションがコミットされたときに開始され、ロールバックされると破棄されます。ここでハンドラが`order`を読み込んでいるように、処理を開始する前にリクエストから必要なものを読み込んでください。Laravelはハンドラが返るとリクエストのボディを閉じ、アップロードされたファイルを削除するからです。
 
-When the work returns an error or panics, Laravel [reports](errors.md#reporting-errors) it, as it reports a handler's. When the server [shuts down](lifecycle.md#shutting-down), it waits for background work, up to `SERVER_SHUTDOWN_TIMEOUT`. In your tests, a request returns only once the background work it started has finished, so your assertions see what the work did.
+処理がエラーを返すかパニックすると、Laravelはハンドラのエラーと同じようにそれを[報告](errors.md#reporting-errors)します。サーバが[シャットダウン](lifecycle.md#shutting-down)するときは、`SERVER_SHUTDOWN_TIMEOUT`までバックグラウンド処理を待ちます。テストでは、リクエストは開始したバックグラウンド処理が終わって初めて返るので、アサーションはその処理が行ったことを確認できます。
 
-Code that has a `ctx` rather than a request (a [command](console.md#background-work), a job, or a scheduled task) starts background work with `laravel.Background`. A command waits for the background work it started before the process exits:
+リクエストではなく`ctx`を持つコード（[コマンド](console.md#background-work)、ジョブ、スケジュールされたタスク）は、`laravel.Background`でバックグラウンド処理を開始します。コマンドはプロセスが終了する前に、開始したバックグラウンド処理を待ちます。
 
 ```go
 laravel.Background(ctx, func(ctx context.Context) error {
@@ -318,7 +318,7 @@ laravel.Background(ctx, func(ctx context.Context) error {
 })
 ```
 
-When you need the work's result later in the same handler, or want to run several operations at once, check out the [concurrency and tasks guide](tasks.md).
+同じハンドラ内で後から処理の結果が必要な場合や、複数の操作を同時に実行したい場合は、[並行性とタスクガイド](tasks.md)を参照してください。
 
 > [!WARNING]
-> Background work isn't a [queue](queues.md). Nothing retries it, and a crash or a deploy that outlasts the shutdown timeout loses it. For work that must happen, such as charging a card or sending a receipt, dispatch a queued job instead.
+> バックグラウンド処理は[キュー](queues.md)ではありません。失敗しても再試行するものはなく、クラッシュやシャットダウンタイムアウトを超えるデプロイが起きると失われます。カードの請求や領収書の送信など、必ず実行しなければならない処理には、代わりにキューに入ったジョブをディスパッチしてください。

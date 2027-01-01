@@ -1,25 +1,25 @@
-# Cookies
+# クッキー
 
-- [Introduction](#introduction)
-- [Reading cookies](#reading-cookies)
-- [Sending cookies](#sending-cookies)
-    - [Cookie attributes](#cookie-attributes)
-    - [Deleting cookies](#deleting-cookies)
-- [Cookies and encryption](#cookies-and-encryption)
-    - [Excluding cookies from encryption](#excluding-cookies-from-encryption)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [クッキーの読み取り](#reading-cookies)
+- [クッキーの送信](#sending-cookies)
+    - [クッキーの属性](#cookie-attributes)
+    - [クッキーの削除](#deleting-cookies)
+- [クッキーと暗号化](#cookies-and-encryption)
+    - [暗号化からクッキーを除外](#excluding-cookies-from-encryption)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Cookies let your application store small pieces of data in a visitor's browser and read them back on later requests, such as their preferred color theme or whether they dismissed a product tour. You read incoming cookies from the request and attach outgoing cookies to the response your handler returns. Each cookie is a standard `*http.Cookie`, and the `cookie` package builds one with the attributes most cookies need.
+クッキーを使用すると、アプリケーションは訪問者のブラウザに小さなデータを保存し、後続のリクエストでそれを読み返せます。たとえば、訪問者が好むカラーテーマや、プロダクトツアーを閉じたかどうかなどです。受信したクッキーはリクエストから読み取り、送信するクッキーはハンドラが返すレスポンスに添付します。各クッキーは標準の`*http.Cookie`であり、`cookie`パッケージはほとんどのクッキーに必要な属性を備えたクッキーを作成します。
 
-Routes in the `web` middleware group automatically encrypt and sign cookies so visitors can't read or tamper with them. Routes outside the `web` group, such as those in `routes/api.go`, send cookies unencrypted. For data that should stay on your server, use the [session](session.md) instead.
+`web`ミドルウェアグループのルートはクッキーを自動的に暗号化および署名するため、訪問者はクッキーを読み取ったり改ざんしたりできません。`web`グループ外のルート（`routes/api.go`のルートなど）は、クッキーを暗号化せずに送信します。サーバに残しておくべきデータには、代わりに[セッション](session.md)を使用してください。
 
 <a name="reading-cookies"></a>
-## Reading cookies
+## クッキーの読み取り
 
-To retrieve a cookie from an incoming request, call `Cookie` on the request. It returns the `*http.Cookie`, or `http.ErrNoCookie` if the browser didn't send that cookie:
+受信リクエストからクッキーを取得するには、リクエストの`Cookie`を呼び出します。`*http.Cookie`を返し、ブラウザがそのクッキーを送信しなかった場合は`http.ErrNoCookie`を返します。
 
 ```go
 package settings
@@ -36,12 +36,12 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-On routes in the `web` middleware group, `c.Value` automatically holds the decrypted value. If the client modified a cookie's value and it fails decryption, `r.Cookie` returns `http.ErrNoCookie`. To retrieve every cookie the request sent, call `r.Cookies`.
+`web`ミドルウェアグループのルートでは、`c.Value`に自動的に復号された値が入ります。クライアントがクッキーの値を変更し、復号に失敗した場合、`r.Cookie`は`http.ErrNoCookie`を返します。リクエストが送信したすべてのクッキーを取得するには、`r.Cookies`を呼び出します。
 
 <a name="sending-cookies"></a>
-## Sending cookies
+## クッキーの送信
 
-To attach a cookie to an outgoing response, call `WithCookie`. Pass `cookie.New` the cookie's name, value, and lifetime as a [`time.Duration`](time.md#lengths-of-time), such as `30*24*time.Hour`:
+送信するレスポンスにクッキーを添付するには、`WithCookie`を呼び出します。クッキーの名前、値、有効期間を[`time.Duration`](time.md#lengths-of-time)として`cookie.New`に渡します（`30*24*time.Hour`など）。
 
 ```go
 package settings
@@ -58,7 +58,7 @@ func Update(r *web.Request) *web.Response {
 }
 ```
 
-Every response supports `WithCookie`, including redirects, views, and JSON. For example, a handler that redirects after updating settings may attach the cookie directly to the redirect:
+リダイレクト、ビュー、JSONを含め、すべてのレスポンスは`WithCookie`をサポートします。たとえば、設定を更新した後にリダイレクトするハンドラは、クッキーをリダイレクトに直接添付できます。
 
 ```go
 func Update(r *web.Request) *web.Response {
@@ -66,12 +66,12 @@ func Update(r *web.Request) *web.Response {
 }
 ```
 
-Attaching a cookie replaces any cookie already on the response with the same name, path, and domain. [Middleware](middleware.md#middleware-and-responses) may also attach cookies to the response that `next` returns.
+クッキーを添付すると、同じ名前、パス、ドメインを持つレスポンス上の既存のクッキーは置き換えられます。[ミドルウェア](middleware.md#middleware-and-responses)も、`next`が返すレスポンスにクッキーを添付できます。
 
 <a name="cookie-attributes"></a>
-### Cookie attributes
+### クッキーの属性
 
-To keep a cookie only until the visitor closes their browser, build it with `cookie.Session`, or pass `0` as the lifetime to `cookie.New`. To keep a cookie for as long as browsers allow, use `cookie.Forever`. Each `cookie` function returns a standard `*http.Cookie`, so you may customize any other attribute by setting its fields:
+訪問者がブラウザを閉じるまでクッキーを保持するには、`cookie.Session`で構築するか、`cookie.New`の有効期間に`0`を渡します。ブラウザが許可する限り長くクッキーを保持するには、`cookie.Forever`を使用します。各`cookie`関数は標準の`*http.Cookie`を返すため、フィールドを設定して他の属性をカスタマイズできます。
 
 ```go
 package settings
@@ -96,23 +96,23 @@ func Update(r *web.Request) *web.Response {
 }
 ```
 
-| Function or field | Attribute | Effect |
+| 関数またはフィールド | 属性 | 効果 |
 | --- | --- | --- |
-| `cookie.New(name, value, lifetime)` | `Max-Age` | Keeps the cookie for this long. Pass `0` for a session cookie. |
-| `cookie.Session(name, value)` | | Keeps the cookie until the visitor closes their browser. |
-| `cookie.Forever(name, value)` | `Max-Age` | Keeps the cookie for 400 days, the longest that browsers allow. |
-| `Expires` | `Expires` | Keeps the cookie until a time, such as `date.EndOfDay(date.Now(r))`. |
-| `Path`, `Domain` | `Path`, `Domain` | Where the browser sends the cookie. |
-| `Secure` | `Secure` | Sends the cookie only over HTTPS. |
-| `HttpOnly` | `HttpOnly` | Hides the cookie from JavaScript. Set it to `false` to let scripts read it. |
-| `SameSite` | `SameSite` | Whether the browser sends the cookie with requests from other sites: `http.SameSiteLaxMode`, `http.SameSiteStrictMode`, or `http.SameSiteNoneMode`. |
+| `cookie.New(name, value, lifetime)` | `Max-Age` | クッキーをこの期間保持します。セッションクッキーにするには`0`を渡します。 |
+| `cookie.Session(name, value)` | | 訪問者がブラウザを閉じるまでクッキーを保持します。 |
+| `cookie.Forever(name, value)` | `Max-Age` | クッキーを400日間保持します（ブラウザが許可する最長）。 |
+| `Expires` | `Expires` | 指定した時刻までクッキーを保持します（`date.EndOfDay(date.Now(r))`など）。 |
+| `Path`, `Domain` | `Path`, `Domain` | ブラウザがクッキーを送信する範囲。 |
+| `Secure` | `Secure` | クッキーをHTTPS経由でのみ送信します。 |
+| `HttpOnly` | `HttpOnly` | クッキーをJavaScriptから隠します。スクリプトが読み取れるようにするには`false`に設定します。 |
+| `SameSite` | `SameSite` | ブラウザが他のサイトからのリクエストにクッキーを送信するかどうか: `http.SameSiteLaxMode`、`http.SameSiteStrictMode`、`http.SameSiteNoneMode`。 |
 
-Unless you set them yourself, cookies inherit the `Path`, `Domain`, `Secure`, and `SameSite` defaults from your [session configuration](session.md#configuration), and the `cookie` functions enable `HttpOnly`. Those defaults are safe for most cookies, so you'll usually only need to choose a lifetime.
+自身で設定しない限り、クッキーは[セッション設定](session.md#configuration)の`Path`、`Domain`、`Secure`、`SameSite`のデフォルトを継承し、`cookie`関数は`HttpOnly`を有効にします。これらのデフォルトはほとんどのクッキーにとって安全なので、通常は有効期間を選ぶだけで済みます。
 
 <a name="deleting-cookies"></a>
-### Deleting cookies
+### クッキーの削除
 
-To remove a cookie from the browser, call `WithoutCookie` on the response. Laravel sends an expired cookie in its place so the browser deletes it:
+ブラウザからクッキーを削除するには、レスポンスの`WithoutCookie`を呼び出します。Laravelは代わりに期限切れのクッキーを送信するため、ブラウザがそれを削除します。
 
 ```go
 func Dismiss(r *web.Request) *web.Response {
@@ -120,7 +120,7 @@ func Dismiss(r *web.Request) *web.Response {
 }
 ```
 
-If the cookie was originally set with a custom path or domain, the browser only deletes it when the removal cookie specifies the same path and domain. In that case, build the removal cookie with `cookie.Forget`, set those fields, and attach it with `WithCookie`:
+クッキーが当初カスタムのパスやドメインで設定された場合、削除用クッキーが同じパスとドメインを指定しているときにのみ、ブラウザはそれを削除します。その場合は、`cookie.Forget`で削除用クッキーを構築し、それらのフィールドを設定して、`WithCookie`で添付します。
 
 ```go
 tour := cookie.Forget("tour")
@@ -130,17 +130,17 @@ return web.Text("Dismissed").WithCookie(tour)
 ```
 
 <a name="cookies-and-encryption"></a>
-## Cookies and encryption
+## クッキーと暗号化
 
-The `EncryptCookies` middleware runs first in the `web` [middleware group](middleware.md#middleware-groups) and encrypts every outgoing cookie using your application's [encryption key](encryption.md#configuration). When the browser sends those cookies back on later requests, `EncryptCookies` decrypts them before your handler runs. If a cookie fails decryption because a visitor tampered with it, `EncryptCookies` discards it, and `r.Cookie` returns `http.ErrNoCookie` as if the browser hadn't sent it.
+`EncryptCookies`ミドルウェアは`web`[ミドルウェアグループ](middleware.md#middleware-groups)で最初に実行され、アプリケーションの[暗号化キー](encryption.md#configuration)を使用して送信するすべてのクッキーを暗号化します。ブラウザが後続のリクエストでそれらのクッキーを送り返すと、`EncryptCookies`はハンドラが実行される前にそれらを復号します。訪問者が改ざんしたためにクッキーの復号に失敗した場合、`EncryptCookies`はそれを破棄し、`r.Cookie`はブラウザが送信しなかったかのように`http.ErrNoCookie`を返します。
 
 > [!WARNING]
-> `EncryptCookies` encrypts only the cookies on responses that pass back through it. A middleware that runs outside the `web` group, such as a global middleware, sends its cookies unencrypted.
+> `EncryptCookies`は、自身を通って戻るレスポンス上のクッキーのみを暗号化します。グローバルミドルウェアなど、`web`グループ外で実行されるミドルウェアは、クッキーを暗号化せずに送信します。
 
 <a name="excluding-cookies-from-encryption"></a>
-### Excluding cookies from encryption
+### 暗号化からクッキーを除外
 
-Sometimes JavaScript or another application needs to read a cookie, such as a script that applies the visitor's color theme before the page renders. To exclude specific cookies from encryption, replace `EncryptCookies` in the [`Middleware` option](middleware.md#customizing-the-defaults) in `bootstrap/app.go`:
+ページが描画される前に訪問者のカラーテーマを適用するスクリプトなど、JavaScriptや別のアプリケーションがクッキーを読み取る必要がある場合があります。特定のクッキーを暗号化から除外するには、`bootstrap/app.go`の[`Middleware`オプション](middleware.md#customizing-the-defaults)で`EncryptCookies`を置き換えます。
 
 ```go
 import (
@@ -154,7 +154,7 @@ Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 },
 ```
 
-For JavaScript to read the cookie in the browser, also clear its `HttpOnly` field when you build it:
+ブラウザのJavaScriptがそのクッキーを読み取れるようにするには、クッキーを構築するときに`HttpOnly`フィールドもクリアします。
 
 ```go
 theme := cookie.Forever("theme", "dark")
@@ -164,12 +164,12 @@ return web.Text("Saved").WithCookie(theme)
 ```
 
 > [!WARNING]
-> Only exclude cookies that don't contain sensitive data. Visitors can read and modify an unencrypted cookie, so always treat its value as untrusted input.
+> 機密データを含まないクッキーのみを除外してください。訪問者は暗号化されていないクッキーを読み取り、変更できるため、常にその値を信頼できない入力として扱ってください。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-In tests, send an incoming cookie with the client's `WithCookie`, and assert outgoing cookies with `AssertCookie` and `AssertCookieExpired`. Both work with plain values, so you don't need to encrypt or decrypt cookies yourself:
+テストでは、クライアントの`WithCookie`で受信クッキーを送信し、`AssertCookie`と`AssertCookieExpired`で送信クッキーをアサートします。どちらもプレーンな値で動作するため、クッキーを自分で暗号化・復号する必要はありません。
 
 ```go
 package feature_test
@@ -191,4 +191,4 @@ func TestTheThemeCanBeChanged(t *testing.T) {
 }
 ```
 
-To learn more about how the test client carries cookies from one response to the next request, check out the testing guide's section on [cookies and sessions](testing.md#cookies-and-sessions).
+テストクライアントがレスポンスから次のリクエストへクッキーを引き継ぐ方法の詳細は、テストガイドの[クッキーとセッション](testing.md#cookies-and-sessions)のセクションを参照してください。

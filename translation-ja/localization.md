@@ -1,29 +1,29 @@
-# Localization
+# ローカライゼーション
 
-- [Introduction](#introduction)
-- [Configuration](#configuration)
-- [Writing translations](#writing-translations)
-- [Translating text](#translating-text)
-    - [Replacing placeholders](#replacing-placeholders)
-    - [Plurals](#plurals)
-    - [Translating in templates](#translating-in-templates)
-- [Choosing the language of a request](#choosing-the-language-of-a-request)
-- [Translating Laravel's messages](#translating-laravels-messages)
-- [Validation messages](#validation-messages)
-    - [Translating field labels](#translating-field-labels)
-- [Queued jobs and emails](#queued-jobs-and-emails)
-    - [Writing in the recipient's language](#recipient-languages)
-- [Package translations](#package-translations)
+- [イントロダクション](#introduction)
+- [設定](#configuration)
+- [翻訳の作成](#writing-translations)
+- [テキストの翻訳](#translating-text)
+    - [プレースホルダの置き換え](#replacing-placeholders)
+    - [複数形](#plurals)
+    - [テンプレート内での翻訳](#translating-in-templates)
+- [リクエストの言語の選択](#choosing-the-language-of-a-request)
+- [Laravelのメッセージの翻訳](#translating-laravels-messages)
+- [バリデーションメッセージ](#validation-messages)
+    - [フィールドラベルの翻訳](#translating-field-labels)
+- [キューのジョブとメール](#queued-jobs-and-emails)
+    - [受信者の言語で書く](#recipient-languages)
+- [パッケージの翻訳](#package-translations)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
 > [!NOTE]
-> By default, new Laravel applications do not include a `lang` directory. When you are ready to add a language or translate Laravel's built-in messages, create the directory or run the `laravel lang:publish` command.
+> デフォルトでは、新しいLaravelアプリケーションは`lang`ディレクトリを含みません。言語を追加したり、Laravelの組み込みメッセージを翻訳したりする準備ができたら、ディレクトリを作成するか、`laravel lang:publish`コマンドを実行してください。
 
-Laravel's localization features provide a convenient way to retrieve strings in various languages, allowing you to support multiple languages throughout your application, including page text, validation errors, notifications, and emails.
+Laravelのローカライゼーション機能は、さまざまな言語で文字列を取得する便利な方法を提供し、ページのテキスト、バリデーションエラー、通知、メールなど、アプリケーション全体で複数の言語をサポートできるようにします。
 
-Translation strings are stored in JSON files within your application's `lang` directory. Each language supported by your application has a corresponding JSON file:
+翻訳文字列は、アプリケーションの`lang`ディレクトリ内のJSONファイルに保存されます。アプリケーションがサポートする各言語には、対応するJSONファイルがあります。
 
 ```text
 lang/
@@ -31,7 +31,7 @@ lang/
     fr.json
 ```
 
-Each file maps the English text your application shows to its translation. For example, `lang/es.json` defines your Spanish translations:
+各ファイルは、アプリケーションが表示する英語のテキストをその翻訳に対応付けます。たとえば、`lang/es.json`はスペイン語の翻訳を定義します。
 
 ```json
 {
@@ -40,7 +40,7 @@ Each file maps the English text your application shows to its translation. For e
 }
 ```
 
-Then you retrieve translated strings with `lang.Get`. Because the English text is also the key, any string without a translation still reads as written in English:
+次に、`lang.Get`で翻訳された文字列を取得します。英語のテキストがキーも兼ねているため、翻訳がない文字列も英語で書かれたとおりに表示されます。
 
 ```go
 import "go.laravel.com/lang"
@@ -49,16 +49,16 @@ title := lang.Get(r, "Dashboard")
 ```
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-Your application's default language is `en`. You may change it, and the language Laravel falls back to when a translation is missing, in your `.env` file:
+アプリケーションのデフォルト言語は`en`です。これと、翻訳が存在しない場合にLaravelがフォールバックする言語は、`.env`ファイルで変更できます。
 
 ```ini
 APP_LOCALE=en
 APP_FALLBACK_LOCALE=en
 ```
 
-Translations are compiled into your application's binary, like your [views](views.md). Embed the files in `lang/lang.go`, which `lang:publish` creates for you:
+翻訳は、[ビュー](views.md)と同様に、アプリケーションのバイナリにコンパイルされます。`lang:publish`が自動で作成する`lang/lang.go`にファイルを埋め込みます。
 
 ```go
 // lang/lang.go
@@ -70,14 +70,14 @@ import "embed"
 var Files embed.FS
 ```
 
-Then register them with the `Translations` option in `bootstrap/app.go`:
+次に、`bootstrap/app.go`の`Translations`オプションで登録します。
 
 ```go
 import "app/lang"
 
 func Options() laravel.Options {
 	return laravel.Options{
-		// ...
+		// …
 
 		Translations: lang.Files,
 	}
@@ -85,9 +85,9 @@ func Options() laravel.Options {
 ```
 
 <a name="writing-translations"></a>
-## Writing translations
+## 翻訳の作成
 
-Name each file after its language, such as `es.json`, `fr.json`, or `pt_BR.json` for Brazilian Portuguese. Use the exact English string as the key (including any placeholders and punctuation) and the translated string as the value:
+各ファイルには言語にちなんだ名前を付けます。たとえば`es.json`、`fr.json`、ブラジルポルトガル語なら`pt_BR.json`です。英語の文字列を（プレースホルダや句読点も含めて）そのままキーにし、翻訳した文字列を値にします。
 
 ```json
 {
@@ -96,14 +96,14 @@ Name each file after its language, such as `es.json`, `fr.json`, or `pt_BR.json`
 }
 ```
 
-When the current language has no translation for a text, or an empty one, Laravel looks in the language without its region, so `pt_BR` reads `pt.json`, and then in `APP_FALLBACK_LOCALE`. When no file translates the text, Laravel uses the English text as written.
+現在の言語にテキストの翻訳がない場合、または翻訳が空の場合は、Laravelは地域部分を除いた言語を探すので、`pt_BR`は`pt.json`を参照し、次に`APP_FALLBACK_LOCALE`を参照します。どのファイルもテキストを翻訳していない場合、Laravelは英語のテキストをそのまま使います。
 
-Laravel loads your translation files when the application starts. While [debug mode](configuration.md#debug-mode) is on, Laravel reads them again when you edit them, so you don't need to restart the server. If a file isn't valid, startup fails and prints an error naming the file.
+Laravelはアプリケーションの起動時に翻訳ファイルを読み込みます。[デバッグモード](configuration.md#debug-mode)が有効な間は、ファイルを編集すると再び読み込まれるため、サーバを再起動する必要はありません。ファイルが有効でない場合、起動に失敗し、そのファイル名を示すエラーが出力されます。
 
 <a name="translating-text"></a>
-## Translating text
+## テキストの翻訳
 
-Pass the [context](context.md) and the English text to `lang.Get` to get it in the current language. In a handler, the context is the request, `r`. In a job, a command, or a mailable, it's the `ctx` that Laravel gives you. This handler flashes a translated status message after saving a profile:
+[コンテキスト](context.md)と英語のテキストを`lang.Get`に渡すと、現在の言語で取得できます。ハンドラでは、コンテキストはリクエストの`r`です。ジョブ、コマンド、またはMailableでは、Laravelが渡す`ctx`です。次のハンドラは、プロフィールを保存した後に翻訳されたステータスメッセージをフラッシュします。
 
 ```go
 import (
@@ -112,7 +112,7 @@ import (
 )
 
 func Update(r *web.Request) *web.Response {
-	// Save the profile...
+	// プロフィールを保存
 
 	r.Session().Flash("status", lang.Get(r, "Your profile has been saved."))
 
@@ -121,15 +121,15 @@ func Update(r *web.Request) *web.Response {
 ```
 
 <a name="replacing-placeholders"></a>
-### Replacing placeholders
+### プレースホルダの置き換え
 
-You may define placeholders in your translation strings by prefixing them with a `:`, such as `:name`. When retrieving the translation with `lang.Get`, pass each placeholder's name and value after the text:
+`:`を先頭に付けてプレースホルダを翻訳文字列に定義できます（例：`:name`）。`lang.Get`で翻訳を取得するときは、各プレースホルダの名前と値をテキストの後に続けて渡します。
 
 ```go
 greeting := lang.Get(r, "Welcome back, :name!", "name", user.Name)
 ```
 
-A placeholder written with a capital letter, such as `:Name`, capitalizes the value's first letter, and an all-caps placeholder, such as `:NAME`, capitalizes the entire value:
+先頭を大文字にしたプレースホルダ（`:Name`など）は値の最初の文字を大文字にし、すべて大文字のプレースホルダ（`:NAME`など）は値全体を大文字にします。
 
 ```go
 // "Welcome, Taylor!"
@@ -139,7 +139,7 @@ greeting := lang.Get(r, "Welcome, :Name!", "name", "taylor")
 shout := lang.Get(r, "Welcome, :NAME!", "name", "taylor")
 ```
 
-Translations may reorder placeholders wherever the target language needs them:
+翻訳では、対象の言語が必要とする位置にプレースホルダを並べ替えられます。
 
 ```json
 {
@@ -148,16 +148,16 @@ Translations may reorder placeholders wherever the target language needs them:
 ```
 
 <a name="plurals"></a>
-### Plurals
+### 複数形
 
-Different languages have different rules for pluralizing strings based on a count. To translate a message that depends on a number, pass the count along with the English singular and plural forms to `lang.Choice`. Laravel automatically replaces the `:count` placeholder with the number you provide:
+言語によって、数え方に基づく文字列の複数形のルールが異なります。数に依存するメッセージを翻訳するには、数と英語の単数形・複数形を`lang.Choice`に渡します。Laravelは`:count`プレースホルダを、指定した数に自動で置き換えます。
 
 ```go
-// "1 comment" or "5 comments"...
+// "1 comment" または "5 comments"
 comments := lang.Choice(r, count, ":count comment", ":count comments")
 ```
 
-You may pass additional placeholders after the plural text, as with `lang.Get`:
+`lang.Get`と同様に、複数形のテキストの後ろに追加のプレースホルダを渡せます。
 
 ```go
 summary := lang.Choice(
@@ -169,7 +169,7 @@ summary := lang.Choice(
 )
 ```
 
-In your language's JSON file, define an entry keyed by the English plural string whose value is an object containing each plural form required by that language. For example, a Czech translation file (`lang/cs.json`) might define separate forms for zero, one, two to four (`few`), and five or more (`other`):
+言語のJSONファイルでは、英語の複数形の文字列をキーとするエントリを定義し、その値として、その言語が必要とする各複数形を含むオブジェクトを指定します。たとえば、チェコ語の翻訳ファイル（`lang/cs.json`）では、ゼロ、1、2〜4（`few`）、5以上（`other`）の個別の形を定義する場合があります。
 
 ```json
 {
@@ -182,9 +182,9 @@ In your language's JSON file, define an entry keyed by the English plural string
 }
 ```
 
-The available keys follow the [Unicode plural categories](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html): `zero`, `one`, `two`, `few`, `many`, and `other`. You only need to include the categories your target language uses, such as `one` and `other` for Spanish, though you should always include `other` as the default fallback.
+利用できるキーは[Unicodeの複数形カテゴリ](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)に従っており、`zero`、`one`、`two`、`few`、`many`、`other`です。対象の言語が使うカテゴリ（スペイン語なら`one`と`other`）だけを含めれば十分ですが、デフォルトのフォールバックとして`other`は常に含めてください。
 
-If you want special wording for an exact number, add a key such as `=0`. This also works for English strings when you define them in `lang/en.json`:
+特定の数に特別な表現を使いたい場合は、`=0`のようなキーを追加します。これは、`lang/en.json`で英語の文字列を定義する場合にも機能します。
 
 ```json
 {
@@ -197,34 +197,34 @@ If you want special wording for an exact number, add a key such as `=0`. This al
 ```
 
 <a name="translating-in-templates"></a>
-### Translating in templates
+### テンプレート内での翻訳
 
-Inside a [template](templates.md), you may retrieve translated strings using the `__` function and pass each placeholder's name and value after the text:
+[テンプレート](templates.md)内では、`__`関数を使って翻訳された文字列を取得し、各プレースホルダの名前と値をテキストの後に続けて渡せます。
 
 ```html
 <h1>{{__ "Welcome back, :name!" "name" .User.Name}}</h1>
 ```
 
-To handle [pluralization](#plurals) inside a template, use the `transChoice` function:
+テンプレート内で[複数形](#plurals)を扱うには、`transChoice`関数を使います。
 
 ```html
 <p>{{transChoice .Count ":count comment" ":count comments"}}</p>
 ```
 
-Like other values in a template, the translated text is escaped, so a user's name can't add HTML to the page.
+テンプレート内の他の値と同じく、翻訳されたテキストはエスケープされるため、ユーザーの名前によってページにHTMLが追加されることはありません。
 
-To set the `lang` attribute of your page's `<html>` tag, use the `htmlLang` function, which returns the current language in the form HTML expects, such as `pt-BR` for `pt_BR`:
+ページの`<html>`タグの`lang`属性を設定するには、`htmlLang`関数を使います。これは、`pt_BR`に対して`pt-BR`のように、HTMLが期待する形式で現在の言語を返します。
 
 ```html
 <html lang="{{htmlLang}}">
 ```
 
 <a name="choosing-the-language-of-a-request"></a>
-## Choosing the language of a request
+## リクエストの言語の選択
 
-Every incoming request starts in your configured `APP_LOCALE`. To serve a visitor in a different language, call `lang.WithLocale` before your handler runs, and pass on the context it returns. The locale you choose applies only to the current request, so concurrent requests never interfere with one another.
+受信するすべてのリクエストは、設定した`APP_LOCALE`で開始します。訪問者に別の言語で応答するには、ハンドラが実行される前に`lang.WithLocale`を呼び出し、返されたコンテキストを引き渡します。選択したロケールは現在のリクエストにだけ適用されるため、同時実行されるリクエストが互いに干渉することはありません。
 
-A common approach is to negotiate the language from the browser's `Accept-Language` header using `r.PreferredLocale()`. This method matches the header against `APP_LOCALE` and the translation files in your `lang` directory, so a browser requesting `es-MX` automatically matches `lang/es.json`. You can apply it to every request by creating a middleware in `locales/locales.go`:
+よく使う方法は、`r.PreferredLocale()`を使ってブラウザの`Accept-Language`ヘッダから言語をネゴシエートするものです。このメソッドはヘッダを`APP_LOCALE`と`lang`ディレクトリの翻訳ファイルに照合するため、`es-MX`を要求するブラウザは自動的に`lang/es.json`に一致します。`locales/locales.go`にミドルウェアを作成すれば、すべてのリクエストに適用できます。
 
 ```go
 package locales
@@ -239,7 +239,7 @@ func Negotiate(r *web.Request, next web.Next) *web.Response {
 }
 ```
 
-Then append it to the global middleware in `bootstrap/app.go`, so it runs on every request:
+次に、`bootstrap/app.go`のグローバルミドルウェアに追加すると、すべてのリクエストで実行されます。
 
 ```go
 Middleware: func(m *laravel.Middleware, cfg *config.Config) {
@@ -247,29 +247,29 @@ Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 },
 ```
 
-If your users pick a language in their settings, set that language instead, such as from a `locale` column on your `users` table. A middleware that reads the logged-in user belongs in `m.Web`, after `auth.Session` and before `inertia.Middleware`, instead of in `m.Global`. To read the current language, call `lang.Locale`:
+ユーザーが設定で言語を選ぶ場合は、代わりにその言語を設定します。たとえば、`users`テーブルの`locale`カラムから設定します。ログイン中のユーザーを読み取るミドルウェアは、`m.Global`ではなく`m.Web`の、`auth.Session`の後、`inertia.Middleware`の前に置きます。現在の言語を読み取るには、`lang.Locale`を呼び出します。
 
 ```go
 locale := lang.Locale(r)
 ```
 
 <a name="translating-laravels-messages"></a>
-## Translating Laravel's messages
+## Laravelのメッセージの翻訳
 
-Laravel includes built-in messages for features like validation errors, failed logins, pagination links, and password reset emails. To publish those strings into a language file for translation, run the `lang:publish` command with the language code:
+Laravelには、バリデーションエラー、ログイン失敗、ペジネーションリンク、パスワードリセットメールといった機能のための組み込みメッセージが含まれています。それらの文字列を翻訳用の言語ファイルに書き出すには、言語コードを指定して`lang:publish`コマンドを実行します。
 
 ```shell
 laravel lang:publish es
 ```
 
-The command adds every message to `lang/es.json` with an empty translation for you to fill in, creating the file if you don't have one. The first time, it also creates `lang/lang.go` and reminds you to [register your translations](#configuration). Until you translate a message, it appears in your fallback language or in English.
+このコマンドはすべてのメッセージを空の翻訳とともに`lang/es.json`に追加するので、翻訳を記入してください。ファイルがない場合は作成します。初回は`lang/lang.go`も作成し、[翻訳の登録](#configuration)を促します。メッセージを翻訳するまでは、フォールバック言語または英語で表示されます。
 
-Run the command again after you upgrade Laravel to add any new messages. It sorts the file alphabetically and never changes the translations you've written.
+Laravelをアップグレードした後は、新しいメッセージを追加するためにコマンドをもう一度実行してください。ファイルはアルファベット順に並べ替えられ、記入済みの翻訳が変更されることはありません。
 
 <a name="validation-messages"></a>
-## Validation messages
+## バリデーションメッセージ
 
-[Validation](validation.md) error messages are translated through the same JSON files as the rest of your application. Rather than looking up and typing each built-in message template by hand, run `laravel lang:publish <locale>` to populate every built-in validation template in your language file, then fill in the translations:
+[バリデーション](validation.md)のエラーメッセージは、アプリケーションの他の部分と同じJSONファイルを通じて翻訳されます。組み込みのメッセージテンプレートを1つずつ手作業で調べて入力する代わりに、`laravel lang:publish <locale>`を実行すると、組み込みのバリデーションテンプレートがすべて言語ファイルに入るので、翻訳を記入します。
 
 ```json
 {
@@ -278,7 +278,7 @@ Run the command again after you upgrade Laravel to add any new messages. It sort
 }
 ```
 
-Any custom messages you write in English with `.Message(...)` or inside a custom rule with `field.Fail(...)` are translated by their English text as well, so the [custom messages and labels](validation.md#custom-messages-and-labels) you define in English work in every language:
+`.Message(...)`で英語で書いたカスタムメッセージや、カスタムルール内で`field.Fail(...)`に渡したメッセージも、英語のテキストによって翻訳されるため、英語で定義した[カスタムメッセージとラベル](validation.md#custom-messages-and-labels)はどの言語でも機能します。
 
 ```go
 type StoreUser struct {
@@ -303,11 +303,11 @@ func (f *StoreUser) Rules() validation.Rules {
 ```
 
 <a name="translating-field-labels"></a>
-### Translating field labels
+### フィールドラベルの翻訳
 
-When a validation rule fails, Laravel replaces the `:attribute` placeholder in the error message with the field's display name. By default, that name is derived from the field's identifier in words, such as `"last name"` for a `last_name` field, or whatever custom label you assigned with `.Label("...")` (such as `"email address"`).
+バリデーションルールが失敗すると、Laravelはエラーメッセージの`:attribute`プレースホルダをフィールドの表示名に置き換えます。デフォルトでは、その名前はフィールドの識別子を単語に変換したもの（`last_name`フィールドなら`"last name"`）か、`.Label("...")`で指定したカスタムラベル（`"email address"`など）です。
 
-Without a translation for the field name, a Spanish validation error would still contain the English attribute name (such as `"El campo email address es obligatorio."`). To translate field names too, add each English label as its own key in your JSON file:
+フィールド名の翻訳がない場合、スペイン語のバリデーションエラーには英語の属性名が残ったままになります（`"El campo email address es obligatorio."`のように）。フィールド名も翻訳するには、各英語ラベルを独自のキーとしてJSONファイルに追加します。
 
 ```json
 {
@@ -317,17 +317,17 @@ Without a translation for the field name, a Spanish validation error would still
 }
 ```
 
-Laravel translates the message template and the field label separately before filling in `:attribute`, so a missing email field now reads `"El campo correo electrónico es obligatorio."`.
+Laravelは`:attribute`を埋める前にメッセージテンプレートとフィールドラベルを別々に翻訳するため、メールフィールドが欠けている場合は`"El campo correo electrónico es obligatorio."`と表示されます。
 
 <a name="queued-jobs-and-emails"></a>
-## Queued jobs and emails
+## キューのジョブとメール
 
-Emails and notifications are translated into the language of the request that sends them, and a job runs in the language that was current when it was dispatched. This includes the emails Laravel sends, such as [password reset](passwords.md) and [email verification](verification.md) links.
+メールと通知は、それらを送信するリクエストの言語に翻訳されます。ジョブは、ディスパッチされたときに使用されていた言語で実行されます。これには、[パスワードリセット](passwords.md)や[メール確認](verification.md)のリンクなど、Laravelが送信するメールも含まれます。
 
 <a name="recipient-languages"></a>
-### Writing in the recipient's language
+### 受信者の言語で書く
 
-Laravel allows you to send emails and [notifications](notifications.md) in a locale other than the request's current locale, and preserves that locale when the message is queued. Call `Locale` when sending to switch into the desired language while the mailable or notification is evaluated, then revert back to the request's locale once it finishes:
+Laravelでは、メールや[通知](notifications.md)を、リクエストの現在のロケールとは別のロケールで送信でき、メッセージがキューに入れられたときもそのロケールが保持されます。送信時に`Locale`を呼び出すと、Mailableや通知が評価される間は目的の言語に切り替わり、終了するとリクエストのロケールに戻ります。
 
 ```go
 err := mail.To(&user).
@@ -338,7 +338,7 @@ err = notification.Locale("es").
 	Queue(r, notifications.InvoicePaid{Invoice: invoice}, &user)
 ```
 
-Because Laravel switches to the recipient's locale only while building the message, translate your text inside the mailable's template, its `Build` method, or a notification's `Messages` method rather than in the handler that queues it:
+Laravelが受信者のロケールに切り替えるのはメッセージを組み立てている間だけなので、テキストはキューに入れるハンドラではなく、Mailableのテンプレート、その`Build`メソッド、または通知の`Messages`メソッドの中で翻訳してください。
 
 ```go
 import (
@@ -361,9 +361,9 @@ func (m OrderShipped) Build(ctx context.Context) mail.Message {
 ```
 
 <a name="user-preferred-locales"></a>
-#### User preferred locales
+#### ユーザーが優先するロケール
 
-Sometimes applications store each user's preferred locale on their account. Give your `User` model a `PreferredLocale` method so Laravel automatically uses that locale whenever you send mail or a notification to that user:
+アプリケーションによっては、各ユーザーが優先するロケールをアカウントに保存しています。`User`モデルに`PreferredLocale`メソッドを用意すると、そのユーザーにメールや通知を送るときにLaravelが自動的にそのロケールを使用します。
 
 ```go
 // models/user.go
@@ -372,20 +372,20 @@ func (u User) PreferredLocale() string {
 }
 ```
 
-Once your model has this method, you no longer need to call `Locale` on each send:
+モデルにこのメソッドがあれば、送信のたびに`Locale`を呼び出す必要はなくなります。
 
 ```go
 err := mail.To(&user).Queue(r, mails.OrderShipped{OrderID: order.ID})
 ```
 
-When the method returns an empty string, Laravel uses the locale of the request or job that sends the message.
+このメソッドが空文字列を返した場合、Laravelはメッセージを送信するリクエストまたはジョブのロケールを使用します。
 
-When you notify multiple recipients, each person receives the notification in their own preferred language. When sending a single email to several recipients, Laravel uses their preferred language only if every recipient shares the same locale.
+複数の受信者に通知すると、それぞれの人が自分の優先する言語で通知を受け取ります。1通のメールを複数の受信者に送る場合は、すべての受信者が同じロケールを共有している場合にだけ、Laravelは彼らの優先する言語を使用します。
 
 <a name="package-translations"></a>
-## Package translations
+## パッケージの翻訳
 
-A [package](packages.md) may ship its own translation files. Place the package's JSON files in its `lang` directory and register them in its `Register` method, embedded so they are bundled into the compiled binary:
+[パッケージ](packages.md)は独自の翻訳ファイルを同梱できます。パッケージのJSONファイルをその`lang`ディレクトリに置き、`Register`メソッドで、コンパイル済みバイナリに含まれるように埋め込んで登録します。
 
 ```go
 //go:embed lang/*.json
@@ -402,4 +402,4 @@ func (q *Quotes) Register(app *laravel.Registrar) error {
 }
 ```
 
-When your application's own files translate the same text, your translation wins, so you may change a package's wording without editing the package.
+アプリケーション自身のファイルが同じテキストを翻訳している場合は、アプリケーション側の翻訳が優先されるため、パッケージを編集せずに文言を変更できます。

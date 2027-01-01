@@ -1,27 +1,27 @@
-# Email Verification
+# メール検証
 
-- [Introduction](#introduction)
-- [Setting up verification](#setting-up-verification)
-- [Sending verification links](#sending-verification-links)
-- [Verifying the email](#verifying-the-email)
-- [Requiring a verified email](#requiring-a-verified-email)
-- [Changing a user's email](#changing-the-email)
-- [Customizing the verification email](#customizing-the-verification-email)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [検証のセットアップ](#setting-up-verification)
+- [検証リンクの送信](#sending-verification-links)
+- [メールの検証](#verifying-the-email)
+- [検証済みメールの必須化](#requiring-a-verified-email)
+- [ユーザーのメールアドレスの変更](#changing-the-email)
+- [検証メールのカスタマイズ](#customizing-the-verification-email)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Many web applications require users to confirm their email address before they use sensitive features or receive transactional mail. For example, a store might let a new user browse right away, but wait until they've verified their address before they may pay. Laravel can email the user a signed verification link, check the link when they open it, and keep unverified users out of the routes you choose, while your application stays in charge of the routes and the pages.
+多くのWebアプリケーションは、ユーザーが機密性の高い機能を使ったりトランザクションメールを受け取ったりする前に、メールアドレスを確認することを求めています。たとえばストアでは、新規ユーザーがすぐに閲覧できるようにしつつ、支払いができるのはアドレスを検証してからにすることができます。Laravelはユーザーに署名付きの検証リンクをメールで送信し、ユーザーがリンクを開いたときにそれを検証し、選んだルートから未検証のユーザーを締め出します。一方で、ルートとページはアプリケーションが管理します。
 
-Before you start, set up [authentication](authentication.md), so users can log in.
+はじめる前に、ユーザーがログインできるよう[認証](authentication.md)を設定してください。
 
 <a name="setting-up-verification"></a>
-## Setting up verification
+## 検証のセットアップ
 
-To enable email verification, implement `auth.MustVerifyEmail` on your `User` model on top of [`auth.Authenticatable`](authentication.md#your-user-type). `HasVerifiedEmail` reports whether the user has verified their address, and `EmailForVerification` returns the address to verify.
+メール検証を有効にするには、[`auth.Authenticatable`](authentication.md#your-user-type)に加えて`auth.MustVerifyEmail`を`User`モデルに実装します。`HasVerifiedEmail`はユーザーがアドレスを検証済みかどうかを報告し、`EmailForVerification`は検証するアドレスを返します。
 
-New applications already include the `Email` and `EmailVerifiedAt` fields on `User` in `models/user.go` and create the nullable `email_verified_at` column in the `users` migration. If your application doesn't have these methods, add both to `models/user.go`:
+新しいアプリケーションでは、`models/user.go`の`User`に`Email`と`EmailVerifiedAt`フィールドがすでに含まれており、`users`マイグレーションでNULL許容の`email_verified_at`カラムを作成します。アプリケーションにこれらのメソッドがない場合は、両方とも`models/user.go`に追加してください。
 
 ```go
 package models
@@ -32,7 +32,7 @@ type User struct {
 	ID              int64      `json:"id"`
 	Email           string     `json:"email"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
-	// ...
+	// …
 }
 
 func (u User) HasVerifiedEmail() bool {
@@ -44,7 +44,7 @@ func (u User) EmailForVerification() string {
 }
 ```
 
-Laravel sends verification links with the [mail](mail.md) system, to the address that your `User` model's `MailAddress` method returns. Add this method to your `User` model in `models/user.go`, as the mail guide's section on [recipients](mail.md#recipients) describes:
+Laravelは[メール](mail.md)システムで、`User`モデルの`MailAddress`メソッドが返すアドレスへ検証リンクを送信します。メールガイドの[受信者](mail.md#recipients)の節に書かれているとおり、このメソッドを`models/user.go`の`User`モデルに追加してください。
 
 ```go
 func (u User) MailAddress() mail.Address {
@@ -52,7 +52,7 @@ func (u User) MailAddress() mail.Address {
 }
 ```
 
-Email verification needs three routes behind `Authenticate`, in your `routes/web.go`: a notice page that asks the user to check their inbox, a route that sends a new verification email, and the route that handles the link the user clicks. Throttle the resend and verify routes, so one user can't flood their inbox and no one can guess links. Give each throttle a [bucket](rate-limiting.md#throttling-routes) of its own, so a user who has asked for six new links may still open the latest one:
+メール検証には、`routes/web.go`で`Authenticate`の背後に3つのルートが必要です。ユーザーに受信箱を確認するよう求める通知ページ、新しい検証メールを送信するルート、ユーザーがクリックしたリンクを処理するルートです。再送信ルートと検証ルートはスロットルして、1人のユーザーが受信箱をあふれさせたり、誰かがリンクを推測したりできないようにします。各スロットルに独自の[バケット](rate-limiting.md#throttling-routes)を与えると、新しいリンクを6回要求したユーザーでも最新のリンクを開けるようになります。
 
 ```go
 import (
@@ -74,12 +74,12 @@ route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 })
 ```
 
-Laravel finds the notice page and the verification route by their [names](authentication.md#naming-pages), so name them `verification.notice` and `verification.verify`. Each verification link carries the user's ID and a hash of their email address in the `{id}` and `{hash}` parameters, so the `verification.verify` route needs both. If it lacks either one, the application refuses to start and reports the missing parameter.
+Laravelは通知ページと検証ルートを[名前](authentication.md#naming-pages)で見つけるため、それぞれ`verification.notice`と`verification.verify`と名付けてください。各検証リンクはユーザーのIDとメールアドレスのハッシュを`{id}`と`{hash}`パラメータに含んでいるため、`verification.verify`ルートは両方を必要とします。どちらかが欠けていると、アプリケーションは起動を拒否し、欠けているパラメータを報告します。
 
 <a name="sending-verification-links"></a>
-## Sending verification links
+## 検証リンクの送信
 
-Send the first link as soon as a user signs up, by passing the new user to `auth.SendVerificationLink`. This sign-up handler creates the user, logs them in, and sends the link:
+ユーザーがサインアップしたらすぐに、新しいユーザーを`auth.SendVerificationLink`に渡して最初のリンクを送信します。このサインアップハンドラは、ユーザーを作成し、ログインさせ、リンクを送信します。
 
 ```go
 package registrations
@@ -137,9 +137,9 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-`SendVerificationLink` [queues](mail.md#queueing-mail) an `auth.VerificationEmail` with a signed link that works for 60 minutes, so the request doesn't wait for your mail provider, and a worker sends it. It does nothing if the user's email is already verified.
+`SendVerificationLink`は、60分間有効な署名付きリンクを含む`auth.VerificationEmail`を[キューに投入](mail.md#queueing-mail)するので、リクエストはメールプロバイダを待たず、ワーカがリンクを送信します。ユーザーのメールがすでに検証済みの場合、何も行いません。
 
-Emails get lost and links expire, so the notice page has a form that asks for a new link, which posts to the `Resend` handler. Both handlers send a user who has already verified their email, such as in another tab, on to the page they wanted:
+メールが見失われ、リンクは期限切れになるため、通知ページには新しいリンクを要求するフォームがあり、そこから`Resend`ハンドラへPOSTします。どちらのハンドラも、別のタブで検証した場合など、すでにメールを検証済みのユーザーを、本来求めていたページへ送ります。
 
 ```go
 package verification
@@ -177,12 +177,12 @@ func Resend(r *web.Request) *web.Response {
 }
 ```
 
-Inertia pages receive flashed messages in their `flash` field, so `Resend` flashes its status with [`inertia.Flash`](inertia.md#flash-data) before it redirects.
+Inertiaページはフラッシュメッセージを`flash`フィールドで受け取るため、`Resend`はリダイレクトする前に[`inertia.Flash`](inertia.md#flash-data)でステータスをフラッシュします。
 
 <a name="verifying-the-email"></a>
-## Verifying the email
+## メールの検証
 
-When the user opens the link, it runs the handler of your `verification.verify` route. Call `auth.VerifyEmail` there:
+ユーザーがリンクを開くと、`verification.verify`ルートのハンドラが実行されます。そこで`auth.VerifyEmail`を呼び出します。
 
 ```go
 func Verify(r *web.Request) *web.Response {
@@ -196,15 +196,15 @@ func Verify(r *web.Request) *web.Response {
 }
 ```
 
-`VerifyEmail` checks that the link hasn't been changed or expired, and that Laravel sent it to the logged-in user at their current address. Then it sets the user's `email_verified_at` to now, and returns the user. A user who opens the same link twice gets the same result.
+`VerifyEmail`は、リンクが改変も期限切れもしていないこと、およびLaravelがそのリンクをログイン中のユーザーの現在のアドレスへ送ったことを検証します。続いてユーザーの`email_verified_at`を現在時刻に設定し、そのユーザーを返します。同じリンクを2回開いたユーザーも同じ結果を得ます。
 
-`VerifyEmail` turns invalid requests away in three cases:
+`VerifyEmail`は、次の3つのケースで無効なリクエストを拒否します。
 
-- A guest goes to the login page first, and [`RedirectIntended`](authentication.md#attempting-a-login) brings them back to the link once they log in.
-- A link that has expired or that someone changed gets a `403` that wraps [`urls.ErrExpired` or `urls.ErrInvalidSignature`](urls.md#responding-to-invalid-signed-routes).
-- A link that Laravel sent to another user, or to an address the user no longer has, gets `auth.ErrInvalidVerificationLink`, a `403` that says "This verification link is invalid."
+- ゲストはまずログインページへ移動し、ログインすると[`RedirectIntended`](authentication.md#attempting-a-login)がそのゲストをリンクへ戻します。
+- 期限切れのリンクや誰かが改変したリンクには、[`urls.ErrExpired`または`urls.ErrInvalidSignature`](urls.md#responding-to-invalid-signed-routes)をラップする`403`が返されます。
+- Laravelが別のユーザーに送ったリンク、またはユーザーがすでに持たないアドレスへ送ったリンクには、`auth.ErrInvalidVerificationLink`が返されます。これは「This verification link is invalid.」と書かれた`403`です。
 
-Rather than show a `403` error page for an expired or invalid link, you may check the error with `errors.Is` right inside the handler, and send the user back to the notice page with a status message:
+期限切れまたは無効なリンクに対して`403`エラーページを表示する代わりに、ハンドラ内で`errors.Is`を使ってエラーを確認し、ステータスメッセージを添えてユーザーを通知ページへ戻すこともできます。
 
 ```go
 import (
@@ -240,12 +240,12 @@ func Verify(r *web.Request) *web.Response {
 }
 ```
 
-You may also handle these errors for every route by [rendering errors yourself](errors.md#rendering-errors).
+[エラーを自分でレンダリング](errors.md#rendering-errors)して、すべてのルートでこれらのエラーを処理することもできます。
 
 <a name="requiring-a-verified-email"></a>
-## Requiring a verified email
+## 検証済みメールの必須化
 
-Some pages, such as billing, should wait until the user has verified their email. The `auth.RequireVerifiedEmail` middleware lets only those users through. Put it after `Authenticate`, since it needs a logged-in user:
+請求などの一部のページは、ユーザーがメールを検証するまで待つべきです。`auth.RequireVerifiedEmail`ミドルウェアは、検証済みのユーザーだけを通します。ログイン中のユーザーを必要とするため、`Authenticate`の後に置いてください。
 
 ```go
 route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
@@ -253,20 +253,20 @@ route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(ro
 })
 ```
 
-`RequireVerifiedEmail` redirects an unverified user to your `verification.notice` page. Once they open the link, `RedirectIntended` in your `Verify` handler sends them back to the page they originally requested. A request that expects JSON gets a `403` instead.
+`RequireVerifiedEmail`は未検証のユーザーを`verification.notice`ページへリダイレクトします。ユーザーがリンクを開くと、`Verify`ハンドラの`RedirectIntended`が、そのユーザーが最初に要求したページへ戻します。JSONを期待するリクエストには、代わりに`403`が返されます。
 
-To check whether a user has verified their email in your own code, call `HasVerifiedEmail`:
+自分のコードでユーザーがメールを検証済みかどうかを確認するには、`HasVerifiedEmail`を呼び出します。
 
 ```go
 if !user.HasVerifiedEmail() {
-	// ...
+	// …
 }
 ```
 
 <a name="changing-the-email"></a>
-## Changing a user's email
+## ユーザーのメールアドレスの変更
 
-Whenever a user changes their email address, clear `email_verified_at` in the same update, and send a new verification link to the new address:
+ユーザーがメールアドレスを変更するたびに、同じ更新で`email_verified_at`をクリアし、新しいアドレスへ新しい検証リンクを送信します。
 
 ```go
 package profile
@@ -318,20 +318,20 @@ func UpdateEmailAddress(r *web.Request) *web.Response {
 }
 ```
 
-`model.Update` also sets the user's `Email` and `EmailVerifiedAt` fields, so `SendVerificationLink` sees an unverified user and sends the link to the new address. Any link sent to the previous address stops working immediately, because each link is hashed against the user's current email address.
+`model.Update`はユーザーの`Email`と`EmailVerifiedAt`フィールドも設定するため、`SendVerificationLink`は未検証のユーザーを見て、新しいアドレスへリンクを送信します。以前のアドレスへ送られたリンクは、各リンクがユーザーの現在のメールアドレスに対してハッシュ化されているため、即座に無効になります。
 
 <a name="customizing-the-verification-email"></a>
-## Customizing the verification email
+## 検証メールのカスタマイズ
 
-By default, Laravel sends verification links with the `auth.VerificationEmail` mailable, which uses the subject "Verify your email address" and renders with Laravel's [mail components](mail.md#mail-components).
+デフォルトでは、Laravelは`auth.VerificationEmail` Mailableで検証リンクを送信します。これは件名「Verify your email address」を使用し、Laravelの[メールコンポーネント](mail.md#mail-components)でレンダリングされます。
 
-To change the email's wording without writing a mailable of your own, such as a line about what verifying unlocks, copy Laravel's `auth::verify-email` view into your application with `vendor:publish`:
+独自のMailableを書かずにメールの文言を変えたいとき、たとえば検証で何がアンロックされるかを説明する一文を加えたいときは、`vendor:publish`でLaravelの`auth::verify-email`ビューをアプリケーションへコピーします。
 
 ```shell
 laravel vendor:publish auth verify-email
 ```
 
-The command writes `resources/views/vendor/auth/verify-email.html`. Edit that file to fit your brand, and Laravel renders your copy whenever it sends a verification email. The view receives the signed link as `.URL` and how many minutes the link works as `.Minutes`:
+このコマンドは`resources/views/vendor/auth/verify-email.html`を書き出します。そのファイルをブランドに合わせて編集すれば、Laravelは検証メールを送るたびにそのコピーをレンダリングします。ビューは、署名付きリンクを`.URL`として、リンクが有効な分数を`.Minutes`として受け取ります。
 
 ```html
 {{template "mail::layout" .}}
@@ -344,7 +344,7 @@ The command writes `resources/views/vendor/auth/verify-email.html`. Edit that fi
 {{end}}
 ```
 
-To send a [mailable](mail.md#writing-mailables) of your own, such as one with another subject, call `auth.SendVerificationLinkWith` wherever you would call `SendVerificationLink`. It takes a function that receives the user and their signed link. This `VerifyYourEmail` mailable greets the user by name, and renders `resources/views/mails/verify-your-email.html`:
+別の件名のものなど、独自の[Mailable](mail.md#writing-mailables)を送信するには、`SendVerificationLink`を呼ぶ箇所で`auth.SendVerificationLinkWith`を呼び出します。これはユーザーとその署名付きリンクを受け取る関数を引数に取ります。この`VerifyYourEmail` Mailableはユーザーを名前で挨拶し、`resources/views/mails/verify-your-email.html`をレンダリングします。
 
 ```go
 import (
@@ -394,12 +394,12 @@ func Resend(r *web.Request) *web.Response {
 }
 ```
 
-Like `SendVerificationLink`, `SendVerificationLinkWith` calls your function only for a user who hasn't verified their email yet. To put the link in another email regardless, such as a welcome email, call `auth.VerificationLink(r, user)`, which returns the link.
+`SendVerificationLink`と同様に、`SendVerificationLinkWith`はまだメールを検証していないユーザーに対してのみ関数を呼び出します。ウェルカムメールなど、検証状態にかかわらず別のメールにリンクを入れたい場合は、`auth.VerificationLink(r, user)`を呼び出します。これはリンクを返します。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-To test email verification, give your application a [mail fake](mail.md#testing), read the signed `URL` from the queued `auth.VerificationEmail`, and visit it as the user:
+メール検証をテストするには、アプリケーションに[メールのフェイク](mail.md#testing)を与え、キューに入った`auth.VerificationEmail`から署名付きの`URL`を読み取り、ユーザーとしてそのリンクを訪問します。
 
 ```go
 package feature_test
@@ -432,4 +432,4 @@ func TestUsersCanVerifyTheirEmail(t *testing.T) {
 }
 ```
 
-The `User` [factory](factories.md) in new applications creates users who have verified their email, so use `client.Create(factories.User)` for a verified user, and the `factories.Unverified` state when you test an unverified account.
+新しいアプリケーションの`User`[ファクトリ](factories.md)はメール検証済みのユーザーを作成するため、検証済みのユーザーには`client.Create(factories.User)`を、未検証のアカウントをテストする場合には`factories.Unverified`状態を使ってください。

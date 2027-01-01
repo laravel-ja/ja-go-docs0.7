@@ -1,43 +1,43 @@
-# Database: Model Factories
+# データベース：モデルファクトリ
 
-- [Introduction](#introduction)
-- [Defining factories](#defining-factories)
-    - [Where factories live](#where-factories-live)
-    - [Parents in a factory](#parents-in-a-factory)
-    - [Factory states](#factory-states)
-- [Creating models with factories](#creating-models-with-factories)
-    - [Using factories in seeders](#using-factories-in-seeders)
-    - [Overriding columns](#overriding-columns)
-    - [Making models without saving them](#making-models-without-saving-them)
-    - [Sequences](#sequences)
-- [Factory relationships](#factory-relationships)
-    - [Has one and has many](#has-one-and-has-many)
-    - [Belongs to](#belongs-to)
-    - [Belongs to many](#belongs-to-many)
-    - [Recycling models](#recycling-models)
-- [After creating callbacks](#after-creating-callbacks)
-- [Inserting many rows](#inserting-many-rows)
-- [Fake data](#fake-data)
-    - [Unique values](#unique-values)
-    - [Passwords](#passwords)
-    - [Repeatable values](#repeatable-values)
-- [Testing with factories](#testing-with-factories)
+- [イントロダクション](#introduction)
+- [ファクトリの定義](#defining-factories)
+    - [ファクトリの配置場所](#where-factories-live)
+    - [ファクトリ内の親](#parents-in-a-factory)
+    - [ファクトリのステート](#factory-states)
+- [ファクトリを使ったモデルの作成](#creating-models-with-factories)
+    - [シーダでのファクトリの使用](#using-factories-in-seeders)
+    - [カラムのオーバーライド](#overriding-columns)
+    - [モデルを保存せずに作成する](#making-models-without-saving-them)
+    - [シーケンス](#sequences)
+- [ファクトリのリレーション](#factory-relationships)
+    - [Has OneとHas Many](#has-one-and-has-many)
+    - [Belongs To](#belongs-to)
+    - [Belongs To Many](#belongs-to-many)
+    - [モデルの再利用](#recycling-models)
+- [作成後のコールバック](#after-creating-callbacks)
+- [大量の行の挿入](#inserting-many-rows)
+- [フェイクデータ](#fake-data)
+    - [ユニークな値](#unique-values)
+    - [パスワード](#passwords)
+    - [再現可能な値](#repeatable-values)
+- [ファクトリを使ったテスト](#testing-with-factories)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-When you test your application or seed your database, you often need realistic rows to work with, such as a user and a post for an authorization test or fifty users for a local demo. Writing out every column in every test adds boilerplate, and when you add a required column, every one of those tests breaks.
+アプリケーションをテストしたりデータベースにシードしたりするとき、認可テスト用のユーザーと投稿や、ローカルデモ用の50人のユーザーなど、現実に即したレコードが必要になることがよくあります。テストごとにすべてのカラムを書き出すと定型コードが増え、必須カラムを追加するとそれらのテストがすべて壊れます。
 
-Model factories give each model a sensible default for each column, so your tests and seeders only set the columns they care about. In a test, you create models through the test client:
+モデルファクトリは各モデルの各カラムに妥当なデフォルト値を用意するので、テストやシーダは関心のあるカラムだけを設定すれば済みます。テストでは、テストクライアントを通じてモデルを作成します。
 
 ```go
 user := client.Create(factories.User)
 posts := client.CreateMany(3, factories.Post.For(user))
 ```
 
-`For(user)` gives all three posts to the same user. If a post belongs to a user as both an author and an editor, choose the relationship by name, as in `factories.Post.For(user, "author")`.
+`For(user)` は3つの投稿をすべて同じユーザーに割り当てます。投稿が作成者と編集者の両方としてユーザーに属する場合は、`factories.Post.For(user, "author")` のようにリレーション名を指定して選択します。
 
-New applications include a factory for the `User` model in `database/factories/user.go`:
+新しいアプリケーションには、`User`モデルのファクトリが `database/factories/user.go` に含まれています。
 
 ```go
 // database/factories/user.go
@@ -49,7 +49,7 @@ import (
 	"app/models"
 )
 
-// User makes a verified user whose password is "password".
+// Userはパスワードが "password" の認証済みユーザーを作成する
 var User = factory.New(func(fake *factory.Faker) models.User {
 	return models.User{
 		Name:            fake.Name(),
@@ -59,30 +59,30 @@ var User = factory.New(func(fake *factory.Faker) models.User {
 	}
 })
 
-// Unverified makes the user's email address unverified.
+// Unverifiedはユーザーのメールアドレスを未認証にする
 func Unverified(_ *factory.Faker, user *models.User) {
 	user.EmailVerifiedAt = nil
 }
 ```
 
-`factory.New` takes the factory's definition, a function that receives a `*factory.Faker` for generating [fake data](#fake-data) and returns the model with its default values. It returns a `*factory.Factory[models.User]`, which you keep in a package variable. `Unverified` is a reusable [state](#factory-states), a plain function that changes a model the factory built. You don't register factories or states anywhere.
+`factory.New` はファクトリの定義を受け取ります。定義は、[フェイクデータ](#fake-data)を生成するための`*factory.Faker`を受け取り、デフォルト値を持つモデルを返す関数です。これは`*factory.Factory[models.User]`を返すので、パッケージ変数に保持します。`Unverified`は再利用可能な[ステート](#factory-states)、つまりファクトリが構築したモデルを変更する単純な関数です。ファクトリやステートをどこかに登録する必要はありません。
 
-Factories insert their models with [`model.Create`](models.md#creating-models), so [hooks](models.md#hooks), [events](models.md#events), timestamps, and database defaults behave as they do in a handler. Each `Create` or `CreateMany` call runs in a single transaction, so a model, its parents, and its children commit or roll back together.
+ファクトリは[`model.Create`](models.md#creating-models)でモデルを挿入するため、[フック](models.md#hooks)、[イベント](models.md#events)、タイムスタンプ、データベースのデフォルト値はハンドラ内と同じように動作します。各`Create`または`CreateMany`呼び出しは1つのトランザクションで実行されるので、モデル、その親、その子はまとめてコミットまたはロールバックされます。
 
 <a name="defining-factories"></a>
-## Defining factories
+## ファクトリの定義
 
 <a name="where-factories-live"></a>
-### Where factories live
+### ファクトリの配置場所
 
-Keep each model's factory and its states in `database/factories`, in a file named for the model (for example, `database/factories/post.go`). Every file in the directory belongs to the `factories` package, so tests and seeders import `app/database/factories` once and reach each factory by name, like `factories.Post`.
+各モデルのファクトリとステートは、モデルにちなんで名付けたファイル（たとえば`database/factories/post.go`）に入れて`database/factories`に置きます。ディレクトリ内のすべてのファイルは`factories`パッケージに属するため、テストとシーダは`app/database/factories`を1度インポートすれば、`factories.Post`のように名前で各ファクトリにアクセスできます。
 
-A definition sets each column that has no default in the database. Leave out the ID and the timestamps, which the database and `model.Create` fill in, and any column you've tagged `db:",default"`. When you add a required column to a model, add it to the model's factory too, so the tests that use the factory keep passing.
+定義はデータベースにデフォルトを持たない各カラムを設定します。IDとタイムスタンプ（データベースと`model.Create`が埋める）と、`db:",default"`をタグ付けしたカラムは省略します。モデルに必須カラムを追加したら、ファクトリを使うテストが通り続けるようモデルのファクトリにも追加します。
 
 <a name="parents-in-a-factory"></a>
-### Parents in a factory
+### ファクトリ内の親
 
-A post belongs to a user, so a post's factory needs a user for each post it creates. For example, here's a factory for a `Post` model like the one in the [model relationships guide](model-relationships.md#belongs-to), which has a `UserID` column, a `PublishedAt` column that may be NULL, and a `User` field tagged `model:"belongs_to"`. Ending the factory with `For(User)` gives each post a user of its own:
+投稿はユーザーに属するため、投稿のファクトリは作成する各投稿のユーザーを必要とします。たとえば、次は[モデルリレーションガイド](model-relationships.md#belongs-to)にあるものと同じ`Post`モデルに対するファクトリで、`UserID`カラム、NULL許容の`PublishedAt`カラム、`model:"belongs_to"`タグの付いた`User`フィールドを持ちます。ファクトリの末尾に`For(User)`を付けると、各投稿に専用のユーザーが与えられます。
 
 ```go
 // database/factories/post.go
@@ -94,20 +94,20 @@ import (
 	"app/models"
 )
 
-// Post makes a draft post, with a user of its own.
+// Postは下書き投稿を専用のユーザー付きで作成する
 var Post = factory.New(func(fake *factory.Faker) models.Post {
 	return models.Post{Title: fake.Sentence()}
 }).For(User)
 ```
 
-Before the factory inserts each post, it creates a user with the `User` factory in the same transaction, sets the post's `user_id`, and puts the user in the post's `User` field. Whenever a caller supplies a user itself, through a later [`For`](#belongs-to), [`Has`](#has-one-and-has-many), or a state that sets `UserID`, Laravel skips the `User` factory completely.
+ファクトリが各投稿を挿入する前に、同じトランザクション内で`User`ファクトリを使ってユーザーを作成し、投稿の`user_id`を設定し、そのユーザーを投稿の`User`フィールドに入れます。呼び出し側がユーザーを自身で渡す場合は、後から指定する[`For`](#belongs-to)、[`Has`](#has-one-and-has-many)、または`UserID`を設定するステートを通じて渡しますが、その場合Laravelは`User`ファクトリを完全にスキップします。
 
-[`morph_to`](model-relationships.md#polymorphic-relationships) relationships also accept a factory, so a comment's factory may end with `For(Post)`, while a test that calls `For(video)` attaches the comment to a video instead.
+[`morph_to`](model-relationships.md#polymorphic-relationships)リレーションもファクトリを受け付けるので、コメントのファクトリは`For(Post)`で終えてもよく、テストで`For(video)`とするとコメントは代わりにビデオに紐付きます。
 
 <a name="factory-states"></a>
-### Factory states
+### ファクトリのステート
 
-Factory states let you define reusable changes to a model's default values, like a published post or a user who hasn't verified their email address. Write each state as a function that takes the faker and a pointer to the model and sets the columns it changes:
+ファクトリのステートを使うと、公開済み投稿やメールアドレスをまだ認証していないユーザーなど、モデルのデフォルト値への再利用可能な変更を定義できます。各ステートは、フェイク生成器とモデルへのポインタを受け取り、変更するカラムを設定する関数として書きます。
 
 ```go
 // database/factories/post.go
@@ -120,13 +120,13 @@ func Scheduled(fake *factory.Faker, post *models.Post) {
 }
 ```
 
-To apply states, pass them to the factory's `State` method. States run after the definition in the order you pass them, so when two states set the same column, the later state's value wins:
+ステートを適用するには、ファクトリの`State`メソッドに渡します。ステートは定義の後に渡した順で実行されるので、2つのステートが同じカラムを設定する場合、後のステートの値が優先されます。
 
 ```go
 post := client.Create(factories.Post.State(factories.Published))
 ```
 
-If a state needs a value from the caller (like a post's title), write a function that takes the value and returns the state:
+ステートが呼び出し側からの値（投稿のタイトルなど）を必要とする場合は、値を受け取ってステートを返す関数を書きます。
 
 ```go
 // database/factories/post.go
@@ -137,9 +137,9 @@ func Titled(title string) func(*factory.Faker, *models.Post) {
 }
 ```
 
-Then pass the returned state to `State` as you would any other: `factories.Post.State(factories.Titled("Hello"))`.
+あとは、返されたステートを他のステートと同じように`State`に渡します: `factories.Post.State(factories.Titled("Hello"))`。
 
-A factory's methods return a new factory and leave the factory you call them on unchanged. If several tests use the same variation, you may call `State` once and keep the new factory in a variable:
+ファクトリのメソッドは新しいファクトリを返し、呼び出した元のファクトリは変更しません。複数のテストが同じバリエーションを使う場合は、`State`を一度呼んで新しいファクトリを変数に保持できます。
 
 ```go
 // database/factories/post.go
@@ -147,12 +147,12 @@ var PublishedPost = Post.State(Published)
 ```
 
 > [!NOTE]
-> A state that sets a time should read it from `fake.Now()`, `fake.Past`, or `fake.Future` rather than from `time.Now()`. The faker counts from your application's clock, so in a test that [travels in time](testing.md#time-travel), `Published` still dates the post a day before the test's time.
+> 時間を設定するステートは、`time.Now()`ではなく`fake.Now()`、`fake.Past`、または`fake.Future`から時刻を読むようにします。フェイク生成器はアプリケーションのクロックを基準に数えるので、[時間を移動する](testing.md#time-travel)テストでも、`Published`はテストの時刻の1日前に投稿の日付を設定します。
 
 <a name="creating-models-with-factories"></a>
-## Creating models with factories
+## ファクトリを使ったモデルの作成
 
-In a test, create models with the test client's `Create` and `CreateMany` methods. `Create` inserts a single model and returns it as the database stored it, with its ID, timestamps, and defaults. `CreateMany` inserts the number of models you ask for and returns a slice:
+テストでは、テストクライアントの`Create`と`CreateMany`メソッドでモデルを作成します。`Create`は1つのモデルを挿入し、データベースが保存したとおりの、ID、タイムスタンプ、デフォルト値を含むモデルを返します。`CreateMany`は指定した数のモデルを挿入し、スライスを返します。
 
 ```go
 user := client.Create(factories.User)
@@ -160,12 +160,12 @@ user := client.Create(factories.User)
 users := client.CreateMany(3, factories.User.State(factories.Unverified))
 ```
 
-Both methods insert through the client's database, so with [`laraveltest.RefreshDatabase`](testing.md#refreshing-the-database), the rows disappear when the test ends. Both also fail the test when an insert fails, so you don't check an error. `CreateMany` creates all of its models in one transaction, so when one insert fails, none of the models stay.
+どちらのメソッドもクライアントのデータベースを通じて挿入するので、[`laraveltest.RefreshDatabase`](testing.md#refreshing-the-database)を使えばテスト終了時に行が消えます。どちらも挿入が失敗するとテストを失敗させるため、エラーを確認する必要はありません。`CreateMany`はすべてのモデルを1つのトランザクションで作成するので、1つの挿入が失敗するとどのモデルも残りません。
 
 <a name="using-factories-in-seeders"></a>
-### Using factories in seeders
+### シーダでのファクトリの使用
 
-A [seeder](seeding.md) has no test client, so it calls the factory's own `Create`, `CreateMany`, and `InsertMany` methods, which take a `context.Context` and return an error. The methods write through that context, so the rows join the seeder's transaction. For example, this seeder creates ten users with three posts each:
+[シーダ](seeding.md)にはテストクライアントがないので、`context.Context`を受け取りエラーを返すファクトリ自身の`Create`、`CreateMany`、`InsertMany`メソッドを呼び出します。これらのメソッドはそのコンテキストを通じて書き込むので、行はシーダのトランザクションに加わります。たとえば、次のシーダは3つの投稿を持つ10人のユーザーを作成します。
 
 ```go
 // database/seeders/users.go
@@ -184,15 +184,15 @@ func users(ctx context.Context) error {
 }
 ```
 
-Every factory in one `db:seed` run shares the run's faker, so the faker's [unique values](#unique-values) don't repeat across seeders, and it hashes the [password](#passwords) only once.
+1回の`db:seed`実行内のすべてのファクトリはその実行のフェイク生成器を共有するので、フェイク生成器の[ユニークな値](#unique-values)はシーダをまたいで重複せず、[パスワード](#passwords)のハッシュ化は1回だけです。
 
 > [!NOTE]
-> Factories dispatch [model events](models.md#events) for every model they create, so a listener might send a welcome email to each seeded user. To seed without events, pass `event.Muted(ctx)` in place of `ctx`.
+> ファクトリは作成する各モデルに対して[モデルイベント](models.md#events)をディスパッチするので、リスナがシードされた各ユーザーにウェルカムメールを送る可能性があります。イベントなしでシードするには、`ctx`の代わりに`event.Muted(ctx)`を渡します。
 
 <a name="overriding-columns"></a>
-### Overriding columns
+### カラムのオーバーライド
 
-To set specific columns for one call (for example, a user's name that a test checks on their profile page), pass a function literal after the factory. The function receives the model after the factory's states have run, and the compiler checks each field's name and type:
+1回の呼び出しで特定のカラムを設定するには（たとえば、テストがプロフィールページで確認するユーザー名）、ファクトリの後に関数リテラルを渡します。その関数はファクトリのステートが実行された後のモデルを受け取り、コンパイラが各フィールドの名前と型を検査します。
 
 ```go
 taylor := client.Create(factories.User, func(u *models.User) {
@@ -201,7 +201,7 @@ taylor := client.Create(factories.User, func(u *models.User) {
 })
 ```
 
-You may combine overrides with [`Has`](#has-one-and-has-many) to create related models at the same time:
+オーバーライドを[`Has`](#has-one-and-has-many)と組み合わせて、関連モデルを同時に作成できます。
 
 ```go
 user := client.Create(factories.User.Has(3, factories.Post), func(u *models.User) {
@@ -209,23 +209,23 @@ user := client.Create(factories.User.Has(3, factories.Post), func(u *models.User
 })
 ```
 
-An override passed to `CreateMany` applies to every model it creates. To give each model a different value, use a [sequence](#sequences) instead.
+`CreateMany`に渡したオーバーライドは作成するすべてのモデルに適用されます。各モデルに異なる値を持たせるには、代わりに[シーケンス](#sequences)を使います。
 
 <a name="making-models-without-saving-them"></a>
-### Making models without saving them
+### モデルを保存せずに作成する
 
-Some code takes a model but never reads the database, such as a [policy](authorization.md) or a function that formats a user's name. For that code, `Make` builds the model with the definition and states but doesn't insert it, so its ID is zero:
+[ポリシー](authorization.md)やユーザー名を整形する関数など、モデルを受け取るがデータベースを読まないコードがあります。そのようなコード向けに、`Make`は定義とステートでモデルを構築しますが挿入しないので、そのIDはゼロです。
 
 ```go
 post := client.Make(factories.Post.State(factories.Published))
 ```
 
-`Make` creates no parents, so the post above has no user unless you pass `For` a user that already exists.
+`Make`は親を作成しないので、既存のユーザーを`For`に渡さない限り、上の投稿にはユーザーがいません。
 
 <a name="sequences"></a>
-### Sequences
+### シーケンス
 
-Use `Sequence` when a column should vary from one created model to the next. The function receives the faker, each model, and the model's zero-based index in the call. For example, this creates ten users with every second user unverified:
+カラムを作成したモデルごとに異なる値にしたい場合は、`Sequence`を使います。関数はフェイク生成器、各モデル、呼び出し内のモデルのゼロ始まりのインデックスを受け取ります。たとえば、次は10人のユーザーを作成し、1人おきのユーザーを未認証にします。
 
 ```go
 users := client.CreateMany(10, factories.User.Sequence(func(_ *factory.Faker, user *models.User, i int) {
@@ -236,14 +236,14 @@ users := client.CreateMany(10, factories.User.Sequence(func(_ *factory.Faker, us
 ```
 
 <a name="factory-relationships"></a>
-## Factory relationships
+## ファクトリのリレーション
 
-Most tests need related rows, like a user with a few posts or a post with tags. `For`, `Has`, `HasOne`, and `HasWith` infer the relationship from the model or factory you pass. If several relationships match, Laravel panics and lists their names. Pass the relationship's name in snake case as the last argument to choose one.
+ほとんどのテストは、数件の投稿を持つユーザーやタグを持つ投稿など、関連する行を必要とします。`For`、`Has`、`HasOne`、`HasWith`は渡したモデルまたはファクトリからリレーションを推測します。複数のリレーションが一致する場合、Laravelはパニックしてその名前を列挙します。選択するには、リレーション名をスネークケースで最後の引数に渡します。
 
 <a name="has-one-and-has-many"></a>
-### Has one and has many
+### Has OneとHas Many
 
-Use `Has` to create related child models for each model. Pass the number of children and their factory. For example, `factories.User.Has(3, factories.Post, "posts")` creates three posts per user. If only one writable relationship holds posts, you may omit the name:
+`Has`を使って各モデルに関連する子モデルを作成します。子の数とそのファクトリを渡します。たとえば、`factories.User.Has(3, factories.Post, "posts")`はユーザーごとに3つの投稿を作成します。投稿を保持する書き込み可能なリレーションが1つだけなら、名前を省略できます。
 
 ```go
 user := client.Create(factories.User.Has(3, factories.Post.State(factories.Published)))
@@ -251,7 +251,7 @@ user := client.Create(factories.User.Has(3, factories.Post.State(factories.Publi
 fmt.Println(len(user.Posts)) // 3
 ```
 
-Laravel sets each child's foreign key to the new parent's ID, so the post factory's own `For(User)` doesn't create another user. The returned models hold the relationships that the factory wrote, so `user.Posts` holds the three posts and each post's `User` holds the new user without extra queries. Children created through a `morph_one` or `morph_many` relationship get their type column and their `morph_to` field set too. You may nest `Has` calls to build multi-level trees:
+Laravelは各子の外部キーを新しい親のIDに設定するので、投稿ファクトリ自身の`For(User)`は別のユーザーを作成しません。返されたモデルはファクトリが書き込んだリレーションを保持するため、`user.Posts`は3つの投稿を保持し、各投稿の`User`は追加のクエリなしで新しいユーザーを保持します。`morph_one`または`morph_many`リレーションを通じて作成された子には、その型カラムと`morph_to`フィールドも設定されます。`Has`呼び出しをネストして多階層のツリーを構築できます。
 
 ```go
 users := client.CreateMany(5, factories.User.Has(
@@ -259,18 +259,18 @@ users := client.CreateMany(5, factories.User.Has(
 ))
 ```
 
-This creates 5 users, 15 posts, and 30 comments in one transaction.
+これは5人のユーザー、15件の投稿、30件のコメントを1つのトランザクションで作成します。
 
-To create a single profile through a `has_one` relationship, use `HasOne`. You may name the relationship explicitly, as in `factories.User.HasOne(factories.Profile, "profile")`, or let Laravel infer it:
+`has_one`リレーションを通じて単一のプロフィールを作成するには、`HasOne`を使います。`factories.User.HasOne(factories.Profile, "profile")`のようにリレーション名を明示するか、Laravelに推測させます。
 
 ```go
 user := client.Create(factories.User.HasOne(factories.Profile))
 ```
 
 <a name="belongs-to"></a>
-### Belongs to
+### Belongs To
 
-Use `For` to give created models a parent through a `belongs_to` relationship. `For` accepts either a model that exists or another factory:
+`For`を使って、`belongs_to`リレーションを通じて作成済みモデルに親を与えます。`For`は存在するモデルまたは別のファクトリのいずれかを受け付けます。
 
 ```go
 user := client.Create(factories.User)
@@ -280,9 +280,9 @@ posts := client.CreateMany(3, factories.Post.For(user))
 posts = client.CreateMany(3, factories.Post.For(factories.User.State(factories.Unverified)))
 ```
 
-The first call gives all three posts to `user`. The second call creates an unverified user for each post. In both calls, the `For(User)` in the `Post` factory doesn't run, because a later `For` on the same relationship replaces it. To give several models one new parent, create the parent first and pass the model, as the first call does.
+最初の呼び出しは3つの投稿すべてを`user`に割り当てます。2回目の呼び出しは各投稿に対して未認証のユーザーを作成します。どちらの呼び出しでも、`Post`ファクトリの`For(User)`は実行されません。同じリレーションに対する後からの`For`がそれを置き換えるためです。複数のモデルに1人の新しい親を与えるには、最初の呼び出しのように親を先に作成してモデルを渡します。
 
-`For` also accepts a [`morph_to`](model-relationships.md#polymorphic-relationships) relationship, with a model or a factory of any model that implements the relationship's interface. `For` sets the type column along with the key:
+`For`は[`morph_to`](model-relationships.md#polymorphic-relationships)リレーションも受け付け、そのリレーションのインターフェイスを実装する任意のモデルのモデルまたはファクトリを受け付けます。`For`はキーとともに型カラムを設定します。
 
 ```go
 video := client.Create(factories.Video)
@@ -292,12 +292,12 @@ comments := client.CreateMany(3, factories.Comment.For(video))
 comments = client.CreateMany(3, factories.Comment.For(factories.Post))
 ```
 
-The first call puts all three comments on `video`, and the second creates a post for each comment. `For` panics when you pass it a model whose ID is zero, since a model that doesn't exist yet can't be a parent. Create the model first, or pass its factory.
+最初の呼び出しは3つのコメントすべてを`video`に載せ、2回目の呼び出しは各コメントに対して投稿を作成します。`For`にIDがゼロのモデルを渡すとパニックします。まだ存在しないモデルは親になれないためです。先にモデルを作成するか、そのファクトリを渡してください。
 
 <a name="belongs-to-many"></a>
-### Belongs to many
+### Belongs To Many
 
-Through a `belongs_to_many` relationship, `Has` creates new related models and links each one with a join row. To link models that already exist, pass them to `Attach`:
+`belongs_to_many`リレーションを通じて、`Has`は新しい関連モデルを作成し、それぞれを結合行でリンクします。すでに存在するモデルをリンクするには、それらを`Attach`に渡します。
 
 ```go
 post := client.Create(factories.Post.Has(3, factories.Tag))
@@ -307,9 +307,9 @@ tags := client.CreateMany(3, factories.Tag)
 posts := client.CreateMany(5, factories.Post.Attach(tags...))
 ```
 
-The second call links the same three tags to every one of the five posts, and each returned post holds its tags. If you have IDs or several relationships hold tags, name the relationship with `factories.Post.AttachTo("tags", ids...)` or `factories.Post.AttachTo("tags", tags...)`.
+2回目の呼び出しは同じ3つのタグを5つの投稿すべてにリンクし、返された各投稿はそのタグを保持します。IDがある場合や、複数のリレーションがタグを保持する場合は、`factories.Post.AttachTo("tags", ids...)`または`factories.Post.AttachTo("tags", tags...)`でリレーション名を指定します。
 
-To set extra columns on the join table, like whether a tag is pinned to the post, use `HasWith`, which takes a function that returns each join row's values by the related model's zero-based index. In this example, the first tag is pinned and the second isn't:
+タグが投稿にピン留めされているかどうかなど、結合テーブルに追加のカラムを設定するには、`HasWith`を使います。これは関連モデルのゼロ始まりのインデックスで各結合行の値を返す関数を受け取ります。この例では、最初のタグはピン留めされ、2番目はされていません。
 
 ```go
 pinned := func(i int) db.Values {
@@ -319,9 +319,9 @@ pinned := func(i int) db.Values {
 post := client.Create(factories.Post.HasWith(2, factories.Tag, pinned))
 ```
 
-If the post has several join tables for tags, pass the relationship name after the callback, as in `factories.Post.HasWith(2, factories.Tag, pinned, "tags")`.
+投稿にタグ用の結合テーブルが複数ある場合は、コールバックの後にリレーション名を渡します。たとえば`factories.Post.HasWith(2, factories.Tag, pinned, "tags")`です。
 
-To set join row columns for existing tags, pass `AttachWith` a map from each tag to its values. As with [`model.AttachWith`](model-relationships.md#writing-join-row-columns), pass the name last if you use IDs as keys:
+既存のタグの結合行カラムを設定するには、各タグからその値へのマップを`AttachWith`に渡します。[`model.AttachWith`](model-relationships.md#writing-join-row-columns)と同様、IDをキーとして使う場合は名前を最後に渡します。
 
 ```go
 posts := client.CreateMany(5, factories.Post.AttachWith(map[*models.Tag]db.Values{
@@ -330,12 +330,12 @@ posts := client.CreateMany(5, factories.Post.AttachWith(map[*models.Tag]db.Value
 }))
 ```
 
-`Has` and `Attach` also work across [`morph_to_many` and `morphed_by_many`](model-relationships.md#many-to-many-polymorphic-relationships) relationships, and set the type column on each join row.
+`Has`と`Attach`は[`morph_to_many`と`morphed_by_many`](model-relationships.md#many-to-many-polymorphic-relationships)リレーションでも動作し、各結合行に型カラムを設定します。
 
 <a name="recycling-models"></a>
-### Recycling models
+### モデルの再利用
 
-When a comment belongs to both a user and a post, and the post also belongs to a user, creating a comment with its factory would normally create two separate users. `Recycle` hands an existing model to every `For` in the create, including the parents' own factories, wherever that `For` would otherwise create a model of the same type:
+コメントがユーザーと投稿の両方に属し、その投稿もユーザーに属する場合、そのコメントをファクトリで作成すると通常は2人の別々のユーザーが作成されます。`Recycle`は、同じ型のモデルを作成することになる`For`、つまり作成内のすべての`For`（親自身のファクトリ内のものも含む）に既存のモデルを渡します。
 
 ```go
 user := client.Create(factories.User)
@@ -343,12 +343,12 @@ user := client.Create(factories.User)
 comments := client.CreateMany(3, factories.Comment.Recycle(user))
 ```
 
-Every comment and every post now belongs to `user`. `Recycle` also reaches factories you pass to `For`, so `factories.Comment.For(factories.PublishedPost).Recycle(user)` creates a published post by `user` for each comment. You may also pass `Recycle` a slice (like `users`) to pick one of its models at random for each parent.
+これで、すべてのコメントとすべての投稿は`user`に属します。`Recycle`は`For`に渡したファクトリにも及びます。つまり、`factories.Comment.For(factories.PublishedPost).Recycle(user)`は各コメントに対して`user`による公開済み投稿を作成します。`Recycle`にスライス（`users`など）を渡して、親ごとにその中のモデルをランダムに1つ選ぶこともできます。
 
 <a name="after-creating-callbacks"></a>
-## After creating callbacks
+## 作成後のコールバック
 
-When creating a model requires work beyond its columns and direct relationships, use `AfterCreating` to run a function with each created model inside the create's transaction. For example, the `Admin` factory below finds or creates a shared `admin` role and links it to every user it creates:
+モデルの作成にカラムや直接のリレーションを超える作業が必要な場合は、`AfterCreating`を使って作成のトランザクション内で各作成モデルに対して関数を実行します。たとえば、次の`Admin`ファクトリは共有の`admin`ロールを見つけるか作成し、作成するすべてのユーザーにリンクします。
 
 ```go
 // database/factories/user.go
@@ -362,12 +362,12 @@ var Admin = User.AfterCreating(func(ctx context.Context, user *models.User) erro
 })
 ```
 
-The function receives each model with the relationships that the factory wrote with `Has` already loaded. Write with the function's `ctx`, so the work joins the create's transaction. If the function returns an error, the entire create rolls back and the caller gets the error.
+関数は、ファクトリが`Has`で書き込んだリレーションがすでにロードされた状態の各モデルを受け取ります。関数の`ctx`で書き込むので、作業は作成のトランザクションに加わります。関数がエラーを返すと、作成全体がロールバックされ、呼び出し側はエラーを受け取ります。
 
 <a name="inserting-many-rows"></a>
-## Inserting many rows
+## 大量の行の挿入
 
-When seeding thousands of rows that you don't need back as models, call `InsertMany` instead of `CreateMany`. It writes the rows with batched multi-row inserts and returns only an error. For example, this [seeder](#using-factories-in-seeders) spreads ten thousand comments over ten users and fifty posts:
+モデルとして返す必要がない数千行をシードする場合は、`CreateMany`ではなく`InsertMany`を呼び出します。バッチ化した複数行の挿入で行を書き込み、エラーだけを返します。たとえば、次の[シーダ](#using-factories-in-seeders)は1万件のコメントを10人のユーザーと50件の投稿に分散させます。
 
 ```go
 func comments(ctx context.Context) error {
@@ -385,59 +385,59 @@ func comments(ctx context.Context) error {
 }
 ```
 
-`InsertMany` sets timestamps, but skips hooks, events, and `AfterCreating` callbacks. Because it can't create related models, give the factory parents that exist, with `Recycle`, a model passed to `For`, or a state that sets the foreign key. Otherwise, `InsertMany` returns an error before it writes any rows. In a test, `client.InsertMany` writes the rows the same way and fails the test on an error.
+`InsertMany`はタイムスタンプを設定しますが、フック、イベント、`AfterCreating`コールバックをスキップします。関連モデルを作成できないため、ファクトリに存在する親を渡します。`Recycle`を使うか、`For`にモデルを渡すか、外部キーを設定するステートを使います。そうしない場合、`InsertMany`は行を1つも書き込む前にエラーを返します。テストでは、`client.InsertMany`も同じように書き込み、エラー時にテストを失敗させます。
 
 <a name="fake-data"></a>
-## Fake data
+## フェイクデータ
 
-Factory definitions, states, and sequences receive a `*factory.Faker`, which generates realistic random values on every run:
+ファクトリの定義、ステート、シーケンスは`*factory.Faker`を受け取ります。これは実行のたびに現実的なランダム値を生成します。
 
-| Method | Returns |
+| メソッド | 戻り値 |
 | --- | --- |
-| `Name()`, `FirstName()`, `LastName()`, `UserName()` | A person's name, or part of one |
-| `Email()` | An address at `example.com`, `example.org`, or `example.net`, which can't receive mail |
-| `Word()`, `Words(5)`, `Slug()`, `Sentence()`, `Paragraph()`, `Paragraphs(3)` | Lorem ipsum text, and three words joined by hyphens for a slug |
-| `Number(1, 100)`, `Decimal(1, 999, 2)`, `Float(0, 5)` | An `int`, a `numeric.Decimal` with two digits after its point, or a `float64` in the range |
-| `Boolean(25)` | `true` 25% of the time |
-| `Pick("draft", "review", "live")` | One of the values |
-| `Past(30 * 24 * time.Hour)`, `Future(7 * 24 * time.Hour)`, `Between(start, end)` | A `time.Time` before or after the application's time, or between two times |
-| `PastDate(30 * 24 * time.Hour)`, `FutureDate(365 * 24 * time.Hour)`, `DateBetween(start, end)` | A `date.Date` before or after today, or between two calendar dates |
-| `Company()`, `StreetAddress()`, `City()`, `State()`, `PostalCode()`, `Country()`, `CountryCode()`, `PhoneNumber()` | Address book data |
-| `URL()`, `IPv4()`, `IPv6()` | Web and network addresses reserved for examples and documentation |
-| `UUID()`, `ULID()`, `Alphanumeric(10)` | Identifiers |
-| `Password()` | A hash of `"password"` |
+| `Name()`, `FirstName()`, `LastName()`, `UserName()` | 人の氏名、またはその一部 |
+| `Email()` | `example.com`、`example.org`、または`example.net`のアドレス（メールを受信できない） |
+| `Word()`, `Words(5)`, `Slug()`, `Sentence()`, `Paragraph()`, `Paragraphs(3)` | Lorem ipsumのテキスト、およびハイフンで結ばれた3語のスラッグ |
+| `Number(1, 100)`, `Decimal(1, 999, 2)`, `Float(0, 5)` | `int`、小数点以下2桁の`numeric.Decimal`、または範囲内の`float64` |
+| `Boolean(25)` | 25%の確率で`true` |
+| `Pick("draft", "review", "live")` | 値のいずれか1つ |
+| `Past(30 * 24 * time.Hour)`, `Future(7 * 24 * time.Hour)`, `Between(start, end)` | アプリケーションの時刻より前か後の`time.Time`、または2つの時刻の間 |
+| `PastDate(30 * 24 * time.Hour)`, `FutureDate(365 * 24 * time.Hour)`, `DateBetween(start, end)` | 今日より前か後の`date.Date`、または2つのカレンダー日の間 |
+| `Company()`, `StreetAddress()`, `City()`, `State()`, `PostalCode()`, `Country()`, `CountryCode()`, `PhoneNumber()` | 住所データ |
+| `URL()`, `IPv4()`, `IPv6()` | 例示とドキュメント用に予約されたWebおよびネットワークのアドレス |
+| `UUID()`, `ULID()`, `Alphanumeric(10)` | 識別子 |
+| `Password()` | `"password"`のハッシュ |
 
 <a name="unique-values"></a>
-### Unique values
+### ユニークな値
 
-For columns with a unique index, such as `email`, call `Unique()` before the method so the faker doesn't give out the same value twice:
+`email`などユニークインデックスを持つカラムには、メソッドの前に`Unique()`を呼び出して、フェイク生成器が同じ値を2回返さないようにします。
 
 ```go
 Email: fake.Unique().Email(),
 ```
 
-When a generated value repeats several times in a row, `Unique()` appends a number (like `ayla.hirthe.2@example.net`) so it never runs out. `Unique().Number(..)` and `Unique().Alphanumeric(..)` can't append a number without changing the value's shape, so they panic once their range is nearly exhausted. Note that `Unique()` only tracks the values the faker generated, not rows already in the database table.
+生成された値が何度も続けて重複する場合、`Unique()`は数値（`ayla.hirthe.2@example.net`など）を追加するので、値が尽きることはありません。`Unique().Number(..)`と`Unique().Alphanumeric(..)`は値の形を変えずに数値を追加できないため、範囲がほぼ尽きるとパニックします。`Unique()`はフェイク生成器が生成した値だけを追跡し、データベーステーブルにすでにある行は追跡しないことに注意してください。
 
 <a name="passwords"></a>
-### Passwords
+### パスワード
 
-`Password()` returns a bcrypt hash of `"password"`, so a test can log in as a factory's user with that password. The faker hashes the password once with your application's [hasher](hashing.md) and reuses the hash, so creating 1,000 test users computes one hash instead of 1,000.
+`Password()`は`"password"`のbcryptハッシュを返すので、テストはそのパスワードでファクトリのユーザーとしてログインできます。フェイク生成器はアプリケーションの[ハッシャー](hashing.md)でパスワードを一度ハッシュ化してそのハッシュを再利用するので、1,000人のテストユーザーを作成しても計算は1,000回ではなく1回です。
 
 <a name="repeatable-values"></a>
-### Repeatable values
+### 再現可能な値
 
-When a test fails on a fake value, you want the next run to fail on that value again. The test client seeds its faker from the test's name, so a test gets the same fake values each time it runs.
+テストがフェイク値で失敗したとき、次の実行でも同じ値で失敗してほしいはずです。テストクライアントはテスト名からフェイク生成器をシードするので、テストは実行のたびに同じフェイク値を受け取ります。
 
-If you'd like the same values outside a test (for example, in a seeder that builds a demo database), give the factories a faker with a `Seed` of your own through `factory.WithFaker`:
+テスト外（たとえばデモデータベースを構築するシーダ）で同じ値を使いたい場合は、`factory.WithFaker`を通じてファクトリに独自の`Seed`を持つフェイク生成器を与えます。
 
 ```go
 ctx = factory.WithFaker(ctx, &factory.Faker{Hasher: hash.From(ctx), Seed: 42})
 ```
 
 <a name="testing-with-factories"></a>
-## Testing with factories
+## ファクトリを使ったテスト
 
-In tests, use factories to set up your database, send requests, and verify the result with `AssertModelExists`, `AssertModelMissing`, and the other [database assertions](testing.md#database-assertions):
+テストでは、ファクトリを使ってデータベースを設定し、リクエストを送り、結果を`AssertModelExists`、`AssertModelMissing`、その他の[データベースアサーション](testing.md#database-assertions)で検証します。
 
 ```go
 // tests/feature/posts_test.go
@@ -462,4 +462,4 @@ func TestUsersCanDeleteTheirPosts(t *testing.T) {
 }
 ```
 
-Because fake values vary from one test to the next, assert against values your test set, or read them from the models the factory returned, like `user.Email`.
+フェイク値はテストごとに変わるので、テストが設定した値に対してアサートするか、`user.Email`のようにファクトリが返したモデルから値を読み取ってアサートします。

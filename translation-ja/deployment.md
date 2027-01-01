@@ -1,59 +1,59 @@
-# Deployment
+# デプロイ
 
-- [Introduction](#introduction)
-- [Building for production](#building-for-production)
-- [What goes on the server](#what-goes-on-the-server)
-- [Environment configuration](#environment-configuration)
-- [Running the server](#running-the-server)
-    - [Stopping gracefully](#stopping-gracefully)
-    - [Behind a load balancer](#behind-a-load-balancer)
-    - [Health checks](#health-checks)
-    - [Limiting connections](#limiting-connections)
-- [Running migrations](#running-migrations)
-- [Queue workers and the scheduler](#queue-workers-and-the-scheduler)
-- [Deploying to Laravel Cloud](#deploying-to-laravel-cloud)
+- [イントロダクション](#introduction)
+- [本番用にビルドする](#building-for-production)
+- [サーバに置くもの](#what-goes-on-the-server)
+- [環境設定](#environment-configuration)
+- [サーバの実行](#running-the-server)
+    - [グレースフルな停止](#stopping-gracefully)
+    - [ロードバランサの背後](#behind-a-load-balancer)
+    - [ヘルスチェック](#health-checks)
+    - [接続数の制限](#limiting-connections)
+- [マイグレーションの実行](#running-migrations)
+- [キューワーカとスケジューラ](#queue-workers-and-the-scheduler)
+- [Laravel Cloudへのデプロイ](#deploying-to-laravel-cloud)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-When you're ready to put your application in front of real users, you'll build it for production, give it a production environment, and keep its server, queue workers, and scheduler running. This guide walks through each step. If you'd rather not manage servers at all, skip ahead to [Laravel Cloud](#deploying-to-laravel-cloud), the fastest way to ship and scale a Laravel Go application.
+実際のユーザーにアプリケーションを公開する準備ができたら、本番用にビルドし、本番環境を用意し、サーバ、キューワーカ、スケジューラを動かし続けます。このガイドでは、その各手順を順に説明します。サーバの管理をまったくしたくない場合は、[Laravel Cloud](#deploying-to-laravel-cloud)へ進んでください。Laravel Goアプリケーションをリリースし、スケールさせる最も速い方法です。
 
 <a name="building-for-production"></a>
-## Building for production
+## 本番用にビルドする
 
-Your application compiles to a single binary, with your migrations, seeders, and [views](views.md) built in. Build your frontend assets first, then the binary:
+アプリケーションは、マイグレーション、シーダ、[ビュー](views.md)を組み込んだ単一のバイナリにコンパイルされます。先にフロントエンドのアセットをビルドしてから、バイナリをビルドします。
 
 ```shell
 npm run build
 go build -o app .
 ```
 
-`go build` writes the binary to `app` in your application's directory. If your server runs a different operating system or processor than your machine, such as Linux on an x86 server while you work on a Mac, set `GOOS` and `GOARCH` when you build:
+`go build`はバイナリをアプリケーションのディレクトリ内の`app`に書き出します。サーバが開発マシンとは異なるオペレーティングシステムやプロセッサで動作する場合、たとえばMacで作業しながらx86サーバ上のLinuxで動かす場合は、ビルド時に`GOOS`と`GOARCH`を設定してください。
 
 ```shell
 GOOS=linux GOARCH=amd64 go build -o app .
 ```
 
-If you use Inertia's [server-side rendering](inertia.md#server-side-rendering), build with `npm run build:ssr` instead, and set `INERTIA_SSR=true` in your production environment.
+Inertiaの[サーバサイドレンダリング](inertia.md#server-side-rendering)を使用する場合は、代わりに`npm run build:ssr`でビルドし、本番環境で`INERTIA_SSR=true`を設定してください。
 
 <a name="what-goes-on-the-server"></a>
-## What goes on the server
+## サーバに置くもの
 
-The binary holds your Go code, your views, and your [translations](localization.md), but your application still reads a few directories while it runs. Put these next to the binary on your server:
+バイナリにはGoのコード、ビュー、[翻訳](localization.md)が含まれていますが、アプリケーションは実行中にいくつかのディレクトリを読み込みます。これらをサーバ上のバイナリの隣に置いてください。
 
-- `public/`, which holds the assets that `npm run build` writes to `public/build/`
-- `storage/`, which your application writes to, such as for uploads and log files
-- `bootstrap/ssr/`, if you use server-side rendering
+- `public/`は、`npm run build`が`public/build/`へ書き出すアセットを保持します
+- `storage/`は、アップロードやログファイルなど、アプリケーションの書き込み先です
+- `bootstrap/ssr/`は、サーバサイドレンダリングを使用する場合に必要です
 
-Start the binary from your application's directory, the one that contains `public/` and `storage/`. If your process manager starts it from somewhere else, set [`APP_BASE_PATH`](configuration.md#the-base-path) to your application's directory.
+バイナリは、`public/`と`storage/`を含むアプリケーションのディレクトリから起動してください。プロセスマネージャが別の場所から起動する場合は、[`APP_BASE_PATH`](configuration.md#the-base-path)をアプリケーションのディレクトリに設定してください。
 
 > [!NOTE]
-> A local `storage/` directory belongs to one server, and many hosts erase it on every deploy. In production, keep uploads in [Laravel Cloud Object Storage](filesystem.md#laravel-cloud-object-storage) or on an [S3-compatible disk](filesystem.md#s3-compatible-disks) instead.
+> ローカルの`storage/`ディレクトリは1台のサーバに属しており、多くのホストはデプロイのたびにそれを消去します。本番環境では、代わりにアップロード先を[Laravel Cloud Object Storage](filesystem.md#laravel-cloud-object-storage)や[S3互換ディスク](filesystem.md#s3-compatible-disks)にしてください。
 
 <a name="environment-configuration"></a>
-## Environment configuration
+## 環境設定
 
-Your production environment needs its own settings, either in a `.env` file in your application's directory or in your host's environment variables. When both set the same variable, Laravel uses the host's value. At a minimum, set these:
+本番環境には独自の設定が必要で、アプリケーションのディレクトリ内の`.env`ファイルか、ホストの環境変数に設定します。両方が同じ変数を設定している場合、Laravelはホストの値を使用します。最低限、以下を設定してください。
 
 ```ini
 APP_ENV=production
@@ -63,46 +63,46 @@ APP_URL=https://example.com
 DATABASE_URL=postgres://app:secret@db.internal/example
 ```
 
-Use a different key in production than on your machine. On [Laravel Cloud](#deploying-to-laravel-cloud), Cloud generates a separate key for each environment. On your own servers, generate one with `./app key:generate --show`. As your application grows, the [configuration guide](configuration.md) shows you how to add settings of your own and read them anywhere in your code.
+本番では、開発マシンとは別のキーを使用してください。[Laravel Cloud](#deploying-to-laravel-cloud)では、Cloudが各環境に個別のキーを生成します。自前のサーバでは、`./app key:generate --show`でキーを生成してください。アプリケーションが成長すると、[設定ガイド](configuration.md)で、独自の設定を追加してコードの任意の場所から読み取る方法を確認できます。
 
 > [!WARNING]
-> Always set `APP_DEBUG` to `false` in production. With debug mode on, a server error's page shows the error's message, and a panic's stack, to anyone who visits it.
+> 本番環境では、常に`APP_DEBUG`を`false`に設定してください。デバッグモードが有効な場合、サーバエラーのページはエラーのメッセージとパニックのスタックを、アクセスしてきた誰にでも表示します。
 
 <a name="running-the-server"></a>
-## Running the server
+## サーバの実行
 
-Run the binary with no arguments to serve your application:
+アプリケーションを提供するには、バイナリを引数なしで実行します。
 
 ```shell
 ./app
 ```
 
-The server listens on `127.0.0.1:8000` by default, which only your own machine can reach. In a container, or anywhere the server must accept connections from other machines, listen on every interface instead:
+サーバはデフォルトで`127.0.0.1:8000`をリッスンし、自分のマシンからしか到達できません。コンテナ内や、サーバが他のマシンからの接続を受け付ける必要がある場所では、代わりにすべてのインターフェイスでリッスンしてください。
 
 ```ini
 SERVER_HOST=0.0.0.0
 SERVER_PORT=8000
 ```
 
-Run the server under a process manager, such as systemd or your container platform, so it starts with the machine and restarts if it stops. To deploy a new version, replace the binary and restart the process.
+サーバは、systemdやコンテナプラットフォームなどのプロセスマネージャの配下で実行し、マシンとともに起動し、停止したら再起動するようにします。新しいバージョンをデプロイするには、バイナリを置き換えてプロセスを再起動します。
 
 <a name="stopping-gracefully"></a>
-### Stopping gracefully
+### グレースフルな停止
 
-When your process manager stops the old server with `SIGTERM` (or when you press Ctrl+C), Laravel stops accepting new connections and gives the requests in progress time to finish. The server waits up to 20 seconds. To change that limit, set `SERVER_SHUTDOWN_TIMEOUT` to a number of seconds a little below the time your process manager waits before it kills the process, so the server exits on its own first:
+プロセスマネージャが`SIGTERM`で古いサーバを停止したとき（またはCtrl+Cを押したとき）、Laravelは新しい接続の受け付けを停止し、処理中のリクエストに完了するための時間を与えます。サーバは最大20秒待機します。この制限を変更するには、`SERVER_SHUTDOWN_TIMEOUT`を、プロセスマネージャがプロセスを強制終了するまでに待つ時間より少し短い秒数に設定し、サーバが先に自発的に終了するようにしてください。
 
 ```ini
 SERVER_SHUTDOWN_TIMEOUT=30
 ```
 
-If a request is still running when the limit runs out, Laravel cancels the request's context and answers with a `503`.
+制限時間を使い切った時点でまだ実行中のリクエストがある場合、Laravelはそのリクエストのコンテキストをキャンセルし、`503`で応答します。
 
-While the server stops, it closes your [event streams](responses.md#event-streams) right away so browsers reconnect to the new server. Your [ticks](tasks.md#ticks) stop starting new runs, and any tick marked `RunOnShutdown` runs one last time after the requests and [background work](context.md#background-work) in progress finish.
+サーバの停止中、[イベントストリーム](responses.md#event-streams)は即座に閉じられるため、ブラウザは新しいサーバに再接続します。[ティック](tasks.md#ticks)は新しい実行を開始しなくなり、`RunOnShutdown`が指定されたティックは、処理中のリクエストと[バックグラウンド処理](context.md#background-work)が完了した後に最後に一度だけ実行されます。
 
 <a name="behind-a-load-balancer"></a>
-### Behind a load balancer
+### ロードバランサの背後
 
-Most production servers sit behind a load balancer that handles HTTPS. Tell Laravel to trust the load balancer in `bootstrap/app.go`, so `r.IP()` returns the visitor's address and the URLs your application generates start with `https://`:
+ほとんどの本番サーバは、HTTPSを処理するロードバランサの背後に置かれます。`bootstrap/app.go`でLaravelにそのロードバランサを信頼させることで、`r.IP()`が訪問者のアドレスを返し、アプリケーションが生成するURLが`https://`で始まるようになります。
 
 ```go
 // bootstrap/app.go
@@ -111,95 +111,95 @@ Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 },
 ```
 
-Not sure what to put in that list? The [trusting proxies](middleware.md#trusting-proxies) section of the middleware guide explains which addresses to list, and when trusting the calling proxy with `"*"` is enough instead.
+そのリストに何を入れるかわからない場合は、ミドルウェアガイドの[プロキシの信頼](middleware.md#trusting-proxies)の節で、どのアドレスを列挙すればよいか、また`"*"`で呼び出し元のプロキシを信頼すれば十分な場合について説明しています。
 
 <a name="health-checks"></a>
-### Health checks
+### ヘルスチェック
 
-Load balancers and uptime monitors often need a way to tell whether your application is running. Your application answers at `/up`, which responds with a `200` once your application has started. Point your load balancer's health check at this URL. If `/up` clashes with one of your routes, or your load balancer expects another path, the [routing guide](routing.md#the-health-route) shows you how to change it.
+ロードバランサやアップタイムモニタは、アプリケーションが稼働しているかを判断する方法を必要とすることがよくあります。アプリケーションは`/up`で応答し、アプリケーションの起動が完了すると`200`を返します。ロードバランサのヘルスチェックはこのURLに向けてください。`/up`が既存のルートの1つと衝突する場合や、ロードバランサが別のパスを期待している場合は、[ルーティングガイド](routing.md#the-health-route)で変更方法を確認できます。
 
 <a name="limiting-connections"></a>
-### Limiting connections
+### 接続数の制限
 
-By default, Laravel accepts up to 8,192 concurrent TCP connections (including idle keep-alive connections and open [event streams](responses.md#event-streams)) so a sudden traffic spike can't exhaust your server's memory. Once the server reaches that limit, new connections wait until an open one closes. So that slow clients can't hold those connections, Laravel closes a connection whose request headers take longer than 10 seconds, and ends a request whose body stops arriving for 60 seconds.
+デフォルトでは、Laravelは最大8,192件の同時TCP接続（アイドル状態のkeep-alive接続と開いている[イベントストリーム](responses.md#event-streams)を含む）を受け付けるため、突然のトラフィック急増でサーバのメモリを使い果たすことはありません。サーバがこの上限に達すると、新しい接続は、開いている接続が閉じるまで待機します。遅いクライアントがそれらの接続を占有し続けないよう、Laravelはリクエストヘッダの受信に10秒を超える接続を閉じ、ボディの受信が60秒間止まったリクエストを終了します。
 
-The default works well for most applications, though you may adjust it with the `SERVER_MAX_CONNECTIONS` environment variable:
+デフォルト値はほとんどのアプリケーションでうまく機能しますが、`SERVER_MAX_CONNECTIONS`環境変数で調整できます。
 
 ```ini
 SERVER_MAX_CONNECTIONS=2048
 ```
 
-Lower the limit on memory-constrained servers, such as a 512 MB container, or raise it if your application holds thousands of long-lived connections open at once. You may also set `SERVER_MAX_CONNECTIONS=0` to disable the limit.
+512 MBのコンテナなどメモリに制約のあるサーバでは上限を下げ、アプリケーションが数千の長時間接続を同時に開いたままにする場合は上限を上げてください。`SERVER_MAX_CONNECTIONS=0`を設定すると、上限を無効にできます。
 
-If clients upload request bodies with long pauses, such as large uploads over unreliable mobile networks, you may give them more time with the `SERVER_BODY_TIMEOUT` environment variable, in seconds:
+不安定なモバイルネットワークでの大きなアップロードなど、クライアントがリクエストボディを長い間隔を空けてアップロードする場合は、`SERVER_BODY_TIMEOUT`環境変数（秒）で時間を延ばすことができます。
 
 ```ini
 SERVER_BODY_TIMEOUT=120
 ```
 
-Setting `SERVER_BODY_TIMEOUT=0` removes the limit, letting a client that stops sending its body hold a connection until the request's [timeout](routing.md#timeouts) ends it. That timeout doesn't cover a form's body, which Laravel reads before it matches a route, so keep the limit unless a proxy in front of your server enforces its own.
+`SERVER_BODY_TIMEOUT=0`を設定すると制限がなくなり、ボディの送信を止めたクライアントは、リクエストの[タイムアウト](routing.md#timeouts)が終わらせるまで接続を保持できるようになります。そのタイムアウトはフォームのボディには適用されません。Laravelはルートを照合する前にフォームのボディを読み取るため、サーバの前のプロキシが独自の制限を課していない限り、制限は残しておいてください。
 
 <a name="running-migrations"></a>
-## Running migrations
+## マイグレーションの実行
 
-Run your [migrations](migrations.md) as part of each deploy, before the new version starts serving requests. In production, `migrate` asks you to confirm before it runs, so pass `--force` in a deploy script:
+新しいバージョンがリクエストの処理を開始する前に、各デプロイの一環として[マイグレーション](migrations.md)を実行してください。本番環境では、`migrate`が実行前に確認を求めるため、デプロイスクリプトで`--force`を渡してください。
 
 ```shell
 ./app migrate --force
 ```
 
-If you deploy to several servers, run `migrate` from one server or deploy step. Laravel holds a database lock while migrating, so each migration still runs once if two servers run it at the same time. On [Laravel Cloud](#deploying-to-laravel-cloud), put `./app migrate --force` in your deploy commands, and Cloud runs them once for each deploy, however many instances you have.
+複数のサーバにデプロイする場合は、`migrate`を1台のサーバまたは1つのデプロイステップから実行してください。Laravelはマイグレーション中にデータベースロックを保持するため、2台のサーバが同時に実行しても各マイグレーションは1回だけ実行されます。[Laravel Cloud](#deploying-to-laravel-cloud)では、デプロイコマンドに`./app migrate --force`を記述すると、インスタンスがいくつあっても、Cloudがデプロイごとに1回実行します。
 
 <a name="queue-workers-and-the-scheduler"></a>
-## Queue workers and the scheduler
+## キューワーカとスケジューラ
 
-If your application dispatches [queued jobs](queues.md), run at least one queue worker under your process manager, next to the server:
+アプリケーションが[キューに投入されたジョブ](queues.md)をディスパッチする場合は、サーバの隣で、プロセスマネージャの配下に少なくとも1つのキューワーカを実行してください。
 
 ```shell
 ./app queue:work
 ```
 
-A worker runs the code it was built with, so restart your workers on every deploy, as you restart the server. Run `./app queue:restart` after you replace the binary. Every worker finishes the jobs it's running and exits, and your process manager starts each worker again with the new binary. To learn more, check out the queues guide's section on [running workers in production](queues.md#running-workers-in-production).
+ワーカはビルドされた時点のコードを実行するため、サーバを再起動するのと同じように、デプロイのたびにワーカを再起動してください。バイナリを置き換えた後で`./app queue:restart`を実行します。各ワーカは実行中のジョブを終えて終了し、プロセスマネージャが新しいバイナリで各ワーカを再起動します。詳しくは、キューのガイドの[本番環境でのワーカの実行](queues.md#running-workers-in-production)の節を確認してください。
 
-If your application has [scheduled tasks](scheduling.md), add one cron entry that runs the scheduler every minute:
+アプリケーションに[スケジュールされたタスク](scheduling.md)がある場合は、1分ごとにスケジューラを実行するcronエントリを1つ追加してください。
 
 ```cron
 * * * * * cd /path/to/app && ./app schedule:run >> /dev/null 2>&1
 ```
 
-If your schedule has [sub-minute tasks](scheduling.md#sub-minute-tasks), run `./app schedule:interrupt` after you replace the binary, so a `schedule:run` that's already repeating them stops instead of running your previous build until the end of the minute.
+スケジュールに[分単位未満のタスク](scheduling.md#sub-minute-tasks)がある場合は、バイナリを置き換えた後で`./app schedule:interrupt`を実行してください。そうすると、それらを繰り返し実行している`schedule:run`が停止し、前のビルドが分の終わりまで実行され続けるのを防げます。
 
 <a name="deploying-to-laravel-cloud"></a>
-## Deploying to Laravel Cloud
+## Laravel Cloudへのデプロイ
 
-[Laravel Cloud](https://laravel.com/cloud) is a fully managed platform from the team behind Laravel, and it's the best way to ship and scale your Laravel Go application. Push to Git, and Cloud builds your application, runs your migrations, and rolls out the new version with no downtime.
+[Laravel Cloud](https://laravel.com/cloud)はLaravelを開発するチームによるフルマネージドプラットフォームで、Laravel Goアプリケーションをリリースしスケールさせる最良の方法です。Gitへプッシュすると、Cloudがアプリケーションをビルドし、マイグレーションを実行し、ダウンタイムなしで新しいバージョンを展開します。
 
-Cloud takes care of the parts of production that are hardest to get right:
+Cloudは、本番環境で正しく構築するのが最も難しい部分を担います。
 
-- [Autoscaling](https://laravel.com/cloud/docs/compute#autoscaling) that follows your traffic, and [scale-to-zero](https://laravel.com/cloud/docs/compute#scale-to-zero) when your application is idle, so you only pay for what you use
-- [Preview environments](https://laravel.com/cloud/docs/preview-environments) for every pull request
-- Managed [MySQL](https://laravel.com/cloud/docs/resources/databases/laravel-mysql) and [Postgres](https://laravel.com/cloud/docs/resources/databases/postgres) databases, and [Valkey](https://laravel.com/cloud/docs/resources/caches/valkey) caches
-- [Managed queues](https://laravel.com/cloud/docs/queues) whose workers scale with the jobs waiting
-- A built-in [scheduler](https://laravel.com/cloud/docs/scheduled-tasks) that runs your scheduled tasks, waking your application on time even when it has scaled to zero
-- [Object storage](https://laravel.com/cloud/docs/resources/object-storage) for your application's files
-- Managed [WebSocket servers](https://laravel.com/cloud/docs/resources/websockets)
-- HTTPS, a global [edge network](https://laravel.com/cloud/docs/network), [logs](https://laravel.com/cloud/docs/logs), and [metrics](https://laravel.com/cloud/docs/metrics/overview), with nothing to configure
+- トラフィックに追従する[オートスケーリング](https://laravel.com/cloud/docs/compute#autoscaling)と、アプリケーションがアイドル状態のときの[ゼロスケール](https://laravel.com/cloud/docs/compute#scale-to-zero)により、使用した分だけ支払います
+- すべてのプルリクエストに対する[プレビュー環境](https://laravel.com/cloud/docs/preview-environments)
+- マネージドな[MySQL](https://laravel.com/cloud/docs/resources/databases/laravel-mysql)と[Postgres](https://laravel.com/cloud/docs/resources/databases/postgres)データベース、および[Valkey](https://laravel.com/cloud/docs/resources/caches/valkey)キャッシュ
+- 待機中のジョブに応じてワーカがスケールする[マネージドキュー](https://laravel.com/cloud/docs/queues)
+- スケジュールされたタスクを実行し、ゼロまでスケールしている場合でもアプリケーションを時刻どおりに起動する組み込みの[スケジューラ](https://laravel.com/cloud/docs/scheduled-tasks)
+- アプリケーションのファイル用の[オブジェクトストレージ](https://laravel.com/cloud/docs/resources/object-storage)
+- マネージドな[WebSocketサーバ](https://laravel.com/cloud/docs/resources/websockets)
+- HTTPS、グローバルな[エッジネットワーク](https://laravel.com/cloud/docs/network)、[ログ](https://laravel.com/cloud/docs/logs)、[メトリクス](https://laravel.com/cloud/docs/metrics/overview)を、設定不要で利用できます
 
-You don't need to configure Laravel for Cloud. When your application starts there, it listens on the address and port that Cloud gives it, so you don't set `SERVER_HOST` or `SERVER_PORT`, and it [trusts Cloud's proxies](middleware.md#trusting-proxies). Cloud also generates a separate `APP_KEY` for each environment. When you create your Cloud environment, add your frontend and Go builds to its build commands and your migrations to its deploy commands:
+LaravelをCloud向けに設定する必要はありません。アプリケーションがCloud上で起動すると、Cloudから与えられたアドレスとポートをリッスンするため、`SERVER_HOST`や`SERVER_PORT`を設定する必要はなく、[Cloudのプロキシを信頼](middleware.md#trusting-proxies)します。Cloudは各環境に個別の`APP_KEY`も生成します。Cloud環境を作成するときは、そのビルドコマンドにフロントエンドとGoのビルドを、デプロイコマンドにマイグレーションを追加してください。
 
 ```shell
-# Build commands
+# ビルドコマンド
 npm ci && npm run build
 go build -o app .
 
-# Deploy commands
+# デプロイコマンド
 ./app migrate --force
 ```
 
-Cloud runs your binary to serve your application. For queued jobs, set `QUEUE_CONNECTION=cloud` to use Cloud's [managed queues](queues.md#laravel-cloud). For [broadcasting](broadcasting.md), use Cloud's managed Reverb instead of running the local [`reverb:start`](websockets.md) server in production.
+Cloudはバイナリを実行してアプリケーションを提供します。キューに投入されたジョブには、`QUEUE_CONNECTION=cloud`を設定してCloudの[マネージドキュー](queues.md#laravel-cloud)を使用してください。[ブロードキャスト](broadcasting.md)には、本番環境でローカルの[`reverb:start`](websockets.md)サーバを実行する代わりに、CloudのマネージドReverbを使用してください。
 
-Application logs, scheduled command output, and reported server errors stream to Cloud's [Logs](https://laravel.com/cloud/docs/logs) page automatically.
+アプリケーションのログ、スケジュールされたコマンドの出力、報告されたサーバエラーは、Cloudの[Logs](https://laravel.com/cloud/docs/logs)ページへ自動的にストリームされます。
 
-Cloud runs your [scheduled tasks](scheduling.md) too, with no cron entry to manage. Enable the **Scheduler** toggle on your environment's App cluster, as Cloud's [scheduled tasks guide](https://laravel.com/cloud/docs/scheduled-tasks) shows, and Cloud runs `schedule:run` every minute. When your environment runs several instances, mark tasks that should run only once with [`OnOneRunner`](scheduling.md#running-on-one-runner), and set `CACHE_STORE` to a store every instance shares, such as `database`.
+Cloudは[スケジュールされたタスク](scheduling.md)も実行するため、cronエントリを管理する必要はありません。Cloudの[スケジュールタスクガイド](https://laravel.com/cloud/docs/scheduled-tasks)に示されるように、環境のAppクラスタで**Scheduler**トグルを有効にすると、Cloudが1分ごとに`schedule:run`を実行します。環境が複数のインスタンスで実行される場合は、1回だけ実行すべきタスクに[`OnOneRunner`](scheduling.md#running-on-one-runner)を指定し、`CACHE_STORE`を`database`などすべてのインスタンスが共有するストアに設定してください。
 
-To deploy your first application, [get started with Laravel Cloud](https://laravel.com/cloud).
+最初のアプリケーションをデプロイするには、[Laravel Cloudの利用を開始](https://laravel.com/cloud)してください。

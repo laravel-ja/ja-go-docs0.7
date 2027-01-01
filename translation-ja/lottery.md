@@ -1,19 +1,19 @@
-# Lottery
+# 抽選
 
-- [Introduction](#introduction)
-- [Drawing](#drawing)
-    - [Session cleanup odds](#session-cleanup-odds)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [抽選の実行](#drawing)
+    - [セッションクリーンアップの確率](#session-cleanup-odds)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Sometimes you want code to run on only a fraction of your requests, such as logging extra diagnostics for 1 request in 100 or showing a feedback survey to 1 visitor in 20. A lottery decides whether an action runs based on the odds you specify. Laravel uses a lottery internally to prune expired [sessions](session.md#the-database-session-table) on 2 out of every 100 requests.
+リクエストのごく一部でだけコードを実行したいことがあります。たとえば、100リクエストに1回だけ追加の診断情報をログに記録したり、20人の訪問者に1人だけフィードバック調査を表示したりする場合です。抽選は、指定した確率に基づいてアクションを実行するかどうかを決定します。Laravelは内部的に抽選を使用し、100リクエストにつき2回、期限切れの[セッション](session.md#the-database-session-table)を削除します。
 
 <a name="drawing"></a>
-## Drawing
+## 抽選の実行
 
-Define a lottery with `lottery.Odds(wins, outOf)` and call `Draw`, which returns `true` when the draw wins. `Draw` takes a context, such as the request `r`, so that a test can decide the draw's result. You may draw anywhere in your application, such as inside a handler or middleware. For example, this dashboard handler shows a survey on 1 visit in 20:
+抽選は`lottery.Odds(wins, outOf)`で定義し、`Draw`を呼び出します。当選したときは`true`を返します。`Draw`はリクエスト`r`のようなコンテキストを受け取るため、テストで抽選の結果を決められます。抽選はアプリケーション内のどこでも、たとえばハンドラやミドルウェアの中で行えます。たとえば、このダッシュボードハンドラは20回の訪問に1回、調査を表示します。
 
 ```go
 package dashboard
@@ -31,12 +31,12 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-Every call to `Draw` is a new draw, so the same user sees the survey on some visits and not on others. When each user should get one draw and keep its result, such as when you roll a new feature out to 1 user in 10, draw inside a [feature flag](feature-flags.md#defining-features) instead. Laravel stores the flag's result for each user.
+`Draw`を呼び出すたびに新しい抽選になるため、同じユーザーでも訪問によって調査が表示される場合とそうでない場合があります。10人に1人のユーザーへ新機能を展開するときのように、各ユーザーが1回だけ抽選を受けてその結果を保持すべき場合は、代わりに[機能フラグ](feature-flags.md#defining-features)の中で抽選してください。Laravelはユーザーごとにフラグの結果を保存します。
 
 <a name="session-cleanup-odds"></a>
-### Session cleanup odds
+### セッションクリーンアップの確率
 
-The default odds of 2 in 100 suit most applications. If you'd like Laravel to clean up expired sessions more or less often, set `cfg.Session.Lottery` in your application's [`configure` function](configuration.md#changing-laravels-configuration) in `bootstrap/app.go`:
+デフォルトの確率である100回中2回は、ほとんどのアプリケーションに適しています。Laravelに期限切れセッションのクリーンアップをもっと頻繁に、またはもっとまれに行わせたい場合は、`bootstrap/app.go`内のアプリケーションの[`configure`関数](configuration.md#changing-laravels-configuration)で`cfg.Session.Lottery`を設定してください。
 
 ```go
 func configure(cfg *config.Config, env *config.Env) {
@@ -45,9 +45,9 @@ func configure(cfg *config.Config, env *config.Env) {
 ```
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-A random result makes a test flaky, so you may decide the result of every draw in a test. Pass `laraveltest.Lottery` when you build the test's client. This test makes every draw win, so the dashboard always asks for feedback:
+ランダムな結果はテストを不安定にするため、テストではすべての抽選の結果を決めておけます。テストのクライアントを構築するときに`laraveltest.Lottery`を渡します。このテストはすべての抽選に当選させ、ダッシュボードが常にフィードバックを求めるようにします。
 
 ```go
 package feature_test
@@ -73,19 +73,19 @@ func TestTheDashboardAsksForFeedback(t *testing.T) {
 }
 ```
 
-`laraveltest.Lottery` takes one of these results, which decide every draw in the test's application, including the session cleanup draw and the draws in your feature flags:
+`laraveltest.Lottery`は次のいずれかの結果を受け取ります。これは、セッションクリーンアップの抽選や機能フラグ内の抽選も含め、テストのアプリケーション内のすべての抽選を決定します。
 
 ```go
-// Every draw wins, whatever its odds...
+// どの抽選も、確率に関係なく当選する
 laraveltest.Lottery(lottery.AlwaysWin)
 
-// Every draw loses, whatever its odds...
+// どの抽選も、確率に関係なく落選する
 laraveltest.Lottery(lottery.AlwaysLose)
 
-// The next draw wins, then one loses, then draws are random again...
+// 次の抽選は当選し、その次は落選し、その後はまたランダムに抽選される
 laraveltest.Lottery(lottery.Fix(true, false))
 ```
 
-Each test builds its own application, so passing `AlwaysWin` to one test never affects draws in tests running in parallel.
+各テストは独自のアプリケーションを構築するため、あるテストに`AlwaysWin`を渡しても、並行して実行されるテストの抽選には影響しません。
 
-`lottery.Fix` supplies predetermined results to draws in the order they occur across the application. In an HTTP test, the session middleware may draw for cleanup before your handler runs, and a `share` function that [shares features with your pages](feature-flags.md#sharing-features-with-pages) may draw as well. To control a handler's draw reliably, use `AlwaysWin` or `AlwaysLose`, or use [`feature.Fake`](feature-flags.md#testing) to pin a specific feature flag.
+`lottery.Fix`は、アプリケーション全体で発生する順に、事前に決めた結果を抽選へ提供します。HTTPテストでは、セッションミドルウェアがハンドラの実行前にクリーンアップのための抽選を行い、[機能をページと共有する](feature-flags.md#sharing-features-with-pages)`share`関数も抽選する場合があります。ハンドラの抽選を確実に制御するには、`AlwaysWin`または`AlwaysLose`を使うか、[`feature.Fake`](feature-flags.md#testing)で特定の機能フラグを固定してください。

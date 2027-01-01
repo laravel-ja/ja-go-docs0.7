@@ -1,26 +1,26 @@
-# Head Metadata
+# ヘッドメタデータ
 
-- [Introduction](#introduction)
-- [Rendering the head](#rendering-the-head)
-    - [In views](#in-views)
-    - [In Inertia pages](#in-inertia-pages)
-- [Setting defaults](#setting-defaults)
-    - [Titles](#titles)
-    - [Error pages](#error-pages)
-- [Metadata for routes](#metadata-for-routes)
-- [Metadata for a page](#metadata-for-a-page)
-    - [How layers combine](#how-layers-combine)
-- [Open Graph and Twitter](#open-graph-and-twitter)
-- [Icons, hints, and other tags](#icons-hints-and-other-tags)
-- [Structured data](#structured-data)
-- [Testing the head](#testing-the-head)
+- [イントロダクション](#introduction)
+- [ヘッドのレンダリング](#rendering-the-head)
+    - [ビュー内](#in-views)
+    - [Inertiaページ内](#in-inertia-pages)
+- [デフォルトの設定](#setting-defaults)
+    - [タイトル](#titles)
+    - [エラーページ](#error-pages)
+- [ルートのメタデータ](#metadata-for-routes)
+- [ページのメタデータ](#metadata-for-a-page)
+    - [層の結合方法](#how-layers-combine)
+- [Open GraphとTwitter](#open-graph-and-twitter)
+- [アイコン、ヒント、その他のタグ](#icons-hints-and-other-tags)
+- [構造化データ](#structured-data)
+- [ヘッドのテスト](#testing-the-head)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-When someone finds one of your blog posts in a search result or shares a link to it in a chat, the title, description, and preview image they see come from the page's `<head>`. Because search crawlers and link previews read the first HTML response before any JavaScript runs, those tags need to be rendered on the server. The `head` package builds a page's head metadata on the server for both [views](views.md) and [Inertia](inertia.md) pages.
+誰かが検索結果であなたのブログ記事を見つけたり、チャットでそのリンクを共有したりすると、表示されるタイトル、説明、プレビュー画像はそのページの`<head>`から来ます。検索クローラとリンクプレビューはJavaScriptが実行される前に最初のHTMLレスポンスを読むため、それらのタグはサーバ上でレンダリングする必要があります。`head`パッケージは、[ビュー](views.md)と[Inertia](inertia.md)ページの両方に対して、サーバ上でページのヘッドメタデータを構築します。
 
-You describe metadata with a `head.Head`. Your application sets defaults for every page, routes may add metadata that never changes, and handlers merge the metadata that depends on the request before returning a response. For example, this handler sets a post's title and description from its model's fields:
+メタデータは`head.Head`で記述します。アプリケーションはすべてのページのデフォルトを設定し、ルートは変わらないメタデータを追加でき、ハンドラはレスポンスを返す前にリクエストに依存するメタデータをマージします。たとえばこのハンドラは、モデルのフィールドから投稿のタイトルと説明を設定します。
 
 ```go
 package posts
@@ -46,14 +46,14 @@ func Show(r *web.Request) *web.Response {
 ```
 
 <a name="rendering-the-head"></a>
-## Rendering the head
+## ヘッドのレンダリング
 
-New applications already render head metadata in Inertia's root view. If you create a layout for your own views, render the head there as well.
+新しいアプリケーションはすでにInertiaのルートビューでヘッドメタデータをレンダリングします。独自のビュー用にレイアウトを作成する場合は、そこでもヘッドをレンダリングしてください。
 
 <a name="in-views"></a>
-### In views
+### ビュー内
 
-Call `head` inside your layout's `<head>` element, right after the tags that are the same on every page, like `charset` and `viewport`:
+レイアウトの`<head>`要素の中で、`charset`や`viewport`のようにすべてのページで同じタグの直後に`head`を呼び出します。
 
 ```html
 <!-- resources/views/layout.html -->
@@ -66,30 +66,30 @@ Call `head` inside your layout's `<head>` element, right after the tags that are
 </head>
 ```
 
-Because the head renders along with the view, call `head.Merge` before your handler returns. Load your stylesheets and scripts after `{{head}}` with [`vite`](templates.md#assets-with-vite).
+ヘッドはビューと共にレンダリングされるため、ハンドラが返る前に`head.Merge`を呼び出してください。スタイルシートとスクリプトは、[`vite`](templates.md#assets-with-vite)を使って`{{head}}`の後に読み込みます。
 
-A view may also set its own title by passing one to `head`: `{{head "Users"}}`. Laravel renders that title through the [title template](#titles) and uses it in place of any title your handler merged. To learn how a page sets its title from inside a layout, check out the templates guide's section on [layouts](templates.md#layouts).
+ビューは`head`にタイトルを渡すことで、独自のタイトルを設定することもできます: `{{head "Users"}}`。Laravelはそのタイトルを[タイトルテンプレート](#titles)を通じてレンダリングし、ハンドラがマージしたどのタイトルよりも優先して使用します。ページがレイアウト内からタイトルを設定する方法については、テンプレートガイドの[レイアウト](templates.md#layouts)の節をご覧ください。
 
 <a name="in-inertia-pages"></a>
-### In Inertia pages
+### In Inertiaページ内
 
-Inertia's [root view](inertia.md#the-root-view) renders the head with `{{.Head}}` instead of `head`. Laravel also includes the page's tags in a `head` prop, so Inertia's client updates the document's head as users navigate between pages. New applications enable this with the `serverHead` option in `resources/js/app.tsx`:
+Inertiaの[ルートビュー](inertia.md#the-root-view)は、`head`の代わりに`{{.Head}}`でヘッドをレンダリングします。Laravelはページのタグを`head`プロパティにも含めるため、Inertiaのクライアントはユーザーがページ間を移動するときにドキュメントのヘッドを更新します。新しいアプリケーションは、`resources/js/app.tsx`の`serverHead`オプションでこれを有効にします。
 
 ```ts
 createInertiaApp({
     serverHead: true,
-    // ...
+    // …
 });
 ```
 
-Leave out Inertia's client-side `title` callback, because Laravel already applies your [title template](#titles) on the server. Set titles, descriptions, and social tags with `head.Merge`, and keep Inertia's `<Head>` component for tags the server doesn't render. If both set a `<title>`, the client replaces the server's title once the page hydrates, while crawlers still read the server's title.
+Inertiaのクライアント側の`title`コールバックは省略してください。Laravelはサーバ上ですでに[タイトルテンプレート](#titles)を適用しているためです。タイトル、説明、ソーシャルタグは`head.Merge`で設定し、Inertiaの`<Head>`コンポーネントはサーバがレンダリングしないタグのために残してください。両方が`<title>`を設定した場合、クライアントはページがハイドレートした時点でサーバのタイトルを置き換えますが、クローラは依然としてサーバのタイトルを読みます。
 
-A [partial reload](inertia.md#lazy-deferred-and-other-props) like `router.reload({ only: ['reviews'] })` leaves out the `head` prop, so the page keeps its existing head tags while its other props refresh.
+`router.reload({ only: ['reviews'] })`のような[部分リロード](inertia.md#lazy-deferred-and-other-props)は`head`プロパティを省略するため、ページは他のプロパティを更新しながら既存のヘッドタグを保持します。
 
 <a name="setting-defaults"></a>
-## Setting defaults
+## デフォルトの設定
 
-Out of the box, Laravel adds your application's name to every page title, like `About · Laravel`. Most applications also want a default description, a canonical link, and social tags on every page. To set those defaults, give the `Head` option in `bootstrap/app.go` a `head.Config`:
+Laravelは標準で、`About · Laravel`のようにすべてのページタイトルにアプリケーション名を追加します。ほとんどのアプリケーションはすべてのページにデフォルトの説明、正規リンク、ソーシャルタグも必要とします。それらのデフォルトを設定するには、`bootstrap/app.go`の`Head`オプションに`head.Config`を渡します。
 
 ```go
 package bootstrap
@@ -101,7 +101,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
-		// ...
+		// …
 		Head: head.Config{
 			Defaults: head.Head{
 				Description: "Build something great.",
@@ -115,14 +115,14 @@ func Options() laravel.Options {
 }
 ```
 
-`head.CurrentURL()` renders a `<link rel="canonical">` tag for the current URL without its query string, so `/posts?utm_source=news` and `/posts` share one canonical URL. To keep specific query parameters (like the page number of a list), name them: `head.CurrentURL("page")`. To point at a different URL altogether, use `head.CanonicalURL("/posts/1")`.
+`head.CurrentURL()`は、クエリ文字列を除いた現在のURLに対する`<link rel="canonical">`タグをレンダリングするので、`/posts?utm_source=news`と`/posts`は1つの正規URLを共有します。特定のクエリパラメータ（たとえば一覧のページ番号）を保持するには、それらを名前で指定します: `head.CurrentURL("page")`。まったく別のURLを指すには、`head.CanonicalURL("/posts/1")`を使用します。
 
 <a name="titles"></a>
-### Titles
+### タイトル
 
-Page titles render through a title template, where `%s` is replaced by the page's title. By default, the template is `%s · ` followed by your application's name, so a page titled `About` renders `About · Laravel`. Pages without a title render your application's name alone, and a `Title` set in the defaults renders as written, without the template.
+ページタイトルはタイトルテンプレートを通じてレンダリングされ、テンプレート内の`%s`がページのタイトルに置き換えられます。デフォルトでは、テンプレートは`%s · `にアプリケーション名を続けたものなので、`About`というタイトルのページは`About · Laravel`をレンダリングします。タイトルのないページはアプリケーション名のみをレンダリングし、デフォルトで設定した`Title`はテンプレートを通さず書いたとおりにレンダリングされます。
 
-To customize the template for every page or for a [route group](#metadata-for-routes) (like an admin area), set `TitleTemplate`. To render a single page's title as written, merge a template of `"%s"` along with the title:
+すべてのページ、または（管理エリアのような）[ルートグループ](#metadata-for-routes)に対してテンプレートをカスタマイズするには、`TitleTemplate`を設定します。単一のページのタイトルを書いたとおりにレンダリングするには、タイトルと一緒に`"%s"`のテンプレートをマージします。
 
 ```go
 Defaults: head.Head{
@@ -135,9 +135,9 @@ head.Merge(r, head.Head{Title: "Laravel News: Every update in one place", TitleT
 ```
 
 <a name="error-pages"></a>
-### Error pages
+### エラーページ
 
-By default, every error page uses its status's reason phrase as its title, like `Not Found · Laravel`. Since search engines shouldn't index error pages, and a `404` page benefits from a clearer description, give `head.Config` an `Errors` function. Laravel calls it with the response's status, and it returns the error page's metadata:
+デフォルトでは、すべてのエラーページがそのステータスの理由フレーズをタイトルとして使用します（`Not Found · Laravel`など）。検索エンジンはエラーページをインデックスすべきではなく、`404`ページはより明確な説明があると役立つため、`head.Config`に`Errors`関数を渡します。Laravelはレスポンスのステータスでそれを呼び出し、エラーページのメタデータが返されます。
 
 ```go
 Head: head.Config{
@@ -154,12 +154,12 @@ Head: head.Config{
 },
 ```
 
-Error metadata overrides any route or handler metadata and applies to [error views](errors.md#error-pages) and the [Inertia error page](inertia.md#error-pages). If your [`Render` function](errors.md#rendering-errors) builds an error page of its own, call `head.ErrorPage(r, status)` before returning the response so that page gets the same metadata. Error pages leave out the canonical link unless your error metadata sets one.
+エラーメタデータはルートやハンドラのメタデータを上書きし、[エラービュー](errors.md#error-pages)と[Inertiaエラーページ](inertia.md#error-pages)に適用されます。あなたの[`Render`関数](errors.md#rendering-errors)が独自のエラーページを構築する場合は、レスポンスを返す前に`head.ErrorPage(r, status)`を呼び出して、そのページにも同じメタデータが付くようにしてください。エラーページは、エラーメタデータが設定しない限り正規リンクを省略します。
 
 <a name="metadata-for-routes"></a>
-## Metadata for routes
+## ルートのメタデータ
 
-When a page's metadata never changes, such as a contact page's title or a robots rule for an entire admin area, attach a `head.Head` directly to a route or route group with `WithHead` in `routes/web.go`:
+ページのメタデータが、お問い合わせページのタイトルや管理エリア全体に対するrobotsルールのように決して変わらない場合は、`routes/web.go`で`WithHead`を使ってルートまたはルートグループに`head.Head`を直接付加します。
 
 ```go
 package routes
@@ -182,14 +182,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 }
 ```
 
-When nested groups or a route set the same tag, Laravel uses the most specific value: the route's metadata overrides its group's, and an inner group's metadata overrides an outer group's.
+ネストしたグループやルートが同じタグを設定する場合、Laravelは最も具体的な値を使用します。ルートのメタデータはそのグループのメタデータを上書きし、内側のグループのメタデータは外側のグループのメタデータを上書きします。
 
 <a name="metadata-for-a-page"></a>
-## Metadata for a page
+## ページのメタデータ
 
-Most metadata depends on the current request, such as the title and image of a specific post. Call `head.Merge` in a handler or middleware before the response renders, passing `r`. A function your handler calls may also merge metadata by passing on the `ctx` it receives from the handler. You may call `head.Merge` multiple times during a request, and later calls override earlier ones.
+ほとんどのメタデータは、特定の投稿のタイトルや画像のように現在のリクエストに依存します。レスポンスがレンダリングされる前に、ハンドラまたはミドルウェアで`head.Merge`を呼び出し、`r`を渡します。ハンドラが呼び出す関数も、ハンドラから受け取った`ctx`を渡すことでメタデータをマージできます。1回のリクエスト中に`head.Merge`を複数回呼び出すことができ、後からの呼び出しが前の呼び出しを上書きします。
 
-For example, this handler sets a post's Open Graph image from its `image_url` and `image_alt` columns, and hides unpublished drafts from search engines:
+たとえばこのハンドラは、`image_url`と`image_alt`カラムから投稿のOpen Graph画像を設定し、未公開の下書きを検索エンジンから隠します。
 
 ```go
 package posts
@@ -224,7 +224,7 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-If several handlers describe the same model, you may give the model a method that returns its `head.Head`, next to the model's fields, and pass the method's result to `head.Merge` in your handler:
+複数のハンドラが同じモデルを記述する場合は、モデルのフィールドの隣に`head.Head`を返すメソッドをモデルに持たせ、そのメソッドの結果をハンドラで`head.Merge`に渡してもかまいません。
 
 ```go
 func (p Post) Head() head.Head {
@@ -237,23 +237,23 @@ head.Merge(r, post.Head())
 ```
 
 <a name="how-layers-combine"></a>
-### How layers combine
+### 層の結合方法
 
-Laravel merges metadata from six layers, from lowest priority to highest:
+Laravelは6つの層から、優先度の低い順にメタデータをマージします。
 
-1. Your application's name, used as the fallback title.
-2. The defaults in `head.Config`, set in `bootstrap/app.go`.
-3. Metadata attached to route groups, followed by metadata attached directly to the route.
-4. Each `head.Merge` call made during the request, in the order called.
-5. The title a view passes to `head` (for example, `{{head "Users"}}`).
-6. On error pages, the status's reason phrase as the title, followed by the metadata from the `Errors` function.
+1. アプリケーション名。フォールバックのタイトルとして使用します。
+2. `bootstrap/app.go`で設定した`head.Config`のデフォルト。
+3. ルートグループに付加されたメタデータ。続いてルートに直接付加されたメタデータ。
+4. リクエスト中に行った各`head.Merge`呼び出し。呼び出した順序。
+5. ビューが`head`に渡すタイトル（たとえば`{{head "Users"}}`）。
+6. エラーページでは、タイトルとしてのステータスの理由フレーズ。続いて`Errors`関数からのメタデータ。
 
-For each field (`Title`, `Description`, and so on), the highest layer that sets it takes precedence, while lower layers keep their other fields. So a route's description stays in place when a handler only sets the title. `Meta`, `Links`, `ThemeColors`, `Icons`, `Preconnect`, `Preloads`, and `Feeds` combine across layers, and a higher layer replaces matching entries like the same `Meta` name, the same `ThemeColor` media query, or a link with the same `Rel` and `Hreflang`. A page's `Images` replace those from the lower layers, so a post's photo isn't rendered alongside your site's default social image.
+各フィールド（`Title`、`Description`など）では、それを設定する最も高い層が優先され、低い層は他のフィールドを保持します。そのため、ハンドラがタイトルだけを設定してもルートの説明はそのまま残ります。`Meta`、`Links`、`ThemeColors`、`Icons`、`Preconnect`、`Preloads`、`Feeds`は層をまたいで結合され、より高い層は同じ`Meta`名、同じ`ThemeColor`メディアクエリ、同じ`Rel`と`Hreflang`を持つリンクのような一致するエントリを置き換えます。ページの`Images`は低い層のものを置き換えるので、投稿の写真がサイトのデフォルトのソーシャル画像と並んでレンダリングされることはありません。
 
 <a name="open-graph-and-twitter"></a>
-## Open Graph and Twitter
+## Open GraphとTwitter
 
-When someone shares a link on social media or in a chat app, the link preview reads the page's Open Graph and Twitter Card tags. With the [defaults set earlier](#setting-defaults), calling `head.Merge` in the `/posts/1` handler:
+誰かがソーシャルメディアやチャットアプリでリンクを共有すると、リンクプレビューはページのOpen GraphタグとTwitterカードタグを読みます。[先ほど設定したデフォルト](#setting-defaults)を使い、`/posts/1`ハンドラで`head.Merge`を呼び出すと。
 
 ```go
 head.Merge(r, head.Head{
@@ -263,7 +263,7 @@ head.Merge(r, head.Head{
 })
 ```
 
-produces the following tags in the document's `<head>`:
+ドキュメントの`<head>`に次のタグが出力されます。
 
 ```html
 <title>Introducing head metadata · Laravel</title>
@@ -282,18 +282,18 @@ produces the following tags in the document's `<head>`:
 <meta name="twitter:image:alt" content="Introducing head metadata">
 ```
 
-Once a page has any Open Graph field, like `Type`, `og:title` and `og:description` fall back to the page's title and description. Similarly, once a page has a `TwitterCard`, the Twitter tags fall back to the Open Graph values. To give social sites different text, set the tag in `Meta`. A `Meta` entry always takes precedence over these fallbacks, and the Twitter tags follow an `og:title`, `og:description`, or `og:image` you set:
+ページが`Type`のようなOpen Graphフィールドを1つでも持つと、`og:title`と`og:description`はページのタイトルと説明にフォールバックします。同様に、ページが`TwitterCard`を持つと、TwitterタグはOpen Graphの値にフォールバックします。ソーシャルサイトに別のテキストを与えるには、`Meta`でタグを設定します。`Meta`のエントリは常にこれらのフォールバックより優先され、Twitterタグは設定した`og:title`、`og:description`、`og:image`に従います。
 
 ```go
 head.Merge(r, head.Head{Meta: map[string]string{"og:title": "Read this first"}})
 ```
 
-Relative image paths like `/images/social.jpg` are expanded to absolute URLs, since social crawlers require full URLs.
+`/images/social.jpg`のような相対画像パスは、ソーシャルクローラが完全なURLを必要とするため、絶対URLに展開されます。
 
 <a name="icons-hints-and-other-tags"></a>
-## Icons, hints, and other tags
+## アイコン、ヒント、その他のタグ
 
-Browsers also read `<head>` for favicons, theme colors, resource preloads, and RSS or Atom feeds. Most applications set these once in `Head.Defaults` inside `bootstrap/app.go`:
+ブラウザはfavicon、テーマカラー、リソースのプリロード、RSSやAtomフィードのためにも`<head>`を読みます。ほとんどのアプリケーションは、これらを`bootstrap/app.go`内の`Head.Defaults`で一度だけ設定します。
 
 ```go
 Head: head.Config{
@@ -318,9 +318,9 @@ Head: head.Config{
 },
 ```
 
-For `Preloads` with `As: "font"`, Laravel adds a `crossorigin` attribute automatically unless you set `CrossOrigin` explicitly, because browsers always fetch preloaded fonts in CORS mode. For RSS feeds, use `head.RSS` in place of `head.Atom`.
+`As: "font"`を持つ`Preloads`では、`CrossOrigin`を明示的に設定しない限り、Laravelが`crossorigin`属性を自動的に追加します。ブラウザはプリロードされたフォントを常にCORSモードで取得するためです。RSSフィードには、`head.Atom`の代わりに`head.RSS`を使用します。
 
-For any `<meta>` tag without a dedicated field (like an article's author), add the tag to `Meta` by name. Open Graph names (like `og:locale` and `article:author`) render with a `property` attribute, and other names render with a `name` attribute:
+専用のフィールドがない`<meta>`タグ（たとえば記事の著者）は、名前で`Meta`に追加します。Open Graphの名前（`og:locale`や`article:author`など）は`property`属性でレンダリングされ、それ以外の名前は`name`属性でレンダリングされます。
 
 ```go
 head.Merge(r, head.Head{Meta: map[string]string{
@@ -329,7 +329,7 @@ head.Merge(r, head.Head{Meta: map[string]string{
 }})
 ```
 
-For any other `<link>` tag, such as a link to the page in another language or an OpenSearch description, add entries to `Links`:
+その他の`<link>`タグ（たとえば別言語のページへのリンクやOpenSearchの説明）は、`Links`にエントリを追加します。
 
 ```go
 head.Merge(r, head.Head{Links: []head.Link{
@@ -338,7 +338,7 @@ head.Merge(r, head.Head{Links: []head.Link{
 }})
 ```
 
-On paginated pages, pass your paginator to `head.Paginated`. It keeps the paginator's page parameter (`page` or `cursor`) in the canonical URL and adds `<link rel="prev">` and `<link rel="next">` tags when neighboring pages exist:
+ペジネーションされたページでは、ページネータを`head.Paginated`に渡します。ページネータのページパラメータ（`page`または`cursor`）を正規URLに保持し、隣接するページが存在するときは`<link rel="prev">`と`<link rel="next">`タグを追加します。
 
 ```go
 package posts
@@ -364,9 +364,9 @@ func Index(r *web.Request) *web.Response {
 ```
 
 <a name="structured-data"></a>
-## Structured data
+## 構造化データ
 
-Search engines read JSON-LD structured data to display rich results, such as a product's price and stock status next to its search listing. Add the data to a page's `Schemas`, and each schema renders as a `<script type="application/ld+json">` tag. The `head/jsonld` package includes types for `Article`, `BlogPosting`, `Product`, `Offer`, `Brand`, `Breadcrumbs`, `FAQ`, `Organization`, `Person`, `WebPage`, and `WebSite`:
+検索エンジンはJSON-LD構造化データを読み、検索結果の横に商品の価格や在庫状況などのリッチリザルトを表示します。データをページの`Schemas`に追加すると、各スキーマは`<script type="application/ld+json">`タグとしてレンダリングされます。`head/jsonld`パッケージには、`Article`、`BlogPosting`、`Product`、`Offer`、`Brand`、`Breadcrumbs`、`FAQ`、`Organization`、`Person`、`WebPage`、`WebSite`の型が含まれています。
 
 ```go
 package products
@@ -408,9 +408,9 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-Unlike other fields, a layer's schemas add to the lower layers' schemas, so you may describe your site once with a `jsonld.WebSite` in the [defaults](#setting-defaults) while each page adds its own.
+他のフィールドとは異なり、層のスキーマは低い層のスキーマに追加されます。そのため、[デフォルト](#setting-defaults)で`jsonld.WebSite`を使ってサイトを一度記述すれば、各ページが独自のスキーマを追加できます。
 
-For any other schema.org type, use a `jsonld.Thing` with the type under `@type`, for example `jsonld.Thing{"@type": "Recipe", "name": "Pancakes"}`. If you reuse a custom schema type across your application, give a struct of your own a `SchemaType` method:
+その他のschema.org型には、`@type`に型を指定した`jsonld.Thing`を使用します。たとえば`jsonld.Thing{"@type": "Recipe", "name": "Pancakes"}`です。カスタムスキーマ型をアプリケーション全体で再利用する場合は、独自の構造体に`SchemaType`メソッドを実装します。
 
 ```go
 type JobPosting struct {
@@ -421,12 +421,12 @@ type JobPosting struct {
 func (JobPosting) SchemaType() string { return "JobPosting" }
 ```
 
-Omit empty fields with `omitzero`, as `Location` does, rather than sending empty strings or `nil`. A schema containing an empty value fails the page with a `500`, and in [debug mode](errors.md#debug-mode) the error page names the empty value's path.
+`Location`のように、空のフィールドは空文字列や`nil`を送るのではなく`omitzero`で省略します。空の値を含むスキーマはページを`500`で失敗させ、[デバッグモード](errors.md#debug-mode)ではエラーページがその空の値のパスを名指しします。
 
 <a name="testing-the-head"></a>
-## Testing the head
+## ヘッドのテスト
 
-In your [HTTP tests](testing.md), the head assertions inspect either the `<head>` of an HTML response or the `head` prop of an Inertia page, so the same assertions work for views and Inertia pages:
+[HTTPテスト](testing.md)では、ヘッドのアサーションはHTMLレスポンスの`<head>`またはInertiaページの`head`プロパティを検査するので、同じアサーションがビューとInertiaページの両方で機能します。
 
 ```go
 package feature_test
@@ -448,16 +448,16 @@ func TestPostPagesHaveSocialTags(t *testing.T) {
 }
 ```
 
-| Assertion | What it checks |
+| アサーション | 検査する内容 |
 | --- | --- |
-| `AssertTitle(text)` | That the head contains a single `<title>` with the given text. |
-| `AssertMeta(name, content)` | That a `<meta>` tag with the given `name` or `property` has the expected content. |
-| `AssertMetaMissing(name)` | That the head has no `<meta>` tag with the given `name` or `property`, like `robots`. |
-| `AssertLink(rel, href)` | That a `<link>` tag has the given `rel` and URL. |
-| `AssertLinkMissing(rel)` | That the head has no `<link>` tag with the given `rel`, like `canonical` on an error page. |
-| `AssertSchema(type)` | That a JSON-LD schema has the given `@type`, like `Product`. |
+| `AssertTitle(text)` | ヘッドが、指定したテキストを持つ単一の`<title>`を含むこと。 |
+| `AssertMeta(name, content)` | 指定した`name`または`property`を持つ`<meta>`タグが、期待した内容を持つこと。 |
+| `AssertMetaMissing(name)` | ヘッドが、指定した`name`または`property`（`robots`など）を持つ`<meta>`タグを持たないこと。 |
+| `AssertLink(rel, href)` | `<link>`タグが、指定した`rel`とURLを持つこと。 |
+| `AssertLinkMissing(rel)` | ヘッドが、指定した`rel`（エラーページの`canonical`など）を持つ`<link>`タグを持たないこと。 |
+| `AssertSchema(type)` | JSON-LDスキーマが、指定した`@type`（`Product`など）を持つこと。 |
 
-To verify that a [partial reload](inertia.md#testing-partial-reloads) leaves out the `head` prop, reload the page and assert `AssertPropMissing("head")`:
+[部分リロード](inertia.md#testing-partial-reloads)が`head`プロパティを省略することを確認するには、ページをリロードして`AssertPropMissing("head")`をアサートします。
 
 ```go
 func TestReviewsReloadWithoutTheHead(t *testing.T) {

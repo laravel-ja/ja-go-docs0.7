@@ -1,61 +1,61 @@
-# Upgrade guide
+# アップグレードガイド
 
-This guide records breaking API changes, default behavior changes, and notable migrations between releases of Laravel for Go (`go.laravel.com`).
+このガイドは、Laravel for Go（`go.laravel.com`）のリリース間における破壊的なAPI変更、デフォルトの動作変更、および注目すべき移行を記録します。
 
-When upgrading across multiple versions, apply each version section between your previous version and your target version in order from oldest to newest.
+複数のバージョンをまたいでアップグレードする場合は、以前のバージョンから対象バージョンまでの各バージョンのセクションを、最も古いものから新しいものへ順に適用してください。
 
 ---
 
 <a name="v0-7-0"></a>
 ## v0.7.0
 
-### Breaking API changes
+### 破壊的なAPI変更
 
-#### Decimals can't be compared with `==`
+#### 小数は`==`で比較できません
 
-`numeric.Decimal` no longer supports `==`, because it could report two equal amounts as different. Code that compares two decimals this way, or uses one as a map key, no longer compiles. The same goes for any struct that has a `Decimal` field. Compare decimals with `Equal` or `Cmp` instead:
+`numeric.Decimal`は、等しい2つの値を異なるものとして報告する可能性があったため、`==`をサポートしなくなりました。この方法で2つの小数を比較したり、マップのキーとして使ったりするコードは、コンパイルできなくなりました。`Decimal`フィールドを持つ構造体も同様です。代わりに`Equal`または`Cmp`で小数を比較してください。
 
-| Before | After |
+| 変更前 | 変更後 |
 | --- | --- |
 | `order.Total == refund.Total` | `order.Total.Equal(refund.Total)` |
 | `order.Total != refund.Total` | `!order.Total.Equal(refund.Total)` |
 
-To use an amount as a map key, use its text, as in `totals[order.Total.String()]`. Amounts with different scales, such as `1.5` and `1.50`, have different text, so call `Round` first if you need them to match.
+値をマップのキーとして使うには、`totals[order.Total.String()]`のようにそのテキストを使います。`1.5`や`1.50`のようにスケールが異なる値はテキストも異なるため、一致させる必要がある場合は先に`Round`を呼び出してください。
 
-The compiler can't find a comparison between two `any` values that hold decimals. That comparison now panics, so check any code that compares values of type `any`.
+コンパイラは、小数を保持する2つの`any`値の比較を見つけられません。その比較はパニックを起こすようになったため、`any`型の値を比較するコードを確認してください。
 
-**What to search for:** `numeric.Decimal` in structs that you compare or use as map keys, and `map[numeric.Decimal]`.
+**探す対象:** 比較したりマップのキーとして使ったりする構造体内の`numeric.Decimal`、および`map[numeric.Decimal]`。
 
-#### Chain callbacks need a `Catch` method
+#### チェーンのコールバックには`Catch`メソッドが必要です
 
-If you pass a job without a `Catch` method to a chain's [`Catch`](queues.md#chain-failures), `Dispatch` now returns an error and queues nothing. Earlier versions dispatched the chain, but couldn't run the callback when a job failed. Add the method to the job:
+`Catch`メソッドを持たないジョブをチェーンの[`Catch`](queues.md#chain-failures)に渡すと、`Dispatch`はエラーを返し、何もキューに入れなくなります。以前のバージョンではチェーンをディスパッチしていましたが、ジョブが失敗したときにコールバックを実行できませんでした。ジョブにメソッドを追加してください。
 
 ```go
 func (j NotifyImportFailed) Catch(ctx context.Context, err error) error {
-	// Notify the import's owner...
+	// インポートの所有者に通知する
 	return nil
 }
 ```
 
-**What to search for:** `queue.NewChain(` followed by `.Catch(`.
+**探す対象:** `queue.NewChain(`に続く`.Catch(`。
 
 <a name="v0-7-0-behavioral-changes"></a>
-### Behavioral changes and optional cleanups
+### 動作の変更と任意のクリーンアップ
 
-- **Asset URLs.** If your environment sets `ASSET_URL`, your pages now load their built Vite assets from that URL. Earlier versions ignored the variable at runtime. Before you deploy, upload `public/build` to [your CDN](vite.md#serving-assets-from-a-cdn), or remove `ASSET_URL`.
-- **Boolean select menus.** When the current value passed to `selected` is a `bool`, only the option with the same boolean value is selected. Earlier versions selected every option when the value was `true`, and none when it was `false`. An option such as `"pro"` isn't a boolean, so `selected "plan" "pro" .IsPro` now always returns `false` for the current value. Pass the plan's name as the current value instead. A single checkbox with `checked` works as before.
-- **Prompt defaults.** A [prompt](console.md#running-unattended) now checks its default against `console.Required` and `console.Validate`. If a scheduled or deployed command runs unattended with a default that doesn't pass, it now fails. Run those commands once with `--no-interaction` before you deploy.
-- **Missing users.** Your own `Users` provider and request guards may now return a query's error as it is, and Laravel treats a missing row as [no user](authentication.md#stateless-authentication). You may remove calls to `auth.Found` from them. To turn away a user that does exist, return `auth.ErrUserNotFound`. If your own code calls the provider directly, keep `auth.Found` around that call.
-- **Deadlocks on MySQL and MariaDB.** A [deadlock](database.md#handling-deadlocks) rolls back the whole transaction. If your code ignores that error and continues, later queries and `db.Transaction` now return the deadlock instead of saving only the writes that came after it. To retry the transaction, use `db.TransactionWithAttempts`.
-- **Files in AI conversations.** A stored conversation now keeps a reference to each file you attach from a storage disk or a local path, and reads the file again on later turns. If your application deletes those files after the first reply, keep them for as long as the [conversation](ai.md#attachments-in-stored-conversations) may continue. Uploads are still saved with the message.
-- **Files sent to OpenAI-compatible providers.** Laravel now sends PDFs, audio, and other files to these providers. Earlier versions left out everything except images without telling you. A file that isn't an image can't be attached by URL, so `ai.FromURL` now returns an error for one. Attach the file's contents instead.
-- **AI provider options.** Gemini and OpenAI-compatible providers now receive the options you set with `Option`, as OpenAI and Anthropic already did. Earlier versions left them out. If an agent may use several providers, put an option that only one of them accepts under that provider's name, as in `Option("openai", map[string]any{"store": true})`.
-- **Web search domains.** OpenAI and xAI now follow `ai.AllowedDomains` and `ai.BlockedDomains`. Gemini can't filter by domain, so a request that includes a domain filter now fails instead of searching every site. Remove the filter from agents that use Gemini.
-- **Interrupted tool approvals.** Laravel now runs an approved tool call only once, even if two requests approve it. If your server stops while the tool is running, or your database can't save the tool's result, Laravel can't tell whether the tool finished, so the conversation returns a `409` for every new message. To reopen it, check whether the tool did its work. Then replace the conversation's `pending_state` in `agent_conversations` with the JSON under its `running` key, and deny the call if the tool already ran.
-- **Null search filters.** Typesense can't filter by `nil`, so those searches now return an error. Index a boolean field, such as `has_author`, and filter by it instead. On Meilisearch, `WhereEq` and `WhereNe` now find documents with and without a value when you pass `nil`, and a range or a list that contains `nil` returns an error.
-- **Workflow recovery.** `workflow:recover` now waits until a run is 15 minutes overdue before it queues the run again, so it doesn't repeat jobs that are still in a busy queue. If you run the command by hand after you clear a queue, run it again after 15 minutes.
-- **SQS region.** If your environment already sets `SQS_REGION`, the `sqs` connection now uses it instead of `AWS_DEFAULT_REGION`.
-- **Agent skills.** New applications now come with updated agent skills. The authentication skill covers two-factor authentication, personal access tokens, and password confirmation. Upgrading the framework doesn't change the skills in your repository, so ask your coding agent to update them:
+- **アセットURL。** 環境で`ASSET_URL`を設定している場合、ページはビルド済みのViteアセットをそのURLから読み込むようになりました。以前のバージョンは実行時にこの変数を無視していました。デプロイする前に、`public/build`を[CDN](vite.md#serving-assets-from-a-cdn)にアップロードするか、`ASSET_URL`を削除してください。
+- **ブール値のセレクトメニュー。** `selected`に渡す現在値が`bool`の場合、同じブール値を持つ選択肢だけが選択されます。以前のバージョンでは、値が`true`のときはすべての選択肢が選択され、`false`のときは何も選択されませんでした。`"pro"`のような選択肢はブール値ではないため、`selected "plan" "pro" .IsPro`は現在値に対して常に`false`を返すようになりました。代わりにプランの名前を現在値として渡してください。`checked`付きの単一チェックボックスは以前と同じように動作します。
+- **プロンプトのデフォルト。** [プロンプト](console.md#running-unattended)は`console.Required`と`console.Validate`に対してデフォルト値を確認するようになりました。スケジュールされたコマンドやデプロイされたコマンドが、合格しないデフォルト値で無人実行されると失敗するようになります。デプロイ前にそれらのコマンドを`--no-interaction`付きで一度実行してください。
+- **存在しないユーザー。** 独自の`Users`プロバイダとリクエストガードはクエリのエラーをそのまま返せるようになり、Laravelは欠落した行を[ユーザーなし](authentication.md#stateless-authentication)として扱います。それらから`auth.Found`の呼び出しを削除してもかまいません。存在するユーザーを拒否するには、`auth.ErrUserNotFound`を返します。独自のコードでプロバイダを直接呼び出す場合は、その呼び出しの周りで`auth.Found`を残してください。
+- **MySQLとMariaDBのデッドロック。** [デッドロック](database.md#handling-deadlocks)はトランザクション全体をロールバックします。コードがそのエラーを無視して続行すると、後続のクエリと`db.Transaction`は、その後に来た書き込みだけを保存する代わりにデッドロックを返すようになりました。トランザクションを再試行するには、`db.TransactionWithAttempts`を使用してください。
+- **AI会話内のファイル。** 保存された会話は、ストレージディスクまたはローカルパスから添付した各ファイルへの参照を保持し、以降のターンでファイルを再び読み込みます。アプリケーションが最初の返信後にそれらのファイルを削除する場合は、[会話](ai.md#attachments-in-stored-conversations)が続く可能性のある間はファイルを保持してください。アップロードは引き続きメッセージとともに保存されます。
+- **OpenAI互換プロバイダへ送信されるファイル。** LaravelはPDF、音声、その他のファイルをこれらのプロバイダへ送信するようになりました。以前のバージョンでは画像以外を通知なしに除外していました。画像以外のファイルはURLで添付できないため、`ai.FromURL`はそのようなファイルに対してエラーを返すようになりました。代わりにファイルの内容を添付してください。
+- **AIプロバイダのオプション。** GeminiとOpenAI互換プロバイダは、OpenAIとAnthropicがすでにそうしていたように、`Option`で設定したオプションを受け取るようになりました。以前のバージョンではそれらを除外していました。エージェントが複数のプロバイダを使用する可能性がある場合は、`Option("openai", map[string]any{"store": true})`のように、1つのプロバイダだけが受け付けるオプションをそのプロバイダの名前の下に置いてください。
+- **Web検索ドメイン。** OpenAIとxAIは`ai.AllowedDomains`と`ai.BlockedDomains`に従うようになりました。Geminiはドメインでフィルタできないため、ドメインフィルタを含むリクエストは、すべてのサイトを検索する代わりに失敗するようになりました。Geminiを使用するエージェントからフィルタを削除してください。
+- **中断されたツールの承認。** Laravelは、2つのリクエストが承認しても、承認されたツール呼び出しを1回だけ実行するようになりました。ツールの実行中にサーバが停止したり、データベースがツールの結果を保存できなかったりすると、Laravelはツールが完了したかどうかを判断できないため、会話は新しいメッセージごとに`409`を返します。会話を再開するには、ツールが実際に処理を行ったか確認してください。次に、`agent_conversations`内の会話の`pending_state`を、その`running`キーの下にあるJSONで置き換え、ツールがすでに実行された場合は呼び出しを拒否してください。
+- **Null検索フィルタ。** Typesenseは`nil`でフィルタできないため、それらの検索はエラーを返すようになりました。`has_author`のようなブールフィールドをインデックスし、代わりにそれでフィルタしてください。Meilisearchでは、`WhereEq`と`WhereNe`は`nil`を渡すと値があるドキュメントと値がないドキュメントをそれぞれ見つけるようになり、`nil`を含む範囲やリストはエラーを返します。
+- **ワークフローの復旧。** `workflow:recover`は、実行が15分超過するまで待ってから再び実行をキューに入れるようになったため、混雑したキューにまだ残っているジョブを繰り返しません。キューをクリアした後にこのコマンドを手作業で実行した場合は、15分後にもう一度実行してください。
+- **SQSリージョン。** 環境で`SQS_REGION`がすでに設定されている場合、`sqs`接続は`AWS_DEFAULT_REGION`の代わりにそれを使用するようになりました。
+- **エージェントスキル。** 新しいアプリケーションには更新されたエージェントスキルが同梱されるようになりました。認証スキルは二要素認証、個人アクセストークン、パスワード確認を扱います。フレームワークをアップグレードしてもリポジトリ内のスキルは変わらないため、コーディングエージェントに更新を依頼してください。
 
     ```text
     Update the skills in .agents/skills to match https://github.com/laravel/go/tree/v0.7.0/.agents/skills. Keep any changes and skills we added ourselves, and add any new skills to the Skills section of AGENTS.md.
@@ -66,13 +66,13 @@ func (j NotifyImportFailed) Catch(ctx context.Context, err error) error {
 <a name="v0-6-0"></a>
 ## v0.6.0
 
-### Breaking API changes
+### 破壊的なAPI変更
 
-#### Some table names and route parameters have changed
+#### 一部のテーブル名とルートパラメータが変更されました
 
-Laravel has new rules for forming English plurals and singulars. Most names stay the same, but a few models now read from a different table by default, and a few [resource routes](routing.md#resource-routes) have a different parameter name. Your code still compiles, so check these names before you deploy:
+Laravelには英語の複数形と単数形を形成するための新しいルールがあります。ほとんどの名前は同じままですが、一部のモデルはデフォルトで別のテーブルから読み込むようになり、一部の[リソースルート](routing.md#resource-routes)はパラメータ名が異なります。コードは依然としてコンパイルできるため、デプロイ前にこれらの名前を確認してください。
 
-| Model | Table before | Table after |
+| モデル | 変更前のテーブル | 変更後のテーブル |
 | --- | --- | --- |
 | `Feedback` | `feedbacks` | `feedback` |
 | `Medium` | `mediums` | `media` |
@@ -81,14 +81,14 @@ Laravel has new rules for forming English plurals and singulars. Most names stay
 | `Travel` | `travels` | `travel` |
 | `Energy` | `energy` | `energies` |
 
-| Resource | Parameter before | Parameter after |
+| リソース | 変更前のパラメータ | 変更後のパラメータ |
 | --- | --- | --- |
 | `caches` | `{cach}` | `{cache}` |
 | `media` | `{media}` | `{medium}` |
 | `data` | `{datum}` | `{data}` |
 | `lenses` | `{lense}` | `{lens}` |
 
-These are examples, so also check your other models whose names are uncountable or irregular. If a table name changed, keep the existing table by naming it on the model:
+これらは例であるため、名前が不可算または不規則な他のモデルも確認してください。テーブル名が変更された場合は、モデルで名前を指定することで既存のテーブルを使い続けられます。
 
 ```go
 func (Feedback) TableName() string {
@@ -96,53 +96,53 @@ func (Feedback) TableName() string {
 }
 ```
 
-The `Constrained` method in migrations follows the same rules. If a migration calls `table.ForeignID("feedback_id").Constrained()`, name the table with `table.ForeignID("feedback_id").References("feedbacks")` instead. To keep a route parameter's name, set the resource's `Parameter` field. The `str.Plural` and `str.Singular` helpers also return the new spellings.
+マイグレーションの`Constrained`メソッドも同じルールに従います。マイグレーションが`table.ForeignID("feedback_id").Constrained()`を呼び出している場合は、代わりに`table.ForeignID("feedback_id").References("feedbacks")`でテーブル名を指定してください。ルートパラメータの名前を保持するには、リソースの`Parameter`フィールドを設定してください。`str.Plural`と`str.Singular`ヘルパも新しい綴りを返します。
 
-**What to search for:** models without a `TableName` method, `.Constrained()`, `route.Resource(`, `str.Plural(`, and `str.Singular(`.
+**探す対象:** `TableName`メソッドのないモデル、`.Constrained()`、`route.Resource(`、`str.Plural(`、および`str.Singular(`。
 
-#### `Middleware.Proxies` is now `TrustedProxies`
+#### `Middleware.Proxies`が`TrustedProxies`になりました
 
-If you list your load balancer's addresses in `bootstrap/app.go`, rename the field. Its value doesn't change:
+`bootstrap/app.go`でロードバランサのアドレスを列挙している場合は、フィールド名を変更してください。値は変わりません。
 
-| Before | After |
+| 変更前 | 変更後 |
 | --- | --- |
 | `m.Proxies = []string{"10.0.0.0/8"}` | `m.TrustedProxies = []string{"10.0.0.0/8"}` |
 
-You may also set the new `m.TrustedHeaders` field to choose [which forwarded headers](middleware.md#trusting-proxies) Laravel accepts from those proxies.
+新しい`m.TrustedHeaders`フィールドを設定して、Laravelがそれらのプロキシから受け入れる[転送ヘッダ](middleware.md#trusting-proxies)を選択することもできます。
 
-**What to search for:** `m.Proxies` in `bootstrap/`.
+**探す対象:** `bootstrap/`内の`m.Proxies`。
 
-#### Laravel rejects optional methods it can't call
+#### Laravelは呼び出せない任意メソッドを拒否します
 
-Commands, jobs, workflows, and broadcast events may define optional methods, such as `Aliases`, `JobOptions`, or `BroadcastAs`. Earlier versions ignored some of these methods when they had the wrong signature, or when they had a pointer receiver but you registered the type by value. Laravel now returns an error that names the method and tells you how to fix it. A command, job, or workflow stops your application from starting, and a broadcast event fails when you dispatch it.
+コマンド、ジョブ、ワークフロー、およびブロードキャストイベントは、`Aliases`、`JobOptions`、`BroadcastAs`などの任意メソッドを定義できます。以前のバージョンは、これらのメソッドのシグネチャが間違っている場合や、ポインタレシーバを持っているのに型を値として登録した場合に、一部のメソッドを無視していました。Laravelはメソッド名を示し、修正方法を伝えるエラーを返すようになりました。コマンド、ジョブ、またはワークフローはアプリケーションの起動を停止させ、ブロードキャストイベントはディスパッチ時に失敗します。
 
-A command that defines `WithTicks` must also define `LongRunning`.
+`WithTicks`を定義するコマンドは、`LongRunning`も定義する必要があります。
 
-To find these methods, run your application's tests and dispatch each broadcast event in a test.
+これらのメソッドを見つけるには、アプリケーションのテストを実行し、テスト内で各ブロードキャストイベントをディスパッチしてください。
 
-#### `laravel.BuildServices` stores pointers as they are
+#### `laravel.BuildServices`はポインタをそのまま保存します
 
-New applications return a `Services` value from `services.New`, and nothing changes for them. If your constructor returns a pointer or an interface, Laravel now stores it as returned instead of a pointer to it. Read it with the type the constructor returns. For example, change `laravel.ServicesOf[**Services](ctx)` to `laravel.ServicesOf[*Services](ctx)`.
+新しいアプリケーションは`services.New`から`Services`値を返し、それらに変更はありません。コンストラクタがポインタまたはインターフェイスを返す場合、Laravelはそれへのポインタではなく、返されたものをそのまま保存するようになりました。コンストラクタが返す型で読み取ってください。たとえば、`laravel.ServicesOf[**Services](ctx)`を`laravel.ServicesOf[*Services](ctx)`に変更します。
 
-**What to search for:** `laravel.BuildServices(` and `laravel.ServicesOf[`.
+**探す対象:** `laravel.BuildServices(`と`laravel.ServicesOf[`。
 
-#### Two structs can't be compared with `==`
+#### 2つの構造体は`==`で比較できません
 
-`ai.StreamChunk` and `mail.QueuedEmail` now hold slices, so code that compares two of them with `==` or uses one as a map key no longer compiles. Compare the fields you need instead.
+`ai.StreamChunk`と`mail.QueuedEmail`はスライスを保持するようになったため、2つを`==`で比較したり、一方をマップのキーとして使ったりするコードはコンパイルできなくなりました。代わりに必要なフィールドを比較してください。
 
 <a name="v0-6-0-behavioral-changes"></a>
-### Behavioral changes and optional cleanups
+### 動作の変更と任意のクリーンアップ
 
-- **Login throttling.** `auth.Attempt` and `auth.Validate` now allow [five attempts per minute](authentication.md#throttling-login-attempts) for each login and client network. If you count attempts yourself with `rate.Attempt`, remove that code. To allow a different number, call `auth.AttemptThrottled`. When a login is throttled, JSON clients now receive a `429` response instead of a `422`.
-- **Skipped unique jobs.** Dispatching a [unique job](queues.md#unique-jobs) that is already waiting or running now returns an empty `queue.JobID`. If you store the ID, check for `""` first.
-- **Upserts on MySQL and MariaDB.** If a row passed to [`Upsert`](queries.md#upserts) conflicts with an existing row on a unique index other than the columns you named, the upsert now fails with a unique violation. Earlier versions updated the other row.
-- **Limits in relationship filters.** A `Limit` or `Offset` in the function you pass to `HasWhere`, `DoesntHaveWhere`, `HasCountWhere`, `WithRequiredWhere`, or `WithCountWhere` now applies to each parent's related rows. Earlier versions applied it once across every parent, so these queries may return different results.
-- **Route constraints.** When a value doesn't fit a route's `Where` constraint, Laravel now tries your other routes, public files, and fallback before it responds with a `404`.
-- **Encoded slashes.** `r.Is` now treats `%2F` as part of a path segment, as routing does. The paths you exclude from CSRF protection and the paths you allow for CORS follow the same rule.
-- **Workflow URLs.** `workflow.Expires` with a zero or negative duration now creates a URL that has already expired. Earlier versions created a URL that never expired. To create a URL without an expiration date, leave the option out.
-- **Multipart bodies.** `Limits.Uploads` now applies only when Laravel reads the request as a form. If a handler reads a multipart body itself, `Limits.Body` applies.
-- **Large numbers.** Request fields of type `big.Int`, `big.Rat`, and `big.Float` accept up to 1,000 significant digits.
-- **Traditional Chinese.** Visitors whose language is `zh_TW` or `zh_HK` no longer see translations from `lang/zh.json`, because `zh` is Simplified Chinese. To translate your application for them, add `lang/zh_Hant.json`.
+- **ログイン試行のスロットリング。** `auth.Attempt`と`auth.Validate`は、各ログインとクライアントネットワークごとに[1分あたり5回の試行](authentication.md#throttling-login-attempts)を許可するようになりました。`rate.Attempt`で自分で試行を数えている場合は、そのコードを削除してください。別の回数を許可するには、`auth.AttemptThrottled`を呼び出してください。ログインがスロットリングされると、JSONクライアントは`422`ではなく`429`レスポンスを受け取るようになりました。
+- **スキップされたユニークジョブ。** すでに待機中または実行中の[ユニークジョブ](queues.md#unique-jobs)をディスパッチすると、空の`queue.JobID`が返るようになりました。IDを保存している場合は、最初に`""`を確認してください。
+- **MySQLとMariaDBのアップサート。** [`Upsert`](queries.md#upserts)に渡した行が、指定したカラム以外のユニークインデックスで既存の行と競合する場合、アップサートはユニーク制約違反で失敗するようになりました。以前のバージョンではもう一方の行を更新していました。
+- **リレーションフィルタ内の制限。** `HasWhere`、`DoesntHaveWhere`、`HasCountWhere`、`WithRequiredWhere`、または`WithCountWhere`に渡す関数内の`Limit`または`Offset`は、各親の関連行に適用されるようになりました。以前のバージョンではすべての親に対して1回適用していたため、これらのクエリは異なる結果を返す場合があります。
+- **ルート制約。** 値がルートの`Where`制約に適合しない場合、Laravelは`404`で応答する前に、他のルート、公開ファイル、およびフォールバックを試すようになりました。
+- **エンコードされたスラッシュ。** `r.Is`は、ルーティングと同様に、`%2F`をパスセグメントの一部として扱うようになりました。CSRF保護から除外するパスとCORSで許可するパスも同じルールに従います。
+- **ワークフローURL。** 0または負の期間を指定した`workflow.Expires`は、すでに期限切れのURLを作成するようになりました。以前のバージョンでは期限切れにならないURLを作成していました。有効期限のないURLを作成するには、オプションを省略してください。
+- **マルチパートボディ。** `Limits.Uploads`は、Laravelがリクエストをフォームとして読み取るときにのみ適用されるようになりました。ハンドラがマルチパートボディ自体を読み取る場合は、`Limits.Body`が適用されます。
+- **大きな数値。** `big.Int`、`big.Rat`、および`big.Float`型のリクエストフィールドは、最大1,000桁の有効数字を受け付けます。
+- **繁体字中国語。** 言語が`zh_TW`または`zh_HK`の訪問者は、`zh`が簡体字中国語であるため、`lang/zh.json`の翻訳を見なくなりました。これらの訪問者向けにアプリケーションを翻訳するには、`lang/zh_Hant.json`を追加してください。
 
 ---
 
@@ -150,37 +150,37 @@ New applications return a `Services` value from `services.New`, and nothing chan
 ## v0.5.0
 
 <a name="mailables-and-notifications-receive-the-context"></a>
-### Mailables and notifications receive the context
+### Mailableと通知はコンテキストを受け取ります
 
-A mailable's `Build` method and a notification's `Messages` method now take a `context.Context` first, so they can [translate their text](localization.md#queued-jobs-and-emails) and build URLs. Add the argument to each one:
+Mailableの`Build`メソッドと通知の`Messages`メソッドは、最初に`context.Context`を受け取るようになり、[テキストを翻訳](localization.md#queued-jobs-and-emails)してURLを組み立てられるようになりました。それぞれに引数を追加してください。
 
-| Before | After |
+| 変更前 | 変更後 |
 | --- | --- |
 | `func (m OrderShipped) Build() mail.Message` | `func (m OrderShipped) Build(ctx context.Context) mail.Message` |
 | `func (n InvoicePaid) Messages(user *models.User) (notification.Messages, error)` | `func (n InvoicePaid) Messages(ctx context.Context, user *models.User) (notification.Messages, error)` |
 
-If a test calls `Build` or `Messages` itself, pass `client.Context()`.
+テストが`Build`または`Messages`自体を呼び出す場合は、`client.Context()`を渡してください。
 
-### `Input.Mismatches` takes the context
+### `Input.Mismatches`がコンテキストを受け取ります
 
-If you call `Mismatches` on a `validation.Input` yourself, pass the context whose language the messages should use: `input.Mismatches(ctx)`.
+`validation.Input`の`Mismatches`を自分で呼び出す場合は、メッセージが使うべき言語のコンテキストを渡してください: `input.Mismatches(ctx)`。
 
 <a name="v0-5-0-behavioral-changes"></a>
-### Behavioral changes and optional cleanups
+### 動作の変更と任意のクリーンアップ
 
-- **Lost database connections.** If the connection drops while a query runs, Laravel reconnects and runs the query once more. This includes writes, but not queries inside a transaction. If the database committed a write before the connection dropped, the retry can apply it twice. Protect writes that must not repeat, such as creating an order, with a unique index.
-- **IPv6 rate limits.** Guest limits and login throttling now count every address in an IPv6 `/64` network together. IPv4 limits still apply per address. If you build your own rate limit keys from the client's IP address, use `r.IPNetwork()` to get the same behavior.
+- **失われたデータベース接続。** クエリの実行中に接続が切れた場合、Laravelは再接続してクエリをもう一度実行します。これには書き込みが含まれますが、トランザクション内のクエリは含まれません。接続が切れる前にデータベースが書き込みをコミットしていた場合、再試行でそれを2回適用する可能性があります。注文の作成など、繰り返してはいけない書き込みは、ユニークインデックスで保護してください。
+- **IPv6のレート制限。** ゲスト制限とログインのスロットリングは、IPv6の`/64`ネットワーク内のすべてのアドレスをまとめて数えるようになりました。IPv4の制限は引き続きアドレスごとに適用されます。クライアントのIPアドレスから独自のレート制限キーを組み立てている場合は、`r.IPNetwork()`を使って同じ動作を得てください。
 
 ---
 
 <a name="v0-4-0"></a>
 ## v0.4.0
 
-### Renamed relationship methods and functions
+### 名前が変更されたリレーションメソッドと関数
 
-The [relationship methods](model-relationships.md#filtering-by-related-models) that accept a query callback now end in `Where`. Rename these calls without changing their arguments. The callback still accepts the same builder, so you can keep any ordering and limits on eager loads.
+クエリコールバックを受け取る[リレーションメソッド](model-relationships.md#filtering-by-related-models)は、`Where`で終わるようになりました。引数を変えずにこれらの呼び出しの名前を変更してください。コールバックは引き続き同じビルダを受け取るため、Eagerロード上の並び順や制限をそのまま保持できます。
 
-| Previous name | New name |
+| 以前の名前 | 新しい名前 |
 | --- | --- |
 | `WithQuery` | `WithWhere` |
 | `WithCountQuery` | `WithCountWhere` |
@@ -192,15 +192,15 @@ The [relationship methods](model-relationships.md#filtering-by-related-models) t
 | `OrWhereDoesntHave` | `OrDoesntHaveWhere` |
 | `WhereHasCount` | `HasCountWhere` |
 
-Leave `WithQuery` on redirect responses and `WhereDoesntHaveRelation` on model queries unchanged.
+リダイレクトレスポンスの`WithQuery`と、モデルクエリの`WhereDoesntHaveRelation`は変更しないでください。
 
-If you already chain `Has("posts").With("posts")`, you may replace both calls with `WithRequired("posts")`. When both queries use the same filter, `HasWhere("posts", published).WithWhere("posts", published)` becomes [`WithRequiredWhere("posts", published)`](model-relationships.md#constraining-eager-loads).
+すでに`Has("posts").With("posts")`をチェーンしている場合は、両方の呼び出しを`WithRequired("posts")`に置き換えてもかまいません。両方のクエリが同じフィルタを使う場合、`HasWhere("posts", published).WithWhere("posts", published)`は[`WithRequiredWhere("posts", published)`](model-relationships.md#constraining-eager-loads)になります。
 
-### Move relationship names to the end
+### リレーション名を末尾に移動する
 
-Move the relationship name to the last argument in these [model](model-relationships.md#creating-related-models) and [factory](factories.md#factory-relationships) calls. If exactly one compatible relationship matches the model type, you may omit the name. If several match, Laravel panics and lists the choices.
+これらの[モデル](model-relationships.md#creating-related-models)と[ファクトリ](factories.md#factory-relationships)呼び出しでは、リレーション名を最後の引数に移動してください。モデル型に一致する互換性のあるリレーションがちょうど1つある場合は、名前を省略できます。複数一致する場合は、Laravelはパニックし、選択肢を一覧表示します。
 
-| Previous call | Explicit name | Inferred name |
+| 以前の呼び出し | 明示的な名前 | 推論された名前 |
 | --- | --- | --- |
 | `model.CreateRelated(r, &post, "comments", &comment)` | `model.CreateRelated(r, &post, &comment, "comments")` | `model.CreateRelated(r, &post, &comment)` |
 | `model.CreateManyRelated(r, &post, "comments", comments)` | `model.CreateManyRelated(r, &post, comments, "comments")` | `model.CreateManyRelated(r, &post, comments)` |
@@ -213,52 +213,52 @@ Move the relationship name to the last argument in these [model](model-relations
 | `HasOne("profile", profiles)` | `HasOne(profiles, "profile")` | `HasOne(profiles)` |
 | `HasWith("tags", 2, tags, pinned)` | `HasWith(2, tags, pinned, "tags")` | `HasWith(2, tags, pinned)` |
 
-In interfaces and explicit function types, move the name to the end and change its type from `string` to `...string`. The query builder's `Has("posts")` hasn't changed.
+インターフェイスと明示的な関数型では、名前を末尾に移動し、その型を`string`から`...string`に変更してください。クエリビルダの`Has("posts")`は変わっていません。
 
 <a name="attaching-and-detaching-models"></a>
-### Attaching and detaching models
+### モデルのアタッチとデタッチ
 
-When you pass models or pointers to [attach or detach](model-relationships.md#attaching-and-syncing-join-rows), omit the name if only one join-table relationship matches. For IDs, UUIDs, or multiple matching relationships, use the named form:
+モデルまたはポインタを[アタッチまたはデタッチ](model-relationships.md#attaching-and-syncing-join-rows)するために渡す場合、一致する結合テーブルのリレーションが1つだけなら名前を省略してください。ID、UUID、または複数一致するリレーションの場合は、名前付き形式を使用してください。
 
-| Before | With a name | With models alone |
+| 変更前 | 名前付き | モデルのみ |
 | --- | --- | --- |
 | `model.Attach(r, &post, "tags", tag)` | `model.AttachTo(r, &post, "tags", tag)` | `model.Attach(r, &post, tag)` |
 | `model.Detach(r, &post, "tags", tag)` | `model.DetachFrom(r, &post, "tags", tag)` | `model.Detach(r, &post, tag)` |
 | `posts.Attach("tags", tags...)` | `posts.AttachTo("tags", tags...)` | `posts.Attach(tags...)` |
 
-Check calls with string IDs even if your code compiles. `model.Attach(r, &post, "tags", "abc")` now treats both strings as related values and panics before writing. Use `model.AttachTo(r, &post, "tags", "abc")` instead.
+コードがコンパイルできても、文字列IDを使う呼び出しを確認してください。`model.Attach(r, &post, "tags", "abc")`は両方の文字列を関連値として扱い、書き込む前にパニックを起こすようになりました。代わりに`model.AttachTo(r, &post, "tags", "abc")`を使用してください。
 
-If you already use `AttachMissing` on the development branch, use `model.AttachMissing(r, &post, tags...)` or `model.AttachMissingTo(r, &post, "tags", ids...)`. Move the name to the end in `model.AttachMissingWith(r, &post, links, "tags")`.
+開発ブランチですでに`AttachMissing`を使用している場合は、`model.AttachMissing(r, &post, tags...)`または`model.AttachMissingTo(r, &post, "tags", ids...)`を使用してください。`model.AttachMissingWith(r, &post, links, "tags")`では名前を末尾に移動してください。
 
-Move the name to the end in `model.AttachWith(r, &post, links, "tags")`, `posts.AttachWith(links, "tags")`, and `model.UpdateJoinRow(r, &post, tag.ID, values, "tags")`. You may omit it when the map keys or the argument to `UpdateJoinRow` are models that identify one relationship. `Sync`, `SyncWith`, and `Toggle` still take the name first.
+`model.AttachWith(r, &post, links, "tags")`、`posts.AttachWith(links, "tags")`、および`model.UpdateJoinRow(r, &post, tag.ID, values, "tags")`では名前を末尾に移動してください。マップのキーまたは`UpdateJoinRow`への引数が、1つのリレーションを識別するモデルである場合は、名前を省略できます。`Sync`、`SyncWith`、`Toggle`は引き続き最初に名前を受け取ります。
 
-### Optional column, relationship, and route parameter names
+### 任意のカラム名、リレーション名、およびルートパラメータ名
 
-Existing calls to `Latest`, `Oldest`, and `FromRoute` still work. If you declare these methods in an interface or store them in a variable with an explicit function type, change the final `string` parameter to `...string`. The same applies to `model.FromRoute` and `model.Related`.
+`Latest`、`Oldest`、`FromRoute`への既存の呼び出しは引き続き機能します。これらのメソッドをインターフェイスで宣言したり、明示的な関数型の変数に保存したりする場合は、最後の`string`パラメータを`...string`に変更してください。`model.FromRoute`と`model.Related`も同様です。
 
-If `User` has only one relationship to `Post`, you may shorten `model.Related[Post](&user, "posts")` to [`model.Related[Post](&user)`](model-relationships.md#querying-related-models). If several relationships match, keep the name.
+`User`が`Post`に対して1つのリレーションしか持たない場合は、`model.Related[Post](&user, "posts")`を[`model.Related[Post](&user)`](model-relationships.md#querying-related-models)に短縮できます。複数のリレーションが一致する場合は、名前を残してください。
 
-### Optional environment defaults
+### 任意の環境デフォルト
 
-Existing calls to `env.String`, `env.Int`, and `env.Bool` still work. You may [omit the fallback](configuration.md#reading-environment-variables) when you want `""`, `0`, or `false`. If you declare these methods in an interface or use an explicit function type, make the fallback variadic. For example, change `String(string, string) string` to `String(string, ...string) string`.
+`env.String`、`env.Int`、および`env.Bool`への既存の呼び出しは引き続き機能します。`""`、`0`、または`false`が必要な場合は、[フォールバックを省略](configuration.md#reading-environment-variables)できます。これらのメソッドをインターフェイスで宣言したり、明示的な関数型を使用したりする場合は、フォールバックを可変長にしてください。たとえば、`String(string, string) string`を`String(string, ...string) string`に変更します。
 
-### Renamed validation method
+### 名前が変更されたバリデーションメソッド
 
-Replace `r.ValidateInInto(bag, &form, rules...)` with `r.ValidateIntoBag(bag, &form, rules...)`. The arguments and behavior are unchanged.
+`r.ValidateInInto(bag, &form, rules...)`を`r.ValidateIntoBag(bag, &form, rules...)`に置き換えてください。引数と動作は変わっていません。
 
-### Renamed request cleanup method
+### 名前が変更されたリクエストクリーンアップメソッド
 
-Replace `r.OnFinish(fn)` with [`r.AfterResponse(fn)`](context.md#running-work-after-the-response) for quick cleanup that runs after the HTTP response is flushed. Use [`laravel.OnFinish`](context.md#finish-callbacks) or `laravel.OnFinishFor` when you need a context-aware finish callback that runs before the response is sent or across commands, jobs, and scheduled tasks.
+HTTPレスポンスがフラッシュされた後に実行される簡単なクリーンアップには、`r.OnFinish(fn)`を[`r.AfterResponse(fn)`](context.md#running-work-after-the-response)に置き換えてください。レスポンスが送信される前に実行されるコンテキスト対応の終了コールバックや、コマンド、ジョブ、スケジュールされたタスクをまたいで実行される終了コールバックが必要な場合は、[`laravel.OnFinish`](context.md#finish-callbacks)または`laravel.OnFinishFor`を使用してください。
 
 <a name="v0-4-0-behavioral-changes"></a>
-### Behavioral changes and optional cleanups
+### 動作の変更と任意のクリーンアップ
 
 <a name="tracking-loaded-relationships"></a>
-#### Embed `model.Model` to track loaded relationships
+#### `model.Model`を埋め込んで読み込み済みリレーションを追跡する
 
-Embed `model.Model` by value in each model in `models/`, including `models.User`. You may upgrade one model at a time. Plain structs keep their previous behavior, and no database migration is required.
+`models.User`を含む`models/`内の各モデルに、値として`model.Model`を埋め込みます。モデルは1つずつアップグレードできます。プレーンな構造体は以前の動作を保ち、データベースマイグレーションは不要です。
 
-For example, add the `go.laravel.com/model` import and the embedded field to `models/post.go`. Keep your existing columns, relationships, and tags:
+たとえば、`models/post.go`に`go.laravel.com/model`のインポートと埋め込みフィールドを追加します。既存のカラム、リレーション、タグはそのままにしてください。
 
 ```go
 package models
@@ -274,29 +274,29 @@ type Post struct {
 }
 ```
 
-If you construct models by position, switch to named fields before adding the embed. For example, replace `Post{1, nil, nil}` with `Post{ID: 1}`.
+位置指定でモデルを構築している場合は、埋め込みを追加する前に名前付きフィールドに切り替えてください。たとえば、`Post{1, nil, nil}`を`Post{ID: 1}`に置き換えます。
 
-**What to search for:** `LoadMissing`, `LoadManyMissing`, `Refresh`, `model.Is`, and tests that assert which relationships appear in JSON or Inertia responses.
+**探す対象:** `LoadMissing`、`LoadManyMissing`、`Refresh`、`model.Is`、およびJSONまたはInertiaレスポンスに表示されるリレーションをアサートするテスト。
 
-- If you check `post.Editor == nil` to decide whether to load the editor, use [`!post.RelationLoaded("editor")`](model-relationships.md#checking-whether-a-relationship-is-loaded) instead. A nil `post.Editor` can also mean the query found no editor.
-- `LoadMissing` and `LoadManyMissing` skip relationships that returned no match, even after you change the foreign key. If you relied on a second query, use `Load` or `LoadMany` instead. `Refresh` now queries those relationships again when it reloads the model.
-- With `json:"editor,omitzero"`, `web.JSON` and Inertia still omit an unloaded editor but now send `"editor": null` when no editor matched. Update clients to accept `null`. Go's `json.Marshal` still omits both nil values.
-- [`model.Is`](models.md#comparing-models) now compares connections as well as primary keys. If a test compares a database record with `Post{ID: 1}`, compare the IDs directly or fetch both models from the same connection.
+- `post.Editor == nil`を確認してエディタを読み込むかどうかを決めている場合は、代わりに[`!post.RelationLoaded("editor")`](model-relationships.md#checking-whether-a-relationship-is-loaded)を使用してください。`post.Editor`がnilであることは、クエリがエディタを見つけられなかったことも意味します。
+- `LoadMissing`と`LoadManyMissing`は、外部キーを変更した後でも、一致する結果を返さなかったリレーションをスキップします。2回目のクエリに依存していた場合は、代わりに`Load`または`LoadMany`を使用してください。`Refresh`はモデルを再読み込みするときにそれらのリレーションを再びクエリするようになりました。
+- `json:"editor,omitzero"`の場合、`web.JSON`とInertiaは読み込まれていないエディタを引き続き省略しますが、一致するエディタがなかったときは`"editor": null`を送信するようになりました。クライアントが`null`を受け入れるように更新してください。Goの`json.Marshal`は引き続き両方のnil値を省略します。
+- [`model.Is`](models.md#comparing-models)は主キーだけでなく接続も比較するようになりました。テストがデータベースレコードを`Post{ID: 1}`と比較する場合は、IDを直接比較するか、両方のモデルを同じ接続から取得してください。
 
 ---
 
 <a name="v0-3-0"></a>
 ## v0.3.0
 
-### Breaking API changes
+### 破壊的なAPI変更
 
-#### CSRF token mismatches return `403` with `middleware.ErrCSRFTokenMismatch`
+#### CSRFトークンの不一致は`middleware.ErrCSRFTokenMismatch`とともに`403`を返します
 
-`middleware.ValidateCSRFToken` now rejects missing or mismatched CSRF tokens with `403 Forbidden`, `middleware.ErrCSRFTokenMismatch`, and an `X-CSRF-Error: token-mismatch` response header instead of the non-standard `419 Page Expired` status code. The built-in `419` "Page Expired" reason phrase override has also been removed because IETF `draft-ietf-httpbis-pre-denied` assigns `419` to `Purpose Declined`.
+`middleware.ValidateCSRFToken`は、欠落または一致しないCSRFトークンを、非標準の`419 Page Expired`ステータスコードではなく、`403 Forbidden`、`middleware.ErrCSRFTokenMismatch`、および`X-CSRF-Error: token-mismatch`レスポンスヘッダで拒否するようになりました。組み込みの`419`「Page Expired」理由フレーズのオーバーライドも削除されました。IETFの`draft-ietf-httpbis-pre-denied`が`419`を`Purpose Declined`に割り当てているためです。
 
-**What to search for:** `419` and `Page Expired` across `bootstrap/`, `handlers/`, and `tests/`.
+**探す対象:** `bootstrap/`、`handlers/`、および`tests/`全体の`419`と`Page Expired`。
 
-If you handle expired Inertia forms in `bootstrap/app.go`, match `middleware.ErrCSRFTokenMismatch` with `errors.Is` in `Errors.Render` (or `Errors.Respond`) instead of checking `res.Status == 419` so other `403` responses, such as authorization denials, are not redirected:
+`bootstrap/app.go`で期限切れのInertiaフォームを処理する場合は、`res.Status == 419`を確認する代わりに、`Errors.Render`（または`Errors.Respond`）で`errors.Is`を使って`middleware.ErrCSRFTokenMismatch`を一致させ、認可拒否などの他の`403`レスポンスがリダイレクトされないようにしてください。
 
 ```go
 func renderError(r *web.Request, err error) *web.Response {
@@ -310,27 +310,27 @@ func renderError(r *web.Request, err error) *web.Response {
 }
 ```
 
-Frontend code that checked for `status === 419` (such as an Inertia `httpException` listener or `fetch` handler) should check the `X-CSRF-Error` response header (`headers["x-csrf-error"] === "token-mismatch"`) instead.
+`status === 419`を確認していたフロントエンドコード（Inertiaの`httpException`リスナや`fetch`ハンドラなど）は、代わりに`X-CSRF-Error`レスポンスヘッダ（`headers["x-csrf-error"] === "token-mismatch"`）を確認してください。
 
 ---
 
-#### Maintenance mode has been removed
+#### メンテナンスモードが削除されました
 
-Laravel no longer has a maintenance mode. The `down` and `up` commands, `laravel.IsDownForMaintenance`, and `middleware.PreventRequestsDuringMaintenance` have been removed, and the default global middleware no longer reads the down file on every request.
+Laravelにはメンテナンスモードがなくなりました。`down`と`up`コマンド、`laravel.IsDownForMaintenance`、および`middleware.PreventRequestsDuringMaintenance`が削除され、デフォルトのグローバルミドルウェアはリクエストごとにダウンファイルを読まなくなりました。
 
-**What to search for:** `IsDownForMaintenance`, `PreventRequestsDuringMaintenance`, and `down` or `up` commands in deploy scripts and CI.
+**探す対象:** デプロイスクリプトとCI内の`IsDownForMaintenance`、`PreventRequestsDuringMaintenance`、および`down`または`up`コマンド。
 
-Remove `middleware.PreventRequestsDuringMaintenance{}` if you listed it in your own middleware stack, and remove `down` and `up` from your deploy scripts. To take an application offline during a deploy, use your load balancer or hosting platform instead.
+独自のミドルウェアスタックに`middleware.PreventRequestsDuringMaintenance{}`を列挙していた場合は削除し、デプロイスクリプトから`down`と`up`を削除してください。デプロイ中にアプリケーションをオフラインにするには、代わりにロードバランサまたはホスティングプラットフォームを使用してください。
 
 ---
 
-#### Your user type implements `auth.Authenticatable`
+#### ユーザー型が`auth.Authenticatable`を実装します
 
-Authentication no longer reads your user type's `ID`, `Password`, `RememberToken`, `Email`, and `EmailVerifiedAt` fields by name. Your user type implements `auth.Authenticatable` instead, and `auth.MustVerifyEmail` if it uses [email verification](verification.md). The compiler now checks these methods wherever authentication logs a user in, so a user type that lacks one stops the build rather than panicking at the first login. `auth.RequireVerifiedEmail` is the exception: it checks for `auth.MustVerifyEmail` when a logged-in user reaches it, and panics if the type lacks it.
+認証はユーザー型の`ID`、`Password`、`RememberToken`、`Email`、および`EmailVerifiedAt`フィールドを名前で読まなくなりました。代わりにユーザー型が`auth.Authenticatable`を実装し、[メール確認](verification.md)を使用する場合は`auth.MustVerifyEmail`も実装します。コンパイラは認証がユーザーをログインさせるあらゆる場所でこれらのメソッドを確認するようになったため、どれかが欠けているユーザー型は最初のログインでパニックするのではなく、ビルドを停止します。`auth.RequireVerifiedEmail`は例外です。ログイン済みユーザーがそこに到達したときに`auth.MustVerifyEmail`を確認し、型にそれがなければパニックします。
 
-**What to search for:** the user type passed to `auth.Session`, `auth.ModelUsers`, and `laravel.Users`, usually `models.User`.
+**探す対象:** `auth.Session`、`auth.ModelUsers`、および`laravel.Users`に渡されるユーザー型（通常は`models.User`）。
 
-Add these methods to `models/user.go`, and import `strconv`:
+これらのメソッドを`models/user.go`に追加し、`strconv`をインポートしてください。
 
 ```go
 func (u User) AuthIdentifier() string {
@@ -350,7 +350,7 @@ func (u User) AuthRememberToken() string {
 }
 ```
 
-If your application uses email verification, also implement `auth.MustVerifyEmail` on `User`:
+アプリケーションがメール確認を使用している場合は、`User`に`auth.MustVerifyEmail`も実装してください。
 
 ```go
 func (u User) HasVerifiedEmail() bool {
@@ -362,26 +362,26 @@ func (u User) EmailForVerification() string {
 }
 ```
 
-Keep the value receivers. A pointer receiver doesn't satisfy the interface. If your `Password` is a `*string`, as it is for [social login](social-login.md), return `""` when it's nil.
+値レシーバを保持してください。ポインタレシーバはインターフェイスを満たしません。`Password`が[ソーシャルログイン](social-login.md)でよくあるように`*string`である場合は、nilのとき`""`を返してください。
 
-`AuthIdentifier` must return the same text for an ID as before, `fmt.Sprint` of the `ID` field, or existing sessions and remember cookies stop matching their users. `strconv.FormatInt` gives that text for an `int64` ID.
+`AuthIdentifier`は、以前と同じくIDに対して`ID`フィールドの`fmt.Sprint`のテキストを返す必要があります。そうしないと、既存のセッションとリメンバーCookieがユーザーに一致しなくなります。`strconv.FormatInt`は`int64`IDに対してそのテキストを返します。
 
-Laravel also no longer recognizes an `EmailVerified` bool field, or an `EmailVerifiedAt` of type `time.Time` or `sql.NullTime`. Whatever your fields are, `HasVerifiedEmail` now decides.
+Laravelはまた、`EmailVerified`ブールフィールドや、`time.Time`または`sql.NullTime`型の`EmailVerifiedAt`を認識しなくなりました。フィールドがどのようなものであっても、決めるのは`HasVerifiedEmail`になりました。
 
-### Behavioral changes and optional cleanups
+### 動作の変更と任意のクリーンアップ
 
-- **Fallbacks handle only `GET` and `HEAD`.** Any other request to an unknown path, such as a form posted to a page that doesn't exist, now gets a `404` without running the fallback or its middleware, so it no longer gets a `403` from `ValidateCSRFToken`. Under the API prefix, that `404` is JSON. If a fallback must accept other methods, such as one that forwards requests to another application, register it with `route.Any("/{path...}", ..)` instead.
-- **Mounted storage disks are regular routes.** `route:list` now shows each mounted local disk as `GET|HEAD|PUT /storage/{path...}` instead of an `ANY` fallback. The route names, such as `storage.public`, don't change.
-- **Generated ULIDs are now lowercase.** `str.ULID`, `factory.Faker.ULID`, and auto-generated `db:",ulid"` model keys now produce lowercase ULIDs such as `01arz3ndektsv4rrffq69g5fav` instead of uppercase. Existing uppercase keys still pass `routing.ULID` and `rule.ULID`, and they still match `model.Find`, `model.FromRoute`, and `WhereEq` when queried with their stored uppercase string. Update any tests or regular expressions that expect uppercase ULIDs. Existing rows remain uppercase while new rows are lowercase. On PostgreSQL and SQLite, text comparisons and sorting are case-sensitive, so a lowercased lookup doesn't match an uppercase row. To make all keys lowercase, run a migration that lowercases both the keys and the columns that reference them, such as `UPDATE posts SET id = lower(id)` and `UPDATE comments SET post_id = lower(post_id)`. Where a foreign key constraint checks those columns, drop it before the updates and add it back after them.
-- **Remove the CSRF workaround on the web fallback (optional).** If you added `.Without(middleware.ValidateCSRFToken{})` to the fallback in `routes/web.go`, remove it:
+- **フォールバックは`GET`と`HEAD`のみを処理します。** 存在しないページへのフォーム投稿など、未知のパスへのその他のリクエストは、フォールバックやそのミドルウェアを実行せずに`404`を取得するようになったため、`ValidateCSRFToken`から`403`を取得しなくなりました。APIプレフィックスの下では、その`404`はJSONです。リクエストを別のアプリケーションへ転送するフォールバックなど、他のメソッドを受け入れる必要があるフォールバックは、代わりに`route.Any("/{path...}", ..)`で登録してください。
+- **マウントされたストレージディスクは通常のルートです。** `route:list`は、マウントされた各ローカルディスクを`ANY`フォールバックではなく`GET|HEAD|PUT /storage/{path...}`として表示するようになりました。`storage.public`などのルート名は変わりません。
+- **生成されるULIDが小文字になりました。** `str.ULID`、`factory.Faker.ULID`、および自動生成される`db:",ulid"`モデルキーは、大文字ではなく`01arz3ndektsv4rrffq69g5fav`のような小文字のULIDを生成するようになりました。既存の大文字キーは引き続き`routing.ULID`と`rule.ULID`に合格し、保存されている大文字文字列でクエリすると`model.Find`、`model.FromRoute`、`WhereEq`にも一致します。大文字のULIDを期待するテストや正規表現を更新してください。既存の行は大文字のままですが、新しい行は小文字になります。PostgreSQLとSQLiteではテキストの比較と並べ替えが大文字小文字を区別するため、小文字化した検索は大文字の行に一致しません。すべてのキーを小文字にするには、`UPDATE posts SET id = lower(id)`や`UPDATE comments SET post_id = lower(post_id)`など、キーとそれらを参照するカラムの両方を小文字化するマイグレーションを実行してください。外部キー制約がそれらのカラムを確認する場合は、更新前に制約を削除し、更新後に追加し直してください。
+- **WebフォールバックのCSRF回避策を削除する（任意）。** `routes/web.go`のフォールバックに`.Without(middleware.ValidateCSRFToken{})`を追加していた場合は、それを削除してください。
 
 ```go
-// Before
+// 変更前
 route.Fallback(func(*web.Request) *web.Response {
 	return web.Abort(http.StatusNotFound)
 }).Without(middleware.ValidateCSRFToken{})
 
-// After
+// 変更後
 route.Fallback(func(*web.Request) *web.Response {
 	return web.Abort(http.StatusNotFound)
 })
@@ -392,16 +392,16 @@ route.Fallback(func(*web.Request) *web.Response {
 <a name="v0-2-0"></a>
 ## v0.2.0
 
-### Breaking API changes
+### 破壊的なAPI変更
 
-#### `auth.Ability` and `auth.GuestAbility` receive `context.Context`
+#### `auth.Ability`と`auth.GuestAbility`が`context.Context`を受け取ります
 
-`auth.Ability[U]` and `auth.GuestAbility[U]` in `go.laravel.com/auth` now receive `ctx context.Context` as their first parameter. `auth.Allows` and `auth.AuthorizeFor` also take `ctx` as their first argument.
+`go.laravel.com/auth`の`auth.Ability[U]`と`auth.GuestAbility[U]`は、最初のパラメータとして`ctx context.Context`を受け取るようになりました。`auth.Allows`と`auth.AuthorizeFor`も最初の引数として`ctx`を受け取ります。
 
-**What to search for:** `auth.Ability`, `auth.GuestAbility`, `auth.Allows(`, `auth.AuthorizeFor(`.
+**探す対象:** `auth.Ability`、`auth.GuestAbility`、`auth.Allows(`、`auth.AuthorizeFor(`。
 
 ```go
-// Before
+// 変更前
 func UpdatePost(post *models.Post) auth.Ability[models.User] {
 	return func(user *models.User) error {
 		return auth.Allow(user.ID == post.UserID)
@@ -419,14 +419,14 @@ func DeletePost(ctx context.Context, post *models.Post) auth.Ability[models.User
 	}
 }
 
-// Handlers and callers
+// ハンドラと呼び出し元
 auth.Authorize(r, policies.DeletePost(r, &post))
 auth.AuthorizeFor(&team, policies.CreateProject())
 auth.Allows(&team, policies.CreateProject())
 ```
 
 ```go
-// After
+// 変更後
 func UpdatePost(post *models.Post) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.ID == post.UserID)
@@ -444,24 +444,24 @@ func DeletePost(post *models.Post) auth.Ability[models.User] {
 	}
 }
 
-// Handlers and callers
+// ハンドラと呼び出し元
 auth.Authorize(r, policies.DeletePost(&post))
 auth.AuthorizeFor(r, &team, policies.CreateProject())
 auth.Allows(r, &team, policies.CreateProject())
 ```
 
-Update any policy wrappers (such as `orAdmin`), direct ability invocations in tests (`policies.UpdatePost(&post)(t.Context(), &user)`), and policy snippets in `.agents/skills/auth-and-authorization/SKILL.md`.
+ポリシーラッパ（`orAdmin`など）、テスト内の直接のアビリティ呼び出し（`policies.UpdatePost(&post)(t.Context(), &user)`）、および`.agents/skills/auth-and-authorization/SKILL.md`内のポリシースニペットを更新してください。
 
 ---
 
-#### `channel.Private` and `channel.Presence` are typed to a user and reject guests automatically
+#### `channel.Private`と`channel.Presence`はユーザー型付きになり、ゲストを自動的に拒否します
 
-In `go.laravel.com/routing`, `channel.Private` and `channel.Presence` now accept callbacks that receive the authenticated user pointer (`*U`). Unauthenticated guests are rejected with `403 Forbidden` before the callback runs, so `user` is never `nil`.
+`go.laravel.com/routing`では、`channel.Private`と`channel.Presence`は、認証済みユーザーポインタ（`*U`）を受け取るコールバックを受け入れるようになりました。未認証のゲストはコールバックが実行される前に`403 Forbidden`で拒否されるため、`user`が`nil`になることはありません。
 
-**What to search for:** `.Private(`, `.Presence(` in `routes/channels.go` and any packages calling `app.Channels`.
+**探す対象:** `routes/channels.go`と`app.Channels`を呼び出す任意のパッケージ内の`.Private(`と`.Presence(`。
 
 ```go
-// Before
+// 変更前
 func Channels(channel *routing.Channels) {
 	channel.Private("orders.{order}", func(r *web.Request) (bool, error) {
 		user := r.User[models.User]()
@@ -488,7 +488,7 @@ func Channels(channel *routing.Channels) {
 ```
 
 ```go
-// After
+// 変更後
 func Channels(channel *routing.Channels) {
 	channel.Private("orders.{order}", func(r *web.Request, user *models.User) (bool, error) {
 		order, err := model.FromRoute[models.Order](r, "order")
@@ -509,13 +509,13 @@ func Channels(channel *routing.Channels) {
 }
 ```
 
-If a channel authenticates without a typed user model (for example, a reusable package that doesn't know the application's user type, or a signed token), switch to `channel.PrivateRequest` or `channel.PresenceRequest`, which keep the `func(r *web.Request)` signature and leave guest checks to the callback.
+チャネルが型付きユーザーモデルなしで認証する場合（アプリケーションのユーザー型を知らない再利用可能なパッケージや署名付きトークンなど）は、`func(r *web.Request)`シグネチャを保ち、ゲスト確認をコールバックに任せる`channel.PrivateRequest`または`channel.PresenceRequest`に切り替えてください。
 
 ---
 
-#### Lazy `cache.Use`, `cache.Memo`, `cache.Lock`, and `cache.RestoreLock`
+#### レイジーな`cache.Use`、`cache.Memo`、`cache.Lock`、`cache.RestoreLock`
 
-In `go.laravel.com/cache`, store and lock selectors no longer take `ctx` up front, eliminating redundant context arguments:
+`go.laravel.com/cache`では、ストアとロックのセレクタは最初に`ctx`を受け取らなくなり、冗長なコンテキスト引数がなくなりました。
 
 - `cache.Named(ctx, name)` → `cache.Use(name)`
 - `cache.Memo(ctx)` → `cache.Memo()`
@@ -523,10 +523,10 @@ In `go.laravel.com/cache`, store and lock selectors no longer take `ctx` up fron
 - `cache.RestoreLock(ctx, name, owner)` → `cache.RestoreLock(name, owner)`
 - `cache.RestoreLock(ctx, name, "").ForceRelease(ctx)` → `cache.ForceReleaseLock(ctx, name)`
 
-**What to search for:** `cache.Named(`, `cache.Memo(`, `cache.Lock(`, `cache.RestoreLock(`, `s.UseCache(`.
+**探す対象:** `cache.Named(`、`cache.Memo(`、`cache.Lock(`、`cache.RestoreLock(`、`s.UseCache(`。
 
 ```go
-// Before
+// 変更前
 reports := cache.Named(r, "database")
 total, err := reports.Remember[int](r, "reports:total", time.Hour, countOrders)
 
@@ -538,7 +538,7 @@ s.UseCache(cache.Named(ctx, "database"))
 ```
 
 ```go
-// After
+// 変更後
 reports := cache.Use("database")
 total, err := reports.Remember(r, "reports:total", time.Hour, countOrders)
 
@@ -551,21 +551,21 @@ s.UseCache(cache.Use("database"))
 
 ---
 
-#### `storage.Stat` replaces `Disk.Metadata`, plus top-level `storage.Build`
+#### `storage.Stat`が`Disk.Metadata`を置き換え、さらにトップレベルの`storage.Build`も追加
 
-In `go.laravel.com/storage`, `Disk.Metadata` has been renamed to `Disk.Stat`, and top-level `storage.Stat` and `storage.Build` helpers have been added.
+`go.laravel.com/storage`では、`Disk.Metadata`が`Disk.Stat`に名前変更され、トップレベルの`storage.Stat`と`storage.Build`ヘルパが追加されました。
 
-**What to search for:** `.Metadata(`, `storage.From(`, `storage.Build`.
+**探す対象:** `.Metadata(`、`storage.From(`、`storage.Build`。
 
 ```go
-// Before
+// 変更前
 meta, err := storage.From(r).Metadata(r, "reports/monthly.csv")
 diskMeta, err := storage.Use("s3").Metadata(r, "reports/monthly.csv")
 imports, err := storage.From(ctx).Build(config.LocalDisk{Root: "/var/imports"})
 ```
 
 ```go
-// After
+// 変更後
 meta, err := storage.Stat(r, "reports/monthly.csv")
 diskMeta, err := storage.Use("s3").Stat(r, "reports/monthly.csv")
 imports, err := storage.Build(ctx, config.LocalDisk{Root: "/var/imports"})
@@ -573,43 +573,43 @@ imports, err := storage.Build(ctx, config.LocalDisk{Root: "/var/imports"})
 
 ---
 
-#### `db.Writer` returns `context.Context`
+#### `db.Writer`が`context.Context`を返します
 
-In `go.laravel.com/db`, `db.Writer(ctx)` now returns a `context.Context` bound to the connection's primary writer (matching `db.Connection` and `db.Outside`) instead of `*db.DB`.
+`go.laravel.com/db`では、`db.Writer(ctx)`は、`*db.DB`の代わりに、接続のプライマリライタにバインドされた`context.Context`を返すようになりました（`db.Connection`と`db.Outside`と一致）。
 
-**What to search for:** `db.Writer(`.
+**探す対象:** `db.Writer(`。
 
 ```go
-// Before
+// 変更前
 post, err := db.Table("posts").On(db.Writer(r)).Find[models.Post](r, id)
 ```
 
 ```go
-// After
+// 変更後
 post, err := db.Table("posts").Find[models.Post](db.Writer(r), id)
-// Also works with models and raw queries:
+// モデルと生のクエリでも動作します
 post, err := model.Find[models.Post](db.Writer(r), id)
 ```
 
-If you need the `*db.DB` writer handle directly, call `db.From(r).Writer()`.
+`*db.DB`ライタハンドルを直接必要とする場合は、`db.From(r).Writer()`を呼び出してください。
 
 ---
 
-#### `redis.From` returns the default client; `redis.Manager` replaces the registry getter
+#### `redis.From`がデフォルトクライアントを返し、`redis.Manager`がレジストリ取得関数を置き換えます
 
-In `go.laravel.com/redis`, `redis.Default(ctx)` has been removed and `redis.From(ctx)` now returns the default `redis.Client`. Dynamic connection registration (`Add` and `Remove`) moved to `redis.Manager(ctx)`.
+`go.laravel.com/redis`では、`redis.Default(ctx)`が削除され、`redis.From(ctx)`がデフォルトの`redis.Client`を返すようになりました。動的な接続登録（`Add`と`Remove`）は`redis.Manager(ctx)`に移動しました。
 
-**What to search for:** `redis.Default(`, `redis.From(`.
+**探す対象:** `redis.Default(`、`redis.From(`。
 
 ```go
-// Before
+// 変更前
 views, err := redis.Default(r).Incr(r, "post:42:views").Result()
 redis.From(ctx).Add("team:"+team.Slug, config.RedisConnection{URL: team.RedisURL})
 err = redis.From(ctx).Remove("team:" + team.Slug)
 ```
 
 ```go
-// After
+// 変更後
 views, err := redis.From(r).Incr(r, "post:42:views").Result()
 redis.Manager(ctx).Add("team:"+team.Slug, config.RedisConnection{URL: team.RedisURL})
 err = redis.Manager(ctx).Remove("team:" + team.Slug)
@@ -617,8 +617,8 @@ err = redis.Manager(ctx).Remove("team:" + team.Slug)
 
 ---
 
-### Behavioral changes and optional cleanups
+### 動作の変更と任意のクリーンアップ
 
-- **Sticky database connections default to `true`.** Requests, console commands, and jobs that write to a database connection with read replicas now automatically read from the primary for the rest of that unit of work. Set `DB_STICKY=false` (or `Sticky: config.NeverSticky` on a named `config.Connection`) if your application intentionally relies on non-sticky reads.
-- **Trusted proxies `"*"` trusts only the immediate calling proxy.** `TRUSTED_PROXIES="*"` now trusts only the direct peer (`RemoteAddr`) rather than every hop in `X-Forwarded-For`. If your application sits behind multiple proxies, configure their IPs or CIDRs explicitly.
-- **Inline rules on `r.ValidateInto`, `r.ValidateInInto`, and `r.QueryInto` (optional).** You may now pass `rule.Field(...)` arguments directly to `r.ValidateInto(&form, rules...)`, `r.ValidateInInto(bag, &form, rules...)`, and `r.QueryInto(&q, rules...)`, removing the need for single-use form structs with unexported fields when passing handler-loaded state into validation rules.
+- **スティッキーなデータベース接続のデフォルトが`true`になりました。** 読み取りレプリカを持つデータベース接続に書き込むリクエスト、コンソールコマンド、およびジョブは、その作業単位の残りの間、自動的にプライマリから読み取るようになりました。アプリケーションが意図的に非スティッキーな読み取りに依存している場合は、`DB_STICKY=false`（または名前付き`config.Connection`で`Sticky: config.NeverSticky`）を設定してください。
+- **信頼済みプロキシ`"*"`は直接の呼び出し元プロキシのみを信頼します。** `TRUSTED_PROXIES="*"`は、`X-Forwarded-For`のすべてのホップではなく、直接のピア（`RemoteAddr`）のみを信頼するようになりました。アプリケーションが複数のプロキシの背後にある場合は、それらのIPまたはCIDRを明示的に設定してください。
+- **`r.ValidateInto`、`r.ValidateInInto`、および`r.QueryInto`のインラインルール（任意）。** `rule.Field(...)`引数を`r.ValidateInto(&form, rules...)`、`r.ValidateInInto(bag, &form, rules...)`、および`r.QueryInto(&q, rules...)`に直接渡せるようになり、ハンドラで読み込んだ状態をバリデーションルールに渡すために、非公開フィールドを持つ使い捨てのフォーム構造体が必要なくなりました。

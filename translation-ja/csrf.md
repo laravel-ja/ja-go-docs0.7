@@ -1,17 +1,17 @@
-# CSRF Protection
+# CSRF保護
 
-- [Introduction](#introduction)
-- [How Laravel protects your application](#how-laravel-protects-your-application)
-- [Sending the token](#sending-the-token)
-    - [Forms](#forms)
-    - [JavaScript and Inertia](#javascript-and-inertia)
-- [Excluding URIs from protection](#excluding-uris-from-protection)
-- [Accepting requests from subdomains](#accepting-requests-from-subdomains)
+- [イントロダクション](#introduction)
+- [Laravelによるアプリケーションの保護](#how-laravel-protects-your-application)
+- [トークンの送信](#sending-the-token)
+    - [フォーム](#forms)
+    - [JavaScriptとInertia](#javascript-and-inertia)
+- [保護からのURIの除外](#excluding-uris-from-protection)
+- [サブドメインからのリクエストの受け入れ](#accepting-requests-from-subdomains)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Cross-site request forgery (CSRF) is an attack in which another website makes a signed-in user's browser send a request to your application. For example, imagine your application has a `/user/email` route that accepts a `POST` request to change the user's email address. Without protection, a malicious site could include a form that posts the attacker's own email address to that route, and submit it as soon as the page loads:
+クロスサイトリクエストフォージェリ（CSRF）は、別のWebサイトが、ログイン済みのユーザーのブラウザにあなたのアプリケーションへリクエストを送信させる攻撃です。たとえば、あなたのアプリケーションに、ユーザーのメールアドレスを変更する`POST`リクエストを受け付ける`/user/email`ルートがあるとします。保護がなければ、悪意のあるサイトは攻撃者自身のメールアドレスをそのルートへPOSTするフォームを含め、ページが読み込まれるとすぐに送信できます。
 
 ```html
 <form action="https://your-application.com/user/email" method="POST">
@@ -23,31 +23,31 @@ Cross-site request forgery (CSRF) is an attack in which another website makes a 
 </script>
 ```
 
-The user's browser sends their session cookie along with the request. So if the attacker lures one of your users to that page, your application changes the user's email address to the attacker's.
+ユーザーのブラウザは、リクエストと一緒にセッションクッキーを送信します。そのため、攻撃者があなたのユーザーの1人をそのページへ誘導すると、あなたのアプリケーションはユーザーのメールアドレスを攻撃者のものに変更してしまいます。
 
-Laravel protects your application from these requests by default. The `web` [middleware group](middleware.md#middleware-groups) includes a middleware that checks every request except `GET`, `HEAD`, and `OPTIONS` requests. Since those three methods are never checked, make sure your routes that respond to them don't change any data.
+Laravelはデフォルトでこれらのリクエストからアプリケーションを保護します。`web`[ミドルウェアグループ](middleware.md#middleware-groups)には、`GET`、`HEAD`、`OPTIONS`リクエストを除くすべてのリクエストをチェックするミドルウェアが含まれています。これら3つのメソッドは決してチェックされないため、それらに応答するルートがデータを変更しないようにしてください。
 
 <a name="how-laravel-protects-your-application"></a>
-## How Laravel protects your application
+## Laravelによるアプリケーションの保護
 
-The `ValidateCSRFToken` middleware in the `web` group checks each request in two steps:
+`web`グループの`ValidateCSRFToken`ミドルウェアは、各リクエストを2つのステップでチェックします。
 
-1. If the browser's `Sec-Fetch-Site` header says the request comes from your application's own origin, the middleware lets the request through. Modern browsers send this header over HTTPS, so this step covers nearly every request from your own pages.
-2. Otherwise, the request must carry the CSRF token stored in the user's [session](session.md). If the token is missing or doesn't match, the middleware rejects the request with a `403` response carrying an `X-CSRF-Error: token-mismatch` header.
+1. ブラウザの`Sec-Fetch-Site`ヘッダがリクエストをあなたのアプリケーション自身のオリジンからのものだと示している場合、ミドルウェアはリクエストを通します。最近のブラウザはHTTPSでこのヘッダを送信するため、このステップはあなた自身のページからのほぼすべてのリクエストをカバーします。
+2. そうでない場合、リクエストはユーザーの[セッション](session.md)に保存されたCSRFトークンを含んでいなければなりません。トークンが欠落しているか一致しない場合、ミドルウェアは`X-CSRF-Error: token-mismatch`ヘッダを付けた`403`レスポンスでリクエストを拒否します。
 
-Another site can't read your user's token, so it can't forge a request that carries it. Laravel also changes the token each time the user signs in or out.
+別のサイトはあなたのユーザーのトークンを読み取れないため、そのトークンを含むリクエストを偽造できません。Laravelはまた、ユーザーがログインまたはログアウトするたびにトークンを変更します。
 
-If your application uses [Inertia](inertia.md), you may send users back to their form with a message instead of showing them the `403` page. To learn more, check out the Inertia guide's section on [expired pages](inertia.md#expired-pages).
+アプリケーションが[Inertia](inertia.md)を使用している場合、ユーザーに`403`ページを表示する代わりに、メッセージ付きでユーザーをフォームへ戻すこともできます。詳しくは、Inertiaガイドの[期限切れページ](inertia.md#expired-pages)のセクションを参照してください。
 
 <a name="sending-the-token"></a>
-## Sending the token
+## トークンの送信
 
-Most requests from your own pages pass the `Sec-Fetch-Site` check, so `ValidateCSRFToken` never needs to look at their CSRF token. However, older browsers don't send the `Sec-Fetch-Site` header, and no browser sends it over plain HTTP, so those requests must carry the token instead. To make sure every request works, send the CSRF token from all of your forms and JavaScript requests.
+あなた自身のページからのほとんどのリクエストは`Sec-Fetch-Site`チェックを通過するため、`ValidateCSRFToken`がそれらのCSRFトークンを調べる必要はありません。ただし、古いブラウザは`Sec-Fetch-Site`ヘッダを送信せず、どのブラウザも平文のHTTPでは送信しないため、それらのリクエストは代わりにトークンを含める必要があります。すべてのリクエストが確実に機能するように、すべてのフォームとJavaScriptリクエストからCSRFトークンを送信してください。
 
 <a name="forms"></a>
-### Forms
+### フォーム
 
-An HTML form sends the token in a hidden `_token` field. You don't need to write the field yourself. In a [view](templates.md#forms-and-csrf), call `csrfField` inside the form, and Laravel renders the hidden field with the current token:
+HTMLフォームは隠し`_token`フィールドでトークンを送信します。フィールドを自分で書く必要はありません。[ビュー](templates.md#forms-and-csrf)でフォーム内で`csrfField`を呼び出すと、Laravelが現在のトークンを持つ隠しフィールドをレンダします。
 
 ```html
 <form method="POST" action="/profile">
@@ -58,17 +58,17 @@ An HTML form sends the token in a hidden `_token` field. You don't need to write
 ```
 
 <a name="javascript-and-inertia"></a>
-### JavaScript and Inertia
+### JavaScriptとInertia
 
-The `ValidateCSRFToken` middleware in the `web` group puts the CSRF token in an `XSRF-TOKEN` cookie. Axios and [Inertia](inertia.md) read that cookie and automatically send its value back in an `X-XSRF-TOKEN` header.
+`web`グループの`ValidateCSRFToken`ミドルウェアは、CSRFトークンを`XSRF-TOKEN`クッキーに入れます。Axiosと[Inertia](inertia.md)はそのクッキーを読み取り、その値を`X-XSRF-TOKEN`ヘッダで自動的に送り返します。
 
-Some clients, such as the browser's built-in `fetch`, don't read the cookie. For those, send the token in an `X-CSRF-TOKEN` header instead. First, render the token in a `<meta>` tag in your layout view with `csrfToken`:
+ブラウザに組み込まれている`fetch`のような一部のクライアントは、そのクッキーを読み取りません。それらには代わりに`X-CSRF-TOKEN`ヘッダでトークンを送信してください。まず、レイアウトビューで`csrfToken`を使ってトークンを`<meta>`タグにレンダします。
 
 ```html
 <meta name="csrf-token" content="{{csrfToken}}">
 ```
 
-Then read the tag each time you send a request, rather than once when the page loads, because the token changes when the user signs in:
+次に、トークンはユーザーがログインすると変更されるため、ページの読み込み時に一度だけ読み取るのではなく、リクエストを送信するたびにタグを読み取ってください。
 
 ```js
 fetch("/messages", {
@@ -82,13 +82,13 @@ fetch("/messages", {
 ```
 
 <a name="excluding-uris-from-protection"></a>
-## Excluding URIs from protection
+## 保護からのURIの除外
 
-Sometimes you may need to exclude a few URIs from CSRF protection. For example, if you process payments with Stripe and use its webhooks, Stripe's servers post to your application directly, and Stripe has no way of knowing your user's CSRF token. When applicable, verify those requests with the signature the provider sends instead.
+CSRF保護からいくつかのURIを除外する必要がある場合があります。たとえば、Stripeで決済を処理してそのWebhookを使用している場合、Stripeのサーバはアプリケーションへ直接POSTし、StripeはあなたのユーザーのCSRFトークンを知る方法がありません。該当する場合は、代わりにプロバイダが送信する署名でそれらのリクエストを検証してください。
 
-A webhook rarely needs the session, so the best place for it is usually `routes/api.go`. Laravel skips CSRF checks on stateless API requests, even when you [enable sessions for your frontend](api-authentication.md#single-page-apps). If you'd like to keep a webhook in `routes/web.go`, you may exclude it from `ValidateCSRFToken` instead.
+Webhookがセッションを必要とすることはほとんどないため、通常は`routes/api.go`が最適な場所です。Laravelは、[フロントエンドでセッションを有効にする](api-authentication.md#single-page-apps)場合でも、ステートレスなAPIリクエストのCSRFチェックをスキップします。Webhookを`routes/web.go`に残したい場合は、代わりに`ValidateCSRFToken`から除外できます。
 
-To exclude several URIs at once, such as every webhook route, replace the `ValidateCSRFToken` middleware in `bootstrap/app.go` with one that lists the URIs to skip. A `*` matches any part of a URI, so `stripe/*` excludes `/stripe/webhook`, `/stripe/refunds`, and every other URI under `/stripe`:
+すべてのWebhookルートなど、複数のURIを一度に除外するには、`bootstrap/app.go`の`ValidateCSRFToken`ミドルウェアを、スキップするURIを列挙したものに置き換えます。`*`はURIの任意の部分に一致するため、`stripe/*`は`/stripe/webhook`、`/stripe/refunds`、および`/stripe`の下のその他すべてのURIを除外します。
 
 ```go
 import (
@@ -102,7 +102,7 @@ Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 },
 ```
 
-To exclude a single route, you may instead chain `Without` onto the route's definition in your route file. This keeps the exclusion next to the route it applies to:
+1つのルートを除外するには、代わりにルートファイル内のルート定義に`Without`をチェーンさせることもできます。これにより、除外を適用先のルートのそばに置けます。
 
 ```go
 import "go.laravel.com/middleware"
@@ -111,9 +111,9 @@ route.Post("/stripe/webhook", webhooks.Stripe).Without(middleware.ValidateCSRFTo
 ```
 
 <a name="accepting-requests-from-subdomains"></a>
-## Accepting requests from subdomains
+## サブドメインからのリクエストの受け入れ
 
-Some applications span several subdomains that post to each other. For example, a page on `dashboard.example.com` might post a form to `example.com`. The browser marks that request as coming from the same site rather than the same origin, so `ValidateCSRFToken` checks it for a CSRF token. To let requests from your other subdomains through without a token, replace the middleware in `bootstrap/app.go` with one that sets `AllowSameSite`:
+アプリケーションによっては、相互にPOSTする複数のサブドメインにまたがるものがあります。たとえば、`dashboard.example.com`のページが`example.com`へフォームをPOSTする場合があります。ブラウザはそのリクエストを、同じオリジンではなく同じサイトからのものとしてマークするため、`ValidateCSRFToken`はCSRFトークンをチェックします。他のサブドメインからのリクエストをトークンなしで通すには、`bootstrap/app.go`のミドルウェアを`AllowSameSite`を設定するものに置き換えます。
 
 ```go
 import (

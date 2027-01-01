@@ -1,24 +1,24 @@
-# Database: Seeding
+# データベース：シーディング
 
-- [Introduction](#introduction)
-- [Writing seeders](#writing-seeders)
-    - [Where seeders live](#where-seeders-live)
-    - [Using model factories](#using-model-factories)
-    - [Calling other seeders](#calling-other-seeders)
-    - [Muting model events](#muting-model-events)
-    - [Seeders you can run again](#seeders-you-can-run-again)
-- [Running seeders](#running-seeders)
-    - [Seeding after migrating](#seeding-after-migrating)
-    - [Choosing a connection](#choosing-a-connection)
-    - [Forcing seeders to run in production](#forcing-seeders-to-run-in-production)
-- [Seeding in tests](#seeding-in-tests)
+- [イントロダクション](#introduction)
+- [シーダの記述](#writing-seeders)
+    - [シーダの配置場所](#where-seeders-live)
+    - [モデルファクトリの使用](#using-model-factories)
+    - [他のシーダの呼び出し](#calling-other-seeders)
+    - [モデルイベントのミュート](#muting-model-events)
+    - [再実行できるシーダ](#seeders-you-can-run-again)
+- [シーダの実行](#running-seeders)
+    - [マイグレーション後のシーディング](#seeding-after-migrating)
+    - [接続の選択](#choosing-a-connection)
+    - [本番環境でシーダの実行を強制する](#forcing-seeders-to-run-in-production)
+- [テストでのシーディング](#seeding-in-tests)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Laravel includes the ability to seed your database with test data using seeders, giving you a test account, sample records, and baseline reference data right after running migrations.
+Laravelには、シーダを使ってデータベースにテストデータを投入する機能があり、マイグレーションの実行直後に、テスト用アカウント、サンプルレコード、基準となる参照データを用意できます。
 
-A seeder is a named function that populates your database with initial or test data. New applications list their seeders in `database/seeders/seeders.go`, and `db:seed` runs every seeder in the list, in order. For example, this seeder creates a test user with the `User` [factory](factories.md) that new applications include:
+シーダは、データベースに初期データやテストデータを投入するための名前付き関数です。新しいアプリケーションでは、シーダを`database/seeders/seeders.go`に列挙し、`db:seed`はリスト内のすべてのシーダを順番に実行します。たとえば、このシーダは新しいアプリケーションに含まれる`User` [ファクトリ](factories.md)を使ってテストユーザーを作成します。
 
 ```go
 // database/seeders/seeders.go
@@ -47,16 +47,16 @@ func users(ctx context.Context) error {
 }
 ```
 
-To populate your database with every seeder in the list, run the `db:seed` command:
+データベースにリスト内のすべてのシーダのデータを投入するには、`db:seed`コマンドを実行します。
 
 ```shell
 laravel db:seed
 ```
 
 <a name="writing-seeders"></a>
-## Writing seeders
+## シーダの記述
 
-A seeder's `Run` function takes a context and returns an error. The context carries the seeding run's transaction, so every row you write with that `ctx` commits or rolls back with the rest of the run. Inside a seeder, you may write rows with [models](models.md), the [query builder](queries.md), raw SQL, or [model factories](factories.md). The seeder's `Name` is the name you pass to `db:seed` to run it alone. For example, this seeder creates your application's default roles:
+シーダの`Run`関数はコンテキストを受け取り、エラーを返します。コンテキストはシーディング実行のトランザクションを引き継ぐため、その`ctx`で書き込んだすべての行は、実行の残りの部分と一緒にコミットまたはロールバックされます。シーダ内では、[モデル](models.md)、[クエリビルダ](queries.md)、生のSQL、または[モデルファクトリ](factories.md)を使って行を書き込めます。シーダの`Name`は、そのシーダだけを実行するために`db:seed`に渡す名前です。たとえば、このシーダはアプリケーションのデフォルトのロールを作成します。
 
 ```go
 // database/seeders/roles.go
@@ -79,18 +79,18 @@ func roles(ctx context.Context) error {
 }
 ```
 
-Because `InsertOrIgnore` skips a row that already exists (assuming a unique index on `name`), running this seeder again won't insert duplicate roles.
+`InsertOrIgnore`は既に存在する行をスキップする（`name`に一意インデックスがあると仮定）ため、このシーダを再実行しても重複したロールは挿入されません。
 
-A seeder's `ctx` reaches the rest of your application, as a [console command's](console.md) does, so you may call `config.From(ctx)`, `storage.From(ctx)`, and your models in a seeder:
+シーダの`ctx`は[コンソールコマンド](console.md)と同様にアプリケーションの他の部分にも届くため、シーダ内で`config.From(ctx)`、`storage.From(ctx)`、およびモデルを呼び出せます。
 
 ```go
 disk := storage.From(ctx)
 ```
 
 <a name="where-seeders-live"></a>
-### Where seeders live
+### シーダの配置場所
 
-New applications give each seeder a file of its own in `database/seeders`, and list them in `All` in `database/seeders/seeders.go`. Adding a seeder takes two steps: write its function, and add it to `All`. `db:seed` runs the seeders in the order of the list, so put a seeder after the seeders whose rows it needs:
+新しいアプリケーションでは、各シーダに`database/seeders`内の専用ファイルを与え、`database/seeders/seeders.go`の`All`にそれらを列挙します。シーダを追加するには2つの手順が必要です。関数を書き、`All`に追加します。`db:seed`はリストの順番にシーダを実行するため、必要な行を持つシーダの後に配置してください。
 
 ```go
 // database/seeders/seeders.go
@@ -101,7 +101,7 @@ var All = []laravel.Seeder{
 }
 ```
 
-New applications pass the list to Laravel in `bootstrap/app.go`:
+新しいアプリケーションは`bootstrap/app.go`でリストをLaravelに渡します。
 
 ```go
 // bootstrap/app.go
@@ -112,12 +112,12 @@ return laravel.Options{
 }
 ```
 
-An installed [package](packages.md#seeders) may add seeders of its own, such as a billing package's plans. `db:seed` runs the package's seeders before yours, so your seeders may use their rows.
+インストールした[パッケージ](packages.md#seeders)が独自のシーダを追加する場合があります（請求パッケージのプランなど）。`db:seed`はパッケージのシーダをあなたのシーダより先に実行するため、あなたのシーダはそれらの行を利用できます。
 
 <a name="using-model-factories"></a>
-### Using model factories
+### モデルファクトリの使用
 
-Writing out columns for dozens of records by hand quickly becomes tedious. You may use [model factories](factories.md#using-factories-in-seeders) inside seeders to generate realistic test data. For example, this seeder uses the `User` factory and a `Post` factory like the one in the factories guide to create ten users with five published posts each:
+数十件のレコードのカラムを手作業で書き出すのはすぐに面倒になります。シーダ内で[モデルファクトリ](factories.md#using-factories-in-seeders)を使って現実的なテストデータを生成できます。たとえば、このシーダは`User`ファクトリと、ファクトリガイドにあるような`Post`ファクトリを使って、公開済みの投稿を5件ずつ持つユーザーを10人作成します。
 
 ```go
 // database/seeders/posts.go
@@ -138,14 +138,14 @@ func posts(ctx context.Context) error {
 }
 ```
 
-When seeding thousands of rows that you don't need back as models, call [`InsertMany`](factories.md#inserting-many-rows) on the factory instead of `CreateMany`, which writes many rows in each statement rather than one insert per model.
+モデルとして返す必要のない数千行をシーディングする場合は、`CreateMany`ではなくファクトリで[`InsertMany`](factories.md#inserting-many-rows)を呼び出します。これはモデルごとに1回挿入するのではなく、各文で多数の行を書き込みます。
 
 <a name="calling-other-seeders"></a>
-### Calling other seeders
+### 他のシーダの呼び出し
 
-When a seeder needs rows that another seeder writes, you may run the other seeder first. Call `laravel.CallSeeder` with the `ctx` your seeder received and the other seeder's name. The other seeder's rows join the run's transaction.
+シーダが、別のシーダが書き込む行を必要とする場合、その別のシーダを先に実行できます。受け取った`ctx`と、もう一方のシーダの名前を指定して`laravel.CallSeeder`を呼び出します。そのシーダの行は実行のトランザクションに加わります。
 
-Each seeder runs at most once per `db:seed` run, even when `All` lists it and other seeders call it too. That means a seeder can safely call the seeders it depends on without creating duplicate records. For example, `comments` calls the `posts` seeder, so running `db:seed comments` on its own still has posts to comment on. It then uses a `Comment` factory like the one in the [factories guide's section on recycling models](factories.md#recycling-models) to spread three hundred comments over the existing users and posts:
+各シーダは、`All`に列挙され、他のシーダからも呼び出された場合でも、`db:seed`の実行ごとに最大1回だけ実行されます。つまり、シーダは依存するシーダを重複レコードを作成せずに安全に呼び出せます。たとえば、`comments`は`posts`シーダを呼び出すため、`db:seed comments`を単独で実行しても、コメントする対象の投稿が存在します。次に、[ファクトリガイドのモデルのリサイクルの節](factories.md#recycling-models)にあるような`Comment`ファクトリを使って、既存のユーザーと投稿に300件のコメントを分散させます。
 
 ```go
 // database/seeders/comments.go
@@ -180,12 +180,12 @@ func comments(ctx context.Context) error {
 }
 ```
 
-If you need a reusable helper that runs more than once with different arguments, such as creating two teams of different sizes, write a plain function that takes `ctx` and those values instead of a seeder, and call it from your seeders. Its writes join the run's transaction too.
+異なる引数で複数回実行する再利用可能なヘルパが必要な場合（サイズの異なる2つのチームを作成するなど）は、シーダではなく`ctx`とその値を受け取る通常の関数を書き、シーダから呼び出してください。その書き込みも実行のトランザクションに加わります。
 
 <a name="muting-model-events"></a>
-### Muting model events
+### モデルイベントのミュート
 
-When seeding development data, you typically don't want model events firing side effects such as welcome emails. Set `WithoutEvents: true` on a seeder in `database/seeders/seeders.go` to mute [model events](models.md#muting-events) for the whole seeder, or wrap individual writes with `event.Muted(ctx)`:
+開発用データをシーディングするとき、通常はウェルカムメールなどの副作用を引き起こすモデルイベントを発火させたくありません。`database/seeders/seeders.go`でシーダに`WithoutEvents: true`を設定すると、シーダ全体で[モデルイベント](models.md#muting-events)をミュートできます。または、個々の書き込みを`event.Muted(ctx)`で包みます。
 
 ```go
 // database/seeders/users.go
@@ -206,14 +206,14 @@ func users(ctx context.Context) error {
 }
 ```
 
-Model [hooks](models.md#hooks) still run, so fields set in a `Creating` hook (such as slugs) are still set. To mute the seeders that a seeder calls as well, pass `event.Muted(ctx)` to `laravel.CallSeeder`.
+モデル[フック](models.md#hooks)は引き続き実行されるため、`Creating`フックで設定されるフィールド（スラッグなど）も引き続き設定されます。シーダが呼び出すシーダもミュートするには、`laravel.CallSeeder`に`event.Muted(ctx)`を渡します。
 
 <a name="seeders-you-can-run-again"></a>
-### Seeders you can run again
+### 再実行できるシーダ
 
-Running the `users` seeder from the introduction twice fails on the `email` column's unique index, because the test user already exists. During local development, `migrate:fresh --seed` avoids this by starting from an empty database. For a seeder you intend to run in production, such as one that adds default roles, make it safe to run again with [`model.FirstOrCreate`](models.md#finding-or-creating-models), `model.UpdateOrCreate`, `model.Upsert`, or `InsertOrIgnore` (as in the `roles` seeder above).
+イントロダクションの`users`シーダを2回実行すると、テストユーザーが既に存在するため、`email`カラムの一意インデックスで失敗します。ローカル開発中は、`migrate:fresh --seed`が空のデータベースから開始することでこれを回避します。本番環境で実行する予定のシーダ（デフォルトのロールを追加するシーダなど）は、[`model.FirstOrCreate`](models.md#finding-or-creating-models)、`model.UpdateOrCreate`、`model.Upsert`、または`InsertOrIgnore`（上記の`roles`シーダのように）を使って再実行できるようにしてください。
 
-For example, this version of the `users` seeder looks up the test user by email address, and creates the user from both sets of values only when no row matches:
+たとえば、このバージョンの`users`シーダはメールアドレスでテストユーザーを検索し、一致する行がない場合にのみ、両方の値セットからユーザーを作成します。
 
 ```go
 password, err := hash.Make(ctx, "password")
@@ -227,19 +227,19 @@ _, _, err = model.FirstOrCreate[models.User](ctx,
 )
 ```
 
-Rows that your application needs before it can handle requests belong in a [migration](migrations.md) instead, so they're written once on every database, as part of every deployment.
+アプリケーションがリクエストを処理する前に必要とする行は、代わりに[マイグレーション](migrations.md)に含めてください。そうすれば、デプロイの一環として、すべてのデータベースで一度だけ書き込まれます。
 
 <a name="running-seeders"></a>
-## Running seeders
+## シーダの実行
 
-Run `db:seed` to run every seeder in `All`, or pass a seeder's name to run only that seeder:
+`db:seed`を実行すると`All`内のすべてのシーダを実行します。シーダの名前を渡すと、そのシーダだけを実行します。
 
 ```shell
 laravel db:seed
 laravel db:seed posts
 ```
 
-`db:seed` prints each seeder as it finishes, with how long it took. A seeder that [calls another](#calling-other-seeders) finishes after the seeder it calls:
+`db:seed`は各シーダを完了時に実行時間とともに表示します。[別のシーダを呼び出す](#calling-other-seeders)シーダは、呼び出したシーダの後に完了します。
 
 ```text
 ◆ roles  2.1ms
@@ -248,14 +248,14 @@ laravel db:seed posts
 ◆ Database seeded.
 ```
 
-Laravel wraps each `db:seed` run in a single transaction, so if any seeder fails, Laravel rolls back everything the run wrote. On MySQL and MariaDB, statements that change a table, such as `TRUNCATE` or `CREATE TABLE`, commit the transaction early, so the rows written before them are kept.
+Laravelは各`db:seed`の実行を単一のトランザクションで包むため、いずれかのシーダが失敗すると、実行で書き込まれたすべてをロールバックします。MySQLとMariaDBでは、`TRUNCATE`や`CREATE TABLE`のようにテーブルを変更する文はトランザクションを早めにコミットするため、その前に書き込まれた行は保持されます。
 
-If foreign key constraints make the order of your inserts difficult, wrap the writes in [`schema.WithoutForeignKeyConstraints`](schema.md#turning-foreign-key-checks-off). On PostgreSQL, this applies only to foreign keys created with `.Deferrable()`.
+外部キー制約によって挿入の順序が難しい場合は、書き込みを[`schema.WithoutForeignKeyConstraints`](schema.md#turning-foreign-key-checks-off)で包みます。PostgreSQLでは、これは`.Deferrable()`で作成された外部キーにのみ適用されます。
 
 <a name="seeding-after-migrating"></a>
-### Seeding after migrating
+### マイグレーション後のシーディング
 
-To rebuild and seed your development database in one command, pass `--seed` to `migrate:fresh`, or pass `--seeder` with a seeder's name to run only that seeder. The `migrate` command accepts the same options:
+1つのコマンドで開発用データベースを再構築してシードするには、`migrate:fresh`に`--seed`を渡すか、`--seeder`にシーダの名前を渡してそのシーダだけを実行します。`migrate`コマンドも同じオプションを受け付けます。
 
 ```shell
 laravel migrate:fresh --seed
@@ -263,24 +263,24 @@ laravel migrate:fresh --seeder posts
 ```
 
 <a name="choosing-a-connection"></a>
-### Choosing a connection
+### 接続の選択
 
-Seeders write to your default database unless you name another [connection](database.md#using-more-than-one-database) with `--database`. While the command runs, the seeders' `ctx` carries a transaction on that connection, so your models and queries write to it:
+シーダは、`--database`で別の[接続](database.md#using-more-than-one-database)を指定しない限り、デフォルトのデータベースに書き込みます。コマンドの実行中、シーダの`ctx`はその接続上のトランザクションを引き継ぐため、モデルとクエリはそこに書き込みます。
 
 ```shell
 laravel db:seed --database reporting
 ```
 
 <a name="forcing-seeders-to-run-in-production"></a>
-### Forcing seeders to run in production
+### 本番環境でシーダの実行を強制する
 
-Because seeding can change or replace data, `db:seed` asks for confirmation in production. Pass `--force` to run without the prompt, such as in a deployment script. On a server, run your compiled binary instead of `laravel`:
+シーディングはデータを変更または置換する可能性があるため、`db:seed`は本番環境で確認を求めます。プロンプトなしで実行するには`--force`を渡します（デプロイスクリプトなど）。サーバでは、`laravel`の代わりにコンパイル済みのバイナリを実行します。
 
 ```shell
 ./app db:seed roles --force
 ```
 
 <a name="seeding-in-tests"></a>
-## Seeding in tests
+## テストでのシーディング
 
-To run seeders inside your test suite (for a single test, or once for each copy of the test database), check out the [testing guide's section on seeding the database](testing.md#seeding-the-database).
+テストスイート内でシーダを実行するには（1つのテストで、またはテストデータベースのコピーごとに1回）、[テストガイドのデータベースのシードに関する節](testing.md#seeding-the-database)を参照してください。

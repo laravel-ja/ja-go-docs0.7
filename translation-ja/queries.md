@@ -1,43 +1,43 @@
-# Database: Query Builder
+# データベース：クエリビルダ
 
-- [Introduction](#introduction)
-- [Running queries](#running-queries)
-    - [Retrieving rows](#retrieving-rows)
-    - [Aggregates](#aggregates)
-    - [Chunking and streaming](#chunking-and-streaming)
-- [Select statements](#select-statements)
-- [Conditions](#conditions)
-    - [Comparing columns and values](#comparing-columns-and-values)
-    - [Combining conditions](#combining-conditions)
-    - [Lists and ranges](#lists-and-ranges)
-    - [Subqueries and exists](#subqueries-and-exists)
-    - [JSON columns](#json-columns)
-    - [Dates](#dates)
-    - [Full-text search](#full-text-search)
-    - [Vector similarity](#vector-similarity)
-- [Ordering, grouping, limit, and offset](#ordering-grouping-limit-and-offset)
-- [Conditional clauses](#conditional-clauses)
-- [Joins](#joins)
-- [Unions](#unions)
-- [Raw expressions](#raw-expressions)
-- [Inserts](#inserts)
-    - [Upserts](#upserts)
-- [Updates](#updates)
-    - [Update or insert](#update-or-insert)
-    - [Updating from another source](#updating-from-another-source)
-- [Deletes](#deletes)
-- [Connections and transactions](#connections-and-transactions)
-    - [Pessimistic locking](#pessimistic-locking)
-- [Debugging](#debugging)
+- [イントロダクション](#introduction)
+- [クエリの実行](#running-queries)
+    - [行の取得](#retrieving-rows)
+    - [集計](#aggregates)
+    - [チャンク化とストリーミング](#chunking-and-streaming)
+- [SELECT文](#select-statements)
+- [条件](#conditions)
+    - [カラムと値の比較](#comparing-columns-and-values)
+    - [条件の組み合わせ](#combining-conditions)
+    - [リストと範囲](#lists-and-ranges)
+    - [サブクエリとexists](#subqueries-and-exists)
+    - [JSONカラム](#json-columns)
+    - [日付](#dates)
+    - [フルテキスト検索](#full-text-search)
+    - [ベクトル類似性](#vector-similarity)
+- [並び替え、グループ化、制限、オフセット](#ordering-grouping-limit-and-offset)
+- [条件節](#conditional-clauses)
+- [JOIN](#joins)
+- [UNION](#unions)
+- [生の式](#raw-expressions)
+- [INSERT文](#inserts)
+    - [UPSERT](#upserts)
+- [UPDATE文](#updates)
+    - [更新または挿入](#update-or-insert)
+    - [別のソースからの更新](#updating-from-another-source)
+- [DELETE文](#deletes)
+- [接続とトランザクション](#connections-and-transactions)
+    - [悲観的ロック](#pessimistic-locking)
+- [デバッグ](#debugging)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Most database interactions come down to reading and writing rows: listing recent posts, counting orders, or archiving inactive records. The query builder lets you build these queries as Go method calls and scan the rows into your own structs.
+ほとんどのデータベース操作は、行の読み書きに行き着きます。最近の投稿を一覧したり、注文を数えたり、非アクティブなレコードをアーカイブしたりする操作です。クエリビルダを使えば、こうしたクエリをGoのメソッド呼び出しとして組み立て、行を自分の構造体へスキャンできます。
 
-Laravel writes the SQL for your database, binds every value as a parameter, and runs the query on PostgreSQL, MySQL, MariaDB, or SQLite, using the same connections, read replicas, and transactions as [raw queries](database.md#running-queries). Because [models](models.md) build on the query builder, the reads, updates, and deletes on this page work in model queries as well.
+Laravelは使用中のデータベース向けのSQLを書き、すべての値をパラメータとしてバインドし、PostgreSQL、MySQL、MariaDB、SQLiteでクエリを実行します。使用する接続、リードレプリカ、トランザクションは[生のクエリ](database.md#running-queries)と同じです。[モデル](models.md)はクエリビルダの上に構築されているため、このページの読み取り、更新、削除はモデルクエリでも機能します。
 
-You may use `db.Table` to begin a query for a table. It returns a `*db.Query`, so you may chain clauses onto the query before you run it with a method like `Get`. For example, this handler lists the ten most popular published posts:
+`db.Table`を使うと、テーブルに対するクエリを開始できます。`*db.Query`を返すので、`Get`のようなメソッドで実行する前にクエリへ句をチェーンできます。たとえば、次のハンドラは公開済みの投稿を人気順に10件一覧します。
 
 ```go
 // handlers/posts/posts.go
@@ -73,9 +73,9 @@ func Index(r *web.Request) *web.Response {
 }
 ```
 
-`Get` returns a slice of rows, matching columns to fields by name, as [mapping rows to structs](database.md#mapping-rows-to-structs) describes.
+`Get`は行のスライスを返し、[行を構造体へマッピングする](database.md#mapping-rows-to-structs)で説明するように、カラムを名前でフィールドに照合します。
 
-A query is an ordinary Go value. Each clause method returns a new query and leaves the original unchanged, so you may store a query, pass it to a function, and run it more than once. Nothing reaches the database until you call a method that takes a context (`Get`, `Count`, or `Update`). In a handler, pass the request `r`. In a job, a command, or a function of your own, pass the `context.Context` it receives. The query runs on the database the context carries, and joins any [transaction](#connections-and-transactions) the context is in:
+クエリはふつうのGoの値です。各句のメソッドは新しいクエリを返して元のクエリを変更しないので、クエリを保存したり、関数へ渡したり、複数回実行したりできます。コンテキストを受け取るメソッド(`Get`、`Count`、`Update`)を呼ぶまでデータベースへは何も届きません。ハンドラではリクエスト`r`を渡します。ジョブ、コマンド、自前の関数では、受け取った`context.Context`を渡します。クエリはコンテキストが運ぶデータベースで実行され、コンテキストが属する[トランザクション](#connections-and-transactions)に参加します。
 
 ```go
 published := db.Table("posts").WhereNotNull("published_at")
@@ -89,24 +89,24 @@ posts, err := published.OrderByDesc("votes").Limit(20).Get[Post](ctx)
 ```
 
 <a name="running-queries"></a>
-## Running queries
+## クエリの実行
 
 <a name="retrieving-rows"></a>
-### Retrieving rows
+### 行の取得
 
-Each of these methods runs the query and scans what it reads into the type you name in brackets:
+これらのメソッドはクエリを実行し、読み取った内容を角括弧で指定した型へスキャンします。
 
-| Method | Returns |
+| メソッド | 戻り値 |
 | --- | --- |
-| `Get[T](ctx)` | Every row, as `[]T` |
-| `First[T](ctx)` | The first row, as `T`. No row is a `*db.NotFoundError` |
-| `Find[T](ctx, id)` | The row whose `id` column equals `id`, as `T`. No row is a `*db.NotFoundError` |
-| `Sole[T](ctx)` | The only matching row, as `T`. No row is a `*db.NotFoundError`, and several are a `*db.MultipleRowsError` |
-| `Value[V](ctx, column)` | One column of the first row. No row is a `*db.NotFoundError` |
-| `Pluck[V](ctx, column)` | One column of every row, as `[]V` |
-| `Exists(ctx)` | Whether any row matches |
+| `Get[T](ctx)` | すべての行を`[]T`として |
+| `First[T](ctx)` | 最初の行を`T`として。行がなければ`*db.NotFoundError` |
+| `Find[T](ctx, id)` | `id`カラムが`id`に等しい行を`T`として。行がなければ`*db.NotFoundError` |
+| `Sole[T](ctx)` | 一致する唯一の行を`T`として。行がなければ`*db.NotFoundError`、複数あれば`*db.MultipleRowsError` |
+| `Value[V](ctx, column)` | 最初の行の1カラム。行がなければ`*db.NotFoundError` |
+| `Pluck[V](ctx, column)` | すべての行の1カラムを`[]V`として |
+| `Exists(ctx)` | 一致する行があるかどうか |
 
-For example, you might read a user's email address, or the titles of the featured posts:
+たとえば、ユーザーのメールアドレスや、注目の投稿のタイトルを読み取れます。
 
 ```go
 email, err := db.Table("users").WhereEq("name", "Taylor").Value[string](ctx, "email")
@@ -114,9 +114,9 @@ email, err := db.Table("users").WhereEq("name", "Taylor").Value[string](ctx, "em
 titles, err := db.Table("posts").WhereEq("featured", true).Pluck[string](ctx, "title")
 ```
 
-For a column that may be `NULL`, read a pointer like `Value[*string]`, which is `nil` for `NULL`. (When scanning into an existing pointer, `GetInto`, `FirstInto`, `FindInto`, and `SoleInto` accept a pointer destination.)
+`NULL`になり得るカラムは、`NULL`のとき`nil`になる`Value[*string]`のようなポインタとして読み取ります(既存のポインタへスキャンする場合、`GetInto`、`FirstInto`、`FindInto`、`SoleInto`はポインタの出力先を受け付けます)。
 
-A `*db.NotFoundError` responds with a `404`, so a handler that shows one record passes the error to `web.Fail` and needs no check of its own. Pass `Find` an integer from `r.PathInt` rather than the string from `r.PathValue`, because PostgreSQL rejects non-numeric text like `hello` for an integer column, and the request fails with a `500` instead of a `404`:
+`*db.NotFoundError`は`404`で応答するので、1件のレコードを表示するハンドラはエラーを`web.Fail`へ渡せばよく、独自のチェックは不要です。`Find`には`r.PathValue`の文字列ではなく`r.PathInt`の整数を渡してください。PostgreSQLは`hello`のような非数値テキストを整数カラムで拒否し、リクエストは`404`ではなく`500`で失敗します。
 
 ```go
 func Show(r *web.Request) *web.Response {
@@ -135,9 +135,9 @@ func Show(r *web.Request) *web.Response {
 ```
 
 <a name="aggregates"></a>
-### Aggregates
+### 集計
 
-`Count` and `CountDistinct` return an `int`. `Sum`, `Avg`, `Min`, and `Max` return the column's aggregate as the type in brackets:
+`Count`と`CountDistinct`は`int`を返します。`Sum`、`Avg`、`Min`、`Max`はカラムの集計値を角括弧の型として返します。
 
 ```go
 users, err := db.Table("users").Count(ctx)
@@ -149,9 +149,9 @@ rating, err := db.Table("reviews").Avg[*float64](ctx, "stars")
 buyers, err := db.Table("orders").WhereMonth("created_at", "=", 11).CountDistinct(ctx, "user_id")
 ```
 
-When no row matches, `Sum` returns `0`, but `Avg`, `Min`, and `Max` read `NULL`. If the query might match no rows, read a pointer from those methods (for example, `Max[*int64]`), which is `nil` for `NULL`.
+一致する行がないとき、`Sum`は`0`を返しますが、`Avg`、`Min`、`Max`は`NULL`を読み取ります。クエリが一致する行がない可能性がある場合は、それらのメソッドからポインタ(たとえば`Max[*int64]`)を読み取ります。`NULL`のときは`nil`です。
 
-Sum a `decimal` column, such as an order's total, into a [`numeric.Decimal`](database.md#dates-times-and-decimals), which keeps every digit that a `float64` would round:
+注文の合計のような`decimal`カラムを、`float64`なら丸めてしまう桁もすべて保持する[`numeric.Decimal`](database.md#dates-times-and-decimals)へ合計します。
 
 ```go
 import "go.laravel.com/numeric"
@@ -160,9 +160,9 @@ revenue, err := db.Table("orders").WhereEq("status", "paid").Sum[numeric.Decimal
 ```
 
 <a name="chunking-and-streaming"></a>
-### Chunking and streaming
+### チャンク化とストリーミング
 
-When you need to work through thousands of rows, you don't want them all in memory at once. `ChunkByID` returns an iterator over pages of rows ordered by a unique, non-null key, such as an integer, UUID, ULID, or string. Each page starts after the last key of the previous one, so the loop may update or delete the rows it reads. Give the row type in brackets:
+数千行を処理する必要があるとき、すべてを一度にメモリへ載せたくはありません。`ChunkByID`は、整数、UUID、ULID、文字列などの一意でnullでないキーで並べた行のページのイテレータを返します。各ページは前のページの最後のキーより後ろから始まるので、ループは読み取った行を更新したり削除したりできます。行の型は角括弧で指定してください。
 
 ```go
 type User struct {
@@ -191,7 +191,7 @@ for users, err := range inactive.ChunkByID[User](ctx, 100, "id") {
 }
 ```
 
-To walk the keys from highest to lowest, use `ChunkByIDDesc`. `LazyByID` and `LazyByIDDesc` take the same arguments and yield one row at a time, while still querying one page at a time:
+キーを高い順から低い順へたどるには、`ChunkByIDDesc`を使います。`LazyByID`と`LazyByIDDesc`は同じ引数を受け取り、一度に1ページずつクエリしながら、1行ずつ返します。
 
 ```go
 for user, err := range db.Table("users").LazyByIDDesc[User](ctx, 500, "id") {
@@ -203,12 +203,12 @@ for user, err := range db.Table("users").LazyByIDDesc[User](ctx, 500, "id") {
 }
 ```
 
-`Chunk(ctx, size)` pages with a limit and an offset instead, so the query needs an `OrderBy`. Use it only when the loop doesn't change which rows match. `Cursor` streams every row of one query and holds its connection until the loop ends. Inside a transaction, a query inside a cursor's loop fails with `db.ErrCursorOpen`, so read the rows with `Get` first when the loop needs to write.
+`Chunk(ctx, size)`は代わりに制限とオフセットでページ分割するので、クエリには`OrderBy`が必要です。ループが一致する行を変えない場合にだけ使ってください。`Cursor`は1つのクエリのすべての行をストリームし、ループが終わるまで接続を保持します。トランザクション内では、カーソルのループ内のクエリは`db.ErrCursorOpen`で失敗するので、ループが書き込みを必要とする場合は先に`Get`で行を読み取ってください。
 
 <a name="select-statements"></a>
-## Select statements
+## SELECT文
 
-You may not always want to select every column from a database table. Use `Select` to name the columns you need, including optional `as` aliases, and `Distinct` to return only unique rows. Each call to `Select` adds to the columns the query already reads:
+データベーステーブルから常にすべてのカラムを選択したいわけではありません。`Select`で必要なカラム(オプションの`as`エイリアスを含む)を指定し、`Distinct`で一意な行だけを返します。`Select`を呼ぶたびに、クエリがすでに読み取るカラムへ追加されます。
 
 ```go
 type author struct {
@@ -220,7 +220,7 @@ authors, err := db.Table("users").Select("id", "users.name as author").Get[autho
 roles, err := db.Table("users").Distinct().Pluck[string](ctx, "role")
 ```
 
-Laravel quotes every name you pass to `Select`, so `Select("count(*)")` reads a column named `count(*)`. To select an expression, use `SelectRaw`:
+Laravelは`Select`へ渡したすべての名前をクォートするので、`Select("count(*)")`は`count(*)`という名前のカラムを読み取ります。式を選択するには、`SelectRaw`を使います。
 
 ```go
 type userTotal struct {
@@ -235,15 +235,15 @@ totals, err := db.Table("orders").
 ```
 
 > [!WARNING]
-> Although Laravel quotes every table and column name to prevent SQL injection, passing untrusted request input as a column name can still expose columns users shouldn't be able to read or sort by. Always validate user-supplied column names against an explicit allowlist before passing them to a query.
+> LaravelはSQLインジェクションを防ぐためにすべてのテーブル名とカラム名をクォートしますが、信頼できないリクエスト入力をカラム名として渡せば、ユーザーが読んだり並び替えたりするべきでないカラムを露出させることはあり得ます。ユーザーが指定したカラム名は、クエリへ渡す前に必ず明示的な許可リストと照合して検証してください。
 
 <a name="conditions"></a>
-## Conditions
+## 条件
 
 <a name="comparing-columns-and-values"></a>
-### Comparing columns and values
+### カラムと値の比較
 
-Use the operator helper methods for the common comparisons, or `Where` when you want to pass the operator explicitly:
+一般的な比較には演算子ヘルパのメソッドを、演算子を明示的に渡したいときは`Where`を使ってください。
 
 ```go
 db.Table("users").WhereEq("active", true).WhereGe("votes", 100)
@@ -251,7 +251,7 @@ db.Table("users").WhereEq("active", true).WhereGe("votes", 100)
 db.Table("users").Where("votes", ">=", 100)
 ```
 
-| Helper | `Or` helper | Operator | SQL |
+| ヘルパ | `Or`ヘルパ | 演算子 | SQL |
 | --- | --- | --- | --- |
 | `WhereEq(column, value)` | `OrWhereEq` | `=` | `=` |
 | `WhereNe(column, value)` | `OrWhereNe` | `<>`, `!=` | `<>` |
@@ -261,54 +261,54 @@ db.Table("users").Where("votes", ">=", 100)
 | `WhereGe(column, value)` | `OrWhereGe` | `>=` | `>=` |
 | `Where(column, "like", value)` | `OrWhere` | `like`, `not like` | `like`, `not like` |
 
-A query with any other operator fails when it runs, so an operator from a variable can't inject SQL.
+これ以外の演算子を使うクエリは実行時に失敗するので、変数から渡した演算子がSQLを注入することはできません。
 
-The value of a `Where` is always a bound parameter, so a string there is never read as a column name. To compare two columns of the same row (for example, posts edited after they were created), use `WhereColumn`:
+`Where`の値は常にバインドパラメータなので、そこに文字列を渡してもカラム名として読まれることはありません。同じ行の2つのカラムを比較するには(たとえば、作成後に編集された投稿)、`WhereColumn`を使います。
 
 ```go
 db.Table("posts").WhereColumn("updated_at", ">", "created_at")
 ```
 
-The `like` operator ignores case on MySQL and SQLite, but not on PostgreSQL, where `T%` doesn't match `taylor`. For a pattern that behaves the same on every database, use `WhereLike`, whose last argument says whether case matters. A search box usually ignores case, while a coupon code may not, so `SUMMER25` and `summer25` are different codes:
+`like`演算子はMySQLとSQLiteでは大文字と小文字を区別しませんが、PostgreSQLでは区別するため、`T%`は`taylor`に一致しません。どのデータベースでも同じ動作になるパターンには、最後の引数で大文字と小文字を区別するかを指定する`WhereLike`を使ってください。検索ボックスは通常大文字と小文字を区別しませんが、クーポンコードは区別するかもしれないので、`SUMMER25`と`summer25`は別のコードです。
 
 ```go
 db.Table("users").WhereLike("name", "%taylor%", false)
 db.Table("coupons").WhereLike("code", "SUMMER%", true)
 ```
 
-`WhereNotLike` takes the same arguments and keeps the rows that don't match. `OrWhereLike` and `OrWhereNotLike` join their conditions with `or`.
+`WhereNotLike`は同じ引数を受け取り、一致しない行を残します。`OrWhereLike`と`OrWhereNotLike`は条件を`or`で結合します。
 
-For a search box, use `WhereContains` to find the text anywhere in a column, ignoring case. It treats `%` and `_` literally, so a search for `50%` won't match `500`:
+検索ボックスには、カラム内のどこにでもテキストを大文字と小文字を区別せずに探す`WhereContains`を使ってください。`%`と`_`をリテラルとして扱うので、`50%`の検索が`500`に一致することはありません。
 
 ```go
 db.Table("offers").WhereContains("title", "50%")
 ```
 
-`WhereNull` checks for `NULL`, and `WhereNotNull` checks for `IS NOT NULL`. Comparing with `nil`, like `Where("deleted_at", "=", nil)`, also writes `is null`:
+`WhereNull`は`NULL`を、`WhereNotNull`は`IS NOT NULL`をチェックします。`Where("deleted_at", "=", nil)`のように`nil`と比較しても`is null`を書き出します。
 
 ```go
 db.Table("users").WhereNotNull("email_verified_at")
 ```
 
-In SQL, `Where("team_id", "<>", 2)` leaves out rows where `team_id` is `NULL`. When you want those rows included, use `WhereDistinctFrom`, which treats `NULL` as a value of its own. `WhereNotDistinctFrom` is its opposite, an equality where `NULL` matches `NULL`:
+SQLでは、`Where("team_id", "<>", 2)`は`team_id`が`NULL`の行を除外します。そうした行も含めたい場合は、`NULL`を独自の値として扱う`WhereDistinctFrom`を使います。`WhereNotDistinctFrom`はその逆で、`NULL`が`NULL`に一致する等価比較です。
 
 ```go
-var teamID *int64 // nil for users without a team
+var teamID *int64 // チームに所属しないユーザーはnil
 
 db.Table("users").WhereDistinctFrom("team_id", 2)
 db.Table("users").WhereNotDistinctFrom("team_id", teamID)
 ```
 
-For database-specific operators that don't have a method, such as PostgreSQL's regex operator (`~*`), write the condition with [`WhereRaw`](#raw-expressions):
+専用のメソッドがないデータベース固有の演算子(PostgreSQLの正規表現演算子`~*`など)には、[`WhereRaw`](#raw-expressions)で条件を書いてください。
 
 ```go
 db.Table("users").WhereRaw("email ~* ?", pattern)
 ```
 
 <a name="combining-conditions"></a>
-### Combining conditions
+### 条件の組み合わせ
 
-Each `Where` adds a condition joined with `and`, and `OrWhere` adds one joined with `or`. They group the way SQL does, where `and` comes before `or`, so `Where(a).OrWhere(b).Where(c)` evaluates as `a or (b and c)`. To group conditions yourself, pass a function to `WhereGroup`, which wraps the conditions the function adds in parentheses:
+`Where`はそれぞれ`and`で結合した条件を追加し、`OrWhere`は`or`で結合した条件を追加します。SQLと同じように、`and`が`or`より先にまとまるので、`Where(a).OrWhere(b).Where(c)`は`a or (b and c)`と評価されます。条件を自分でまとめるには、`WhereGroup`に関数を渡します。関数が追加した条件が括弧で囲まれます。
 
 ```go
 posts := db.Table("posts").
@@ -322,12 +322,12 @@ posts := db.Table("posts").
 select * from "posts" where "published_at" is not null and ("featured" = $1 or "votes" >= $2)
 ```
 
-`OrWhereGroup` joins its group with `or`. When a query has other conditions beside an `OrWhere`, put the `OrWhere` inside a group, so a condition that a shared function adds later still applies to every row.
+`OrWhereGroup`はグループを`or`で結合します。クエリに`OrWhere`のほかにも条件がある場合は、`OrWhere`をグループの内側に置いてください。そうすれば、共有の関数が後から追加した条件もすべての行に適用されます。
 
 <a name="lists-and-ranges"></a>
-### Lists and ranges
+### リストと範囲
 
-`WhereIn` keeps the rows whose value is in a slice, and `WhereNotIn` keeps the rows whose value isn't. An empty slice matches no rows in `WhereIn`, and every row in `WhereNotIn`:
+`WhereIn`は値がスライスに含まれる行を残し、`WhereNotIn`は値が含まれない行を残します。空のスライスは`WhereIn`ではどの行にも一致せず、`WhereNotIn`ではすべての行に一致します。
 
 ```go
 ids := []int64{3, 7, 42}
@@ -336,16 +336,16 @@ db.Table("users").WhereIn("id", ids)
 db.Table("posts").WhereNotIn("status", []string{"draft", "archived"})
 ```
 
-`WhereBetween` keeps the rows whose value is in an inclusive range:
+`WhereBetween`は値が両端を含む範囲にある行を残します。
 
 ```go
 db.Table("users").WhereBetween("votes", 1, 100)
 ```
 
 <a name="subqueries-and-exists"></a>
-### Subqueries and exists
+### サブクエリとexists
 
-You may pass another query to `WhereIn` and `WhereNotIn` to filter against a subquery's results, or as the value in `Where` to compare with a subquery's single value. Build the subquery with `db.Table`, and leave off the method that runs it:
+`WhereIn`と`WhereNotIn`に別のクエリを渡してサブクエリの結果と照合したり、`Where`の値として渡してサブクエリの単一の値と比較したりできます。サブクエリは`db.Table`で組み立て、実行するメソッドは省きます。
 
 ```go
 following := db.Table("follows").Select("followed_id").WhereEq("follower_id", 42)
@@ -357,7 +357,7 @@ largest := db.Table("orders").SelectRaw("max(total)")
 biggestOrders := db.Table("orders").WhereEq("total", largest)
 ```
 
-When you want to put a subquery on the left side of a comparison, use `WhereSub`. The subquery refers to the outer query's columns by their table's name, with `WhereColumn`. For example, this query retrieves all users whose plan is named `"Pro"`:
+サブクエリを比較の左辺に置きたい場合は、`WhereSub`を使ってください。サブクエリは`WhereColumn`を使って、外側のクエリのカラムをテーブル名で参照します。たとえば、次のクエリはプランの名前が`"Pro"`のすべてのユーザーを取得します。
 
 ```go
 plan := db.Table("plans").Select("name").WhereColumn("plans.id", "=", "users.plan_id")
@@ -365,7 +365,7 @@ plan := db.Table("plans").Select("name").WhereColumn("plans.id", "=", "users.pla
 proUsers := db.Table("users").WhereSub(plan, "=", "Pro")
 ```
 
-To select a subquery's value as a column, use `SelectSub` with an alias. For example, this query selects each user's name along with their total number of posts as `posts_count`:
+サブクエリの値をカラムとして選択するには、エイリアスとともに`SelectSub`を使います。たとえば、次のクエリは各ユーザーの名前と、投稿の合計数を`posts_count`として選択します。
 
 ```go
 posts := db.Table("posts").SelectRaw("count(*)").WhereColumn("posts.user_id", "=", "users.id")
@@ -377,7 +377,7 @@ type author struct {
 authors, err := db.Table("users").Select("name").SelectSub(posts, "posts_count").Get[author](ctx)
 ```
 
-To sort rows by a subquery's value, use `OrderBySub` or `OrderBySubDesc`. For example, this query lists users by their most recent login, starting with the user who logged in last:
+サブクエリの値で行を並び替えるには、`OrderBySub`か`OrderBySubDesc`を使います。たとえば、次のクエリはユーザーを最後のログインで並び替え、最後にログインしたユーザーから一覧します。
 
 ```go
 lastLogin := db.Table("logins").
@@ -387,7 +387,7 @@ lastLogin := db.Table("logins").
 users := db.Table("users").OrderBySubDesc(lastLogin)
 ```
 
-`WhereExists` matches rows for which a subquery returns at least one row, and `WhereNotExists` matches the others. For example, this query retrieves every user who has placed at least one order:
+`WhereExists`はサブクエリが少なくとも1行を返す行に一致し、`WhereNotExists`はそれ以外の行に一致します。たとえば、次のクエリは少なくとも1つの注文をしたすべてのユーザーを取得します。
 
 ```go
 orders := db.Table("orders").WhereColumn("orders.user_id", "=", "users.id")
@@ -396,9 +396,9 @@ customers := db.Table("users").WhereExists(orders)
 ```
 
 <a name="json-columns"></a>
-### JSON columns
+### JSONカラム
 
-Use `->` in a column name to read inside a JSON column, and `[n]` for an array element. A column with a path works in `Where`, `WhereIn`, `WhereNull`, `Select`, `OrderBy`, `GroupBy`, and the aggregates:
+カラム名に`->`を使うとJSONカラムの内側を読み取れ、配列の要素には`[n]`を使います。パス付きのカラムは`Where`、`WhereIn`、`WhereNull`、`Select`、`OrderBy`、`GroupBy`、および集計で使えます。
 
 ```go
 db.Table("users").WhereEq("options->language", "en")
@@ -406,9 +406,9 @@ db.Table("users").WhereEq("options->languages[0]", "en")
 db.Table("users").WhereEq("options->notifications->mentions", true)
 ```
 
-Compare with the type the document holds: a number for a JSON number, and a string for a JSON string. On SQLite, `WhereEq("options->size", "3")` doesn't match `{"size": 3}`.
+文書が持つ型に合わせて比較してください。JSONの数値には数値を、JSONの文字列には文字列を渡します。SQLiteでは、`WhereEq("options->size", "3")`は`{"size": 3}`に一致しません。
 
-You may also query JSON arrays and object keys. `WhereJSONContains` keeps the rows whose array holds a value, or every value of a slice, and `WhereJSONDoesntContain` keeps the other rows. `WhereJSONContainsKey` keeps the rows whose document has a key, even one that holds `null`, and `WhereJSONDoesntContainKey` keeps the others. `WhereJSONLength` compares an array's length:
+JSONの配列とオブジェクトのキーもクエリできます。`WhereJSONContains`は配列が値かスライスのすべての値を含む行を残し、`WhereJSONDoesntContain`はそれ以外の行を残します。`WhereJSONContainsKey`は(`null`を保持するキーでも)文書にキーがある行を残し、`WhereJSONDoesntContainKey`はそれ以外の行を残します。`WhereJSONLength`は配列の長さを比較します。
 
 ```go
 db.Table("users").WhereJSONContains("options->languages", "en")
@@ -417,7 +417,7 @@ db.Table("users").WhereJSONDoesntContainKey("options->theme")
 db.Table("users").WhereJSONLength("options->languages", ">", 1)
 ```
 
-A selected JSON path scans into a `string` when it holds text. To scan the path into a struct field, give it an alias that matches the field:
+選択したJSONパスは、テキストを保持しているとき`string`へスキャンされます。パスを構造体のフィールドへスキャンするには、フィールドに一致するエイリアスを付けてください。
 
 ```go
 type userLanguage struct {
@@ -428,18 +428,18 @@ users, err := db.Table("users").Select("name", "options->language as language").
 ```
 
 <a name="dates"></a>
-### Dates
+### 日付
 
-You may compare part of a date and time column using `WhereDate`, `WhereTime`, `WhereYear`, `WhereMonth`, or `WhereDay`. `WhereDate` and `WhereTime` take text or a `time.Time`:
+`WhereDate`、`WhereTime`、`WhereYear`、`WhereMonth`、`WhereDay`を使って、日付と時刻カラムの一部を比較できます。`WhereDate`と`WhereTime`はテキストか`time.Time`を受け取ります。
 
 ```go
 db.Table("orders").WhereDate("created_at", "=", "2026-10-31")
 db.Table("orders").WhereYear("created_at", "=", 2026)
 ```
 
-These clauses wrap the column in a function, so the database can't use an index on it. On a large table, compare the column with a range instead, like `WhereBetween("created_at", start, end)`.
+これらの句はカラムを関数で包むので、データベースはそのカラムのインデックスを使えません。大きなテーブルでは、代わりに`WhereBetween("created_at", start, end)`のように範囲でカラムを比較してください。
 
-Many date conditions compare with the current time: overdue invoices or orders placed today, for example. `WherePast` and `WhereFuture` compare a column with now. `WhereToday`, `WhereBeforeToday`, and `WhereAfterToday` compare its date with today's date:
+多くの日付条件は現在時刻と比較します。期限を過ぎた請求書や今日注文された注文などです。`WherePast`と`WhereFuture`はカラムを現在時刻と比較します。`WhereToday`、`WhereBeforeToday`、`WhereAfterToday`はカラムの日付を今日の日付と比較します。
 
 ```go
 db.Table("invoices").WherePast("due_at").WhereNull("paid_at")
@@ -447,9 +447,9 @@ db.Table("orders").WhereToday("created_at")
 db.Table("events").WhereAfterToday("starts_at")
 ```
 
-To include the present, use `WhereNowOrPast`, `WhereNowOrFuture`, `WhereTodayOrBefore`, or `WhereTodayOrAfter`. Rows with a `NULL` value in the date column match none of these conditions.
+現在も含めるには、`WhereNowOrPast`、`WhereNowOrFuture`、`WhereTodayOrBefore`、`WhereTodayOrAfter`を使ってください。日付カラムの値が`NULL`の行は、これらの条件のどれにも一致しません。
 
-These conditions read Laravel's clock in UTC from the context when the query runs. When you need "today" in a specific user's timezone, query the range between the start and end of their day instead:
+これらの条件は、クエリの実行時にコンテキストからLaravelのUTCの時計を読み取ります。特定のユーザーのタイムゾーンでの「今日」が必要な場合は、代わりにそのユーザーの1日の始まりと終わりの間の範囲をクエリしてください。
 
 ```go
 chicago, err := time.LoadLocation("America/Chicago")
@@ -464,9 +464,9 @@ db.Table("orders").WhereGe("created_at", start).WhereLt("created_at", end)
 ```
 
 <a name="full-text-search"></a>
-### Full-text search
+### フルテキスト検索
 
-A `like` condition gets slow on large text columns and can't rank its matches. For a search box over articles or posts, use a full-text search instead. A `db.FullText` describes a search that matches rows whose columns contain the search terms as words, not as an exact substring. It runs on PostgreSQL, MySQL, and MariaDB. Filtering by a search with `WhereFullText` doesn't sort the results, so pass the same search to `OrderByRelevance` if you want the most relevant matches first:
+`like`条件は大きなテキストカラムでは遅くなり、一致を順位付けできません。記事や投稿の検索ボックスには、代わりにフルテキスト検索を使ってください。`db.FullText`は、カラムが検索語を正確な部分文字列ではなく単語として含む行に一致する検索を表します。PostgreSQL、MySQL、MariaDBで動作します。`WhereFullText`で検索によって絞り込むだけでは結果は並び替えられないので、最も関連する一致を先にしたい場合は同じ検索を`OrderByRelevance`へ渡してください。
 
 ```go
 func Search(r *web.Request) *web.Response {
@@ -492,9 +492,9 @@ func Search(r *web.Request) *web.Response {
 }
 ```
 
-The columns need a full-text index on exactly the searched columns. Create it in a migration with [`table.FullText`](schema.md#creating-indexes), for example `table.FullText("title", "body")`.
+カラムには、検索するカラムまさにそのものに対するフルテキストインデックスが必要です。マイグレーションで[`table.FullText`](schema.md#creating-indexes)を使って作成します。たとえば`table.FullText("title", "body")`です。
 
-You can customize how the database parses search terms with the `Mode` field of the `db.FullText`, and set PostgreSQL's text search configuration with its `Language` field, which is `english` unless you set another:
+検索語のデータベースによる解析方法は`db.FullText`の`Mode`フィールドでカスタマイズでき、PostgreSQLのテキスト検索設定は`Language`フィールドで設定できます。別の設定をしない限り`english`です。
 
 ```go
 search := db.FullText{
@@ -505,27 +505,27 @@ search := db.FullText{
 }
 ```
 
-| Mode | Database | Description |
+| モード | データベース | 説明 |
 | --- | --- | --- |
-| `db.NaturalLanguage` | PostgreSQL, MySQL, MariaDB | The default. PostgreSQL matches rows with every word, while MySQL and MariaDB match rows with any of them |
-| `db.WebSearch` | PostgreSQL | Search engine syntax: quotes for a phrase, `or`, and `-` to exclude a word |
-| `db.Phrase` | PostgreSQL | Match the words next to each other, in order |
-| `db.Boolean` | MySQL, MariaDB | Boolean mode: `+` before a required word, `-` before an excluded one, and `*` after a prefix |
-| `db.Expanded` | MySQL, MariaDB | Expand the search with words from the best matches |
+| `db.NaturalLanguage` | PostgreSQL、MySQL、MariaDB | デフォルト。PostgreSQLはすべての単語を含む行に一致し、MySQLとMariaDBはそのうちいずれかを含む行に一致します |
+| `db.WebSearch` | PostgreSQL | 検索エンジンの構文: フレーズには引用符、`or`、単語を除外する`-` |
+| `db.Phrase` | PostgreSQL | 単語がこの順で隣り合っているものに一致 |
+| `db.Boolean` | MySQL、MariaDB | ブールモード: 必須の単語の前に`+`、除外する単語の前に`-`、プレフィックスの後に`*` |
+| `db.Expanded` | MySQL、MariaDB | 最良の一致から得た単語で検索を拡張 |
 
-A query that uses another database's mode fails when it runs. PostgreSQL stems words, so "running" finds "run". MySQL doesn't, so search for `run*` in `db.Boolean` mode to match word beginnings.
+別のデータベースのモードを使うクエリは実行時に失敗します。PostgreSQLは単語を語幹処理するので、"running"は"run"を見つけます。MySQLは行わないので、単語の先頭に一致させるには`db.Boolean`モードで`run*`を検索します。
 
-MySQL and MariaDB can't search rows that aren't committed yet, and a test's rows never commit, so a test that inserts the rows it searches finds nothing. Insert them in a seeder that the test runs with [`laraveltest.SeedOnce`](testing.md#seeding-the-database), whose rows are committed.
+MySQLとMariaDBはまだコミットされていない行を検索できないうえ、テストの行は決してコミットされないので、検索する行を挿入するテストは何も見つけません。テストが[`laraveltest.SeedOnce`](testing.md#seeding-the-database)で実行するシーダで行を挿入してください。シーダの行はコミットされます。
 
 > [!WARNING]
-> `db.Boolean` mode fails with a syntax error on ordinary input such as `taylor@example.com` or `C++`. Use it only for terms your application writes. For text from a search box, use the default mode on MySQL, or `db.WebSearch` on PostgreSQL.
+> `db.Boolean`モードは`taylor@example.com`や`C++`のような普通の入力では構文エラーで失敗します。アプリケーション自身が書く用語にだけ使ってください。検索ボックスからのテキストには、MySQLではデフォルトのモードを、PostgreSQLでは`db.WebSearch`を使ってください。
 
 <a name="vector-similarity"></a>
-### Vector similarity
+### ベクトル類似性
 
-Vector search finds rows by meaning rather than exact word matches. Store a vector embedding for each row and query for the rows closest to a target embedding. Vector queries run on PostgreSQL with the [pgvector](https://github.com/pgvector/pgvector) extension and on MariaDB 11.7 or later. Create the column with [`table.Vector`](schema.md#vector-columns).
+ベクトル検索は、正確な単語の一致ではなく意味で行を見つけます。各行にベクトル埋め込みを保存し、対象の埋め込みに最も近い行をクエリします。ベクトルクエリは[pgvector](https://github.com/pgvector/pgvector)拡張を使うPostgreSQLと、MariaDB 11.7以降で動作します。カラムは[`table.Vector`](schema.md#vector-columns)で作成します。
 
-With the [AI SDK](ai.md#querying-embeddings), wrap plain text in `db.Embed` when inserting or updating rows and Laravel generates the embedding automatically before running the query:
+[AI SDK](ai.md#querying-embeddings)を使うと、行の挿入や更新のときにプレーンテキストを`db.Embed`で包めば、Laravelがクエリを実行する前に埋め込みを自動で生成します。
 
 ```go
 err := db.Table("documents").Insert(ctx, db.Values{
@@ -534,7 +534,7 @@ err := db.Table("documents").Insert(ctx, db.Values{
 })
 ```
 
-`WhereVectorSimilarTo(column, target, minSimilarity)` filters to rows whose similarity to the target is at least `minSimilarity`, ordering the closest matches first. Cosine similarity ranges from -1 to 1, where vectors pointing in the same direction score 1, perpendicular vectors score 0, and opposite vectors score -1. Passing a plain string generates and caches the search embedding automatically:
+`WhereVectorSimilarTo(column, target, minSimilarity)`は、対象との類似度が`minSimilarity`以上の行へ絞り込み、最も近い一致を先に並び替えます。コサイン類似度は-1から1の範囲で、同じ方向を向くベクトルは1、直交するベクトルは0、逆方向のベクトルは-1になります。プレーンな文字列を渡すと、検索の埋め込みを自動で生成してキャッシュします。
 
 ```go
 type Document struct {
@@ -549,7 +549,7 @@ documents, err := db.Table("documents").
 	Get[Document](ctx)
 ```
 
-If you already hold an embedding vector (such as a `db.Vector`, `ai.Embedding`, or `[]float32` read back from another row), pass it directly to `Insert`, `WhereVectorSimilarTo`, or `OrderByVectorDistance` instead:
+すでに埋め込みベクトルを持っている場合(別の行から読み戻した`db.Vector`、`ai.Embedding`、`[]float32`など)、代わりにそれを直接`Insert`、`WhereVectorSimilarTo`、`OrderByVectorDistance`へ渡してください。
 
 ```go
 embedding := db.Vector{0.12, -0.53, 0.88}
@@ -560,33 +560,33 @@ documents, err := db.Table("documents").
 	Get[Document](ctx)
 ```
 
-The embedding you search with must have as many dimensions as the column. To find the closest rows however similar they are, such as the five documents nearest to a search phrase or to the document a reader is viewing, use `OrderByVectorDistance("embedding", document.Embedding)` (or pass a plain string) with a limit. A stored vector scans into a `db.Vector` field, which you may pass to either method as it is. To learn more about generating, caching, and querying embeddings, check out the [AI SDK guide](ai.md#querying-embeddings).
+検索に使う埋め込みは、カラムと同じ数の次元を持つ必要があります。類似度に関係なく最も近い行を見つけるには(たとえば、検索フレーズや読者が閲覧中の文書に最も近い5つの文書)、`OrderByVectorDistance("embedding", document.Embedding)`(またはプレーンな文字列を渡す)を制限とともに使います。保存されたベクトルは`db.Vector`フィールドへスキャンされ、そのままどちらのメソッドへ渡せます。埋め込みの生成、キャッシュ、クエリについてさらに学ぶには、[AI SDKガイド](ai.md#querying-embeddings)を参照してください。
 
 <a name="ordering-grouping-limit-and-offset"></a>
-## Ordering, grouping, limit, and offset
+## 並び替え、グループ化、制限、オフセット
 
-`OrderBy` sorts query results by a column in ascending order, and `OrderByDesc` sorts in descending order. You may chain several calls to sort by more than one column:
+`OrderBy`はクエリ結果をカラムで昇順に並び替え、`OrderByDesc`は降順に並び替えます。複数のカラムで並び替えるには呼び出しを連鎖させます。
 
 ```go
 db.Table("users").OrderByDesc("created_at").OrderBy("name")
 ```
 
-`Latest()` and `Oldest()` sort by `created_at`, newest or oldest first. You may pass another column, such as the date a post was published:
+`Latest()`と`Oldest()`は`created_at`で新しい順、古い順に並び替えます。投稿の公開日など、別のカラムを渡すこともできます。
 
 ```go
 db.Table("logins").Latest().Limit(10)
 db.Table("posts").Oldest("published_at")
 ```
 
-Sort by columns that can't be `NULL`, like `created_at`, because databases don't agree on where `NULL` goes.
+`NULL`になり得ないカラム(たとえば`created_at`)で並び替えてください。データベースによって`NULL`の並び位置が異なるためです。
 
-To sort rows by a list of values in an order you choose (for example, ticket statuses in the order your support team works through them), use `InOrderOf`. Rows whose value isn't in the list come last:
+選んだ順序の値リストで行を並び替えるには(たとえば、サポートチームが作業する順序でチケットのステータスを並べる場合)、`InOrderOf`を使ってください。値がリストにない行は最後になります。
 
 ```go
 db.Table("tickets").InOrderOf("status", "escalated", "open", "pending").OrderBy("id")
 ```
 
-You may use `InRandomOrder` to sort rows in random order. To remove the orderings from a reused query, like a shared feed query, call `Reorder`, and the `OrderBy` calls after it start a new ordering:
+`InRandomOrder`で行をランダムな順序に並び替えられます。共有のフィードクエリのように再利用するクエリから並び替えを除くには、`Reorder`を呼びます。その後の`OrderBy`呼び出しから新しい並び替えが始まります。
 
 ```go
 quote, err := db.Table("quotes").InRandomOrder().Value[string](ctx, "body")
@@ -595,7 +595,7 @@ newest := db.Table("posts").Latest()
 byTitle := newest.Reorder().OrderBy("title")
 ```
 
-To sort in a direction from the request (like `?direction=desc`), parse it with `db.ParseDirection` and pass it to `OrderByDirection`. It accepts `asc` and `desc` in any case, and anything else is an error that responds with a `400`:
+リクエストからの方向(`?direction=desc`など)で並び替えるには、`db.ParseDirection`で解析して`OrderByDirection`へ渡します。`asc`と`desc`を大文字小文字を問わず受け付け、それ以外は`400`で応答するエラーになります。
 
 ```go
 var params struct {
@@ -613,7 +613,7 @@ if err != nil {
 posts := db.Table("posts").OrderByDirection("title", direction)
 ```
 
-The `GroupBy` and `Having` methods group query results and filter the resulting groups. Repeat the aggregate expression in `Having` rather than referencing its alias, because PostgreSQL doesn't allow column aliases in `having` clauses. `OrHaving` joins a condition with `or`, and `HavingRaw` takes any other expression:
+`GroupBy`と`Having`はクエリ結果をグループ化し、得られたグループを絞り込みます。PostgreSQLは`having`句でカラムのエイリアスを許可しないので、エイリアスを参照するのではなく集計式を`Having`で繰り返してください。`OrHaving`は条件を`or`で結合し、`HavingRaw`は任意の式を受け取ります。
 
 ```go
 type authorCount struct {
@@ -628,13 +628,13 @@ authors, err := db.Table("posts").
 	Get[authorCount](ctx)
 ```
 
-You may use `Limit` and `Offset` to restrict how many rows are returned or skip a given number of rows. The `ForPage(page, perPage)` method sets both at once using 1-based page numbers:
+`Limit`と`Offset`で返す行数を制限したり、指定した行数を飛ばしたりできます。`ForPage(page, perPage)`は1始まりのページ番号を使って両方を一度に設定します。
 
 ```go
 db.Table("users").OrderBy("id").ForPage(3, 15) // limit 15 offset 30
 ```
 
-A page that lists posts often shows each post's newest comments. `Limit(3)` would give you three comments in all, so add `LimitPer("post_id")` to apply the limit to each post's comments instead. When you load comments through a model relationship, a [constrained eager load](model-relationships.md#constraining-eager-loads) with a limit does this for you:
+投稿を一覧するページでは、各投稿の最新のコメントを表示することがよくあります。`Limit(3)`では全体で3件のコメントになってしまうので、`LimitPer("post_id")`を追加して制限を各投稿のコメントに適用します。モデルのリレーションを通じてコメントをロードする場合、制限付きの[制約付き一括読み込み](model-relationships.md#constraining-eager-loads)がこれを代わりに行います。
 
 ```go
 newest := db.Table("comments").
@@ -644,9 +644,9 @@ newest := db.Table("comments").
 	LimitPer("post_id")
 ```
 
-To read the current page from the request and generate pagination links automatically, use `Paginate` instead. To learn more, check out the [pagination](pagination.md) guide.
+リクエストから現在のページを読み取り、ペジネーションリンクを自動で生成するには、代わりに`Paginate`を使ってください。詳しくは[ペジネーション](pagination.md)ガイドを参照してください。
 
-If you reuse a paged query for an export, call `WithoutLimit` to remove the row limit and `Offset(0)` to start at the first row. The original query still returns the requested page:
+ページ付きクエリをエクスポートに再利用する場合は、`WithoutLimit`で行の制限を外し、`Offset(0)`で最初の行から始めます。元のクエリは要求されたページを引き続き返します。
 
 ```go
 page := db.Table("users").OrderBy("id").ForPage(3, 15)
@@ -654,11 +654,11 @@ allUsers := page.WithoutLimit().Offset(0)
 ```
 
 <a name="conditional-clauses"></a>
-## Conditional clauses
+## 条件節
 
-On a search page, visitors may fill in any combination of filters. `WhereContainsIf` and `WhereEqIf` apply their clauses only when the first argument is true.
+検索ページでは、訪問者がフィルタの組み合わせを自由に入力できます。`WhereContainsIf`と`WhereEqIf`は最初の引数がtrueのときだけ句を適用します。
 
-For example, pass the `Present` field of a [`validation.Sometimes`](validation.md#fields-a-request-may-leave-out) value to distinguish `?votes=0` from a missing filter. The first finds posts without votes, while omitting `votes` lists posts with any number of votes:
+たとえば、[`validation.Sometimes`](validation.md#fields-a-request-may-leave-out)の値の`Present`フィールドを渡して、`?votes=0`とフィルタの欠落を区別します。前者は票のない投稿を見つけ、`votes`を省略した場合は票の数に関係なく投稿を一覧します。
 
 ```go
 func Search(r *web.Request) *web.Response {
@@ -683,9 +683,9 @@ func Search(r *web.Request) *web.Response {
 }
 ```
 
-If the author dropdown uses `0` for all authors, use `WhereEqIf(authorID != 0, "user_id", authorID)`. To apply several clauses together, use [`When`](models.md#scopes).
+投稿者ドロップダウンが「すべての投稿者」に`0`を使う場合は、`WhereEqIf(authorID != 0, "user_id", authorID)`を使います。複数の句をまとめて適用するには、[`When`](models.md#scopes)を使います。
 
-When several queries share the same constraints, extract them into a function that accepts and returns a `*db.Query`, and apply it with `Scope`:
+複数のクエリが同じ制約を共有する場合は、`*db.Query`を受け取って返す関数へ抽出し、`Scope`で適用します。
 
 ```go
 func published(q *db.Query) *db.Query {
@@ -697,9 +697,9 @@ count, err := db.Table("posts").Scope(published).WhereEq("user_id", 42).Count(ct
 ```
 
 <a name="joins"></a>
-## Joins
+## JOIN
 
-You may join other tables to your query using `Join`, `LeftJoin`, and `RightJoin`. Each method accepts a table name, which may have an alias, and two columns to compare with an operator. In a joined query, name each column with its table (for example, `o.id`) and scan a left join's columns into pointer fields, because they're `NULL` when no row matches:
+`Join`、`LeftJoin`、`RightJoin`でクエリに他のテーブルを結合できます。各メソッドは(エイリアスを持つことのある)テーブル名と、演算子で比較する2つのカラムを受け取ります。結合したクエリでは、各カラムをテーブル名付き(`o.id`など)で指定し、左結合のカラムは一致する行がないと`NULL`になるのでポインタフィールドへスキャンしてください。
 
 ```go
 type orderLine struct {
@@ -714,7 +714,7 @@ lines, err := db.Table("orders as o").
 	Get[orderLine](ctx)
 ```
 
-When a join needs more than one condition, like matching only approved refunds, use `JoinOn`, `LeftJoinOn`, or `RightJoinOn`. The function you pass adds the join's conditions, with `WhereColumn` for columns and the other `Where` methods for values:
+結合に複数の条件が必要な場合(承認済みの返金だけに一致させるなど)は、`JoinOn`、`LeftJoinOn`、`RightJoinOn`を使ってください。渡した関数が結合の条件を追加します。カラムには`WhereColumn`を、値にはその他の`Where`メソッドを使います。
 
 ```go
 refunds := db.Table("orders as o").
@@ -724,13 +724,13 @@ refunds := db.Table("orders as o").
 	Select("o.id", "r.amount as refunded")
 ```
 
-For a Cartesian product with no join condition, use `CrossJoin`:
+結合条件のない直積には、`CrossJoin`を使います。
 
 ```go
 variants := db.Table("sizes").CrossJoin("colors")
 ```
 
-You may also join against a subquery with `JoinSub` or `LeftJoinSub`, giving it an alias. For example, this query joins each user with the timestamp of their most recent post:
+`JoinSub`や`LeftJoinSub`でサブクエリとも結合でき、エイリアスを渡します。たとえば、次のクエリは各ユーザーを最新の投稿のタイムスタンプと結合します。
 
 ```go
 latest := db.Table("posts").
@@ -743,7 +743,7 @@ authors := db.Table("users").
 	Select("users.name", "latest.last_posted_at")
 ```
 
-You may also pass a subquery and an alias to `db.TableSub` to query directly from a derived table, for example to find the customers who have spent more than 1,000 in total:
+`db.TableSub`にサブクエリとエイリアスを渡すと、派生テーブルから直接クエリできます。たとえば、合計で1,000以上費やした顧客を見つける場合です。
 
 ```go
 totals := db.Table("orders").Select("user_id").SelectRaw("sum(total) as spent").GroupBy("user_id")
@@ -752,9 +752,9 @@ bigSpenders, err := db.TableSub(totals, "totals").WhereGt("spent", 1000).Pluck[i
 ```
 
 <a name="unions"></a>
-## Unions
+## UNION
 
-You may combine the results of two or more queries using `Union`, which removes duplicate rows, or `UnionAll`, which keeps all rows. The queries must select the same number of columns. The first query's order, limit, and offset apply to the combined result set, and `Count`, `Exists`, and the [paginators](pagination.md) count the combined rows:
+`Union`で重複する行を除いて2つ以上のクエリの結果を組み合わせたり、`UnionAll`ですべての行を保持して組み合わせたりできます。クエリは同じ数のカラムを選択する必要があります。最初のクエリの並び替え、制限、オフセットが結合後の結果セットに適用され、`Count`、`Exists`、[ペジネータ](pagination.md)は結合後の行を数えます。
 
 ```go
 noFirstName := db.Table("users").Select("id", "email").WhereNull("first_name")
@@ -772,16 +772,16 @@ users, err := db.Table("users").
 ```
 
 <a name="raw-expressions"></a>
-## Raw expressions
+## 生の式
 
-Sometimes you may need to insert a SQL expression that the query builder doesn't directly model, such as a window function or custom arithmetic. The raw methods embed your SQL in the query, and bind a value for each `?`, as a [raw query](database.md#binding-values) does. To bind a list, pass it with [`db.In`](database.md#binding-values):
+クエリビルダが直接モデル化しないSQL式(ウィンドウ関数やカスタムの算術など)を挿入する必要がある場合があります。生のメソッドは[生のクエリ](database.md#binding-values)と同じように、SQLをクエリへ埋め込み、`?`ごとに値をバインドします。リストをバインドするには、[`db.In`](database.md#binding-values)で渡します。
 
-| Method | Adds |
+| メソッド | 追加するもの |
 | --- | --- |
-| `SelectRaw(sql, args...)` | A selected column |
-| `WhereRaw(sql, args...)`, `OrWhereRaw(sql, args...)` | A condition, in parentheses |
-| `HavingRaw(sql, args...)` | A condition on the groups |
-| `OrderByRaw(sql, args...)` | An ordering |
+| `SelectRaw(sql, args...)` | 選択するカラム |
+| `WhereRaw(sql, args...)`, `OrWhereRaw(sql, args...)` | 括弧で囲まれた条件 |
+| `HavingRaw(sql, args...)` | グループに対する条件 |
+| `OrderByRaw(sql, args...)` | 並び替え |
 
 ```go
 multiplier, minimum := 1.5, 1000
@@ -800,21 +800,21 @@ ranked, err := db.Table("players").
 	Get[rankedPlayer](ctx)
 ```
 
-To use an expression where a value goes (for example, posts with more than twice as many votes as downvotes), wrap it in `db.Raw`. A `db.Raw` works as the value in `Where`, an insert, or an update:
+値が入る場所に式を使うには(たとえば、反対票の2倍を超える票を持つ投稿)、それを`db.Raw`で包みます。`db.Raw`は`Where`、挿入、更新の値として使えます。
 
 ```go
 db.Table("posts").WhereGt("votes", db.Raw("downvotes * ?", 2))
 ```
 
 > [!WARNING]
-> Laravel embeds a raw expression's SQL in the query verbatim. Pass input as an argument for a `?`, and never build the SQL string from user input.
+> Laravelは生の式のSQLをそのままクエリへ埋め込みます。入力は`?`の引数として渡し、ユーザー入力からSQL文字列を組み立てないでください。
 
 <a name="inserts"></a>
-## Inserts
+## INSERT文
 
-The write methods below operate directly on database tables via `db.Table`. If you're working with models, use [`model.Create`](models.md#creating-models) instead, so Laravel sets the model's timestamps for you. The query builder doesn't set timestamp columns like `created_at`, so include them yourself.
+以下の書き込みメソッドは`db.Table`を通じてデータベーステーブルに直接作用します。モデルを扱っている場合は、代わりに[`model.Create`](models.md#creating-models)を使ってください。Laravelがモデルのタイムスタンプを設定します。クエリビルダは`created_at`のようなタイムスタンプカラムを設定しないので、自分で含めてください。
 
-Use `Insert` with a `db.Values` map from column names to values to insert a new row into a table:
+カラム名から値への`db.Values`マップとともに`Insert`を使って、テーブルへ新しい行を挿入します。
 
 ```go
 err := db.Table("users").Insert(ctx, db.Values{
@@ -824,7 +824,7 @@ err := db.Table("users").Insert(ctx, db.Values{
 })
 ```
 
-To insert multiple rows in a single statement, pass several `db.Values` that all specify the same columns. When the rows come from a slice, pass it with `...`:
+1つの文で複数行を挿入するには、同じカラムをすべて指定した複数の`db.Values`を渡します。行がスライスから来る場合は、`...`を付けて渡します。
 
 ```go
 emails := []string{"taylor@example.com", "abigail@example.com", "jess@example.com"}
@@ -837,9 +837,9 @@ for i, email := range emails {
 err := db.Table("subscribers").Insert(ctx, rows...)
 ```
 
-Because each value is sent as a bound parameter, very large batch inserts can hit your database's parameter limit. For large imports, split the rows into chunks with `slices.Chunk(rows, 1000)` and run a separate `Insert` for each chunk.
+各値はバインドパラメータとして送られるので、非常に大きな一括挿入はデータベースのパラメータ上限に達することがあります。大きなインポートでは、`slices.Chunk(rows, 1000)`で行をチャンクに分割し、チャンクごとに別の`Insert`を実行してください。
 
-If the table has an auto-incrementing ID, use `InsertGetID` to insert a row and retrieve its generated `id`, for example to redirect to the new row's page. On MySQL and MariaDB, `id` must be the table's auto-increment column:
+テーブルに自動増分のIDがある場合は、`InsertGetID`で行を挿入して生成された`id`を取得できます。たとえば、新しい行のページへリダイレクトする場合です。MySQLとMariaDBでは、`id`はテーブルの自動増分カラムでなければなりません。
 
 ```go
 func Store(r *web.Request) *web.Response {
@@ -865,9 +865,9 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-In your application, [validate](validation.md) the input before you insert it.
+アプリケーションでは、挿入する前に入力を[バリデーション](validation.md)してください。
 
-To silently skip rows that would violate a unique index, use `InsertOrIgnore`. It returns how many rows it inserted:
+一意インデックスに違反する行を黙ってスキップするには、`InsertOrIgnore`を使ってください。挿入した行数を返します。
 
 ```go
 inserted, err := db.Table("users").InsertOrIgnore(ctx,
@@ -877,9 +877,9 @@ inserted, err := db.Table("users").InsertOrIgnore(ctx,
 ```
 
 > [!WARNING]
-> `InsertOrIgnore` may also hide errors other than duplicates. For example, MySQL and MariaDB may shorten a string that's too long for its column and insert the row anyway. Use `Insert` when invalid data must return an error.
+> `InsertOrIgnore`は重複以外のエラーも隠すことがあります。たとえば、MySQLとMariaDBはカラムに対して長すぎる文字列を切り詰めて、そのまま行を挿入することがあります。無効なデータでエラーを返す必要がある場合は`Insert`を使ってください。
 
-To insert rows directly from the results of another query, use `InsertUsing`. It fills the columns you name in the same order as the subquery's selected columns, and returns how many rows it inserted:
+別のクエリの結果から行を直接挿入するには、`InsertUsing`を使ってください。指定したカラムを、サブクエリの選択カラムと同じ順序で埋め、挿入した行数を返します。
 
 ```go
 inactive := db.Table("users").Select("id", "email").WhereEq("active", false)
@@ -888,9 +888,9 @@ archived, err := db.Table("archived_users").InsertUsing(ctx, []string{"user_id",
 ```
 
 <a name="upserts"></a>
-### Upserts
+### アップサート
 
-The `Upsert` method inserts rows that don't exist yet and updates matching rows that already do. The first argument after the context provides the rows to insert, the second lists the unique columns that identify existing records, and the third lists the columns to update when a matching row is found:
+`Upsert`メソッドはまだ存在しない行を挿入し、すでに存在する一致する行を更新します。コンテキストの後の最初の引数が挿入する行を、2番目が既存のレコードを識別する一意カラムを、3番目が一致する行が見つかったときに更新するカラムを指定します。
 
 ```go
 _, err := db.Table("flights").Upsert(ctx,
@@ -903,9 +903,9 @@ _, err := db.Table("flights").Upsert(ctx,
 )
 ```
 
-The identifying columns must have a unique index. Pass `nil` as the last argument to update every column that isn't one of them.
+識別用のカラムには一意インデックスが必要です。最後の引数に`nil`を渡すと、それら以外のすべてのカラムを更新します。
 
-When you need to compute updated values from the existing row rather than replacing them outright, use `UpsertSet`, which takes the values to set instead of a list of columns, and reference the incoming values with `db.Excluded(column)`. Qualify existing columns with the table name so PostgreSQL can distinguish them from incoming values. For example, this upsert increments a page's view count when the path already exists:
+既存の行を置き換えるのではなく、既存の行から更新後の値を計算する必要がある場合は、カラムのリストの代わりに設定する値を受け取る`UpsertSet`を使い、`db.Excluded(column)`で入ってくる値を参照します。PostgreSQLが入ってくる値と区別できるように、既存のカラムはテーブル名で修飾してください。たとえば、次のアップサートはパスがすでに存在するときにページの閲覧数を増やします。
 
 ```go
 _, err := db.Table("page_views").UpsertSet(ctx,
@@ -916,9 +916,9 @@ _, err := db.Table("page_views").UpsertSet(ctx,
 ```
 
 <a name="updates"></a>
-## Updates
+## UPDATE文
 
-Use `Update` with `db.Values` to modify rows matching your query constraints. It returns the number of matched rows, and each value may be a Go value, a `db.Raw` expression, or a [`validation.Sometimes`](validation.md#fields-a-request-may-leave-out) field (which writes the value when present and omits the column when absent):
+`Update`と`db.Values`を使って、クエリの制約に一致する行を変更します。一致した行数を返し、各値にはGoの値、`db.Raw`式、または[`validation.Sometimes`](validation.md#fields-a-request-may-leave-out)フィールド(値があれば書き込み、なければカラムを省略します)を使えます。
 
 ```go
 _, err := db.Table("users").
@@ -926,7 +926,7 @@ _, err := db.Table("users").
 	Update(ctx, db.Values{"votes": db.Raw("votes + ?", 1), "name": "Taylor"})
 ```
 
-For updating numeric columns such as counters or balances, the query builder provides `Increment` and `Decrement`. For money and other exact amounts, pass a `numeric.Decimal`:
+カウンタや残高のような数値カラムを更新するには、クエリビルダは`Increment`と`Decrement`を提供します。金額やその他の正確な量には、`numeric.Decimal`を渡してください。
 
 ```go
 _, err := db.Table("users").WhereEq("id", 1).Increment(ctx, "votes", 5)
@@ -934,18 +934,18 @@ _, err := db.Table("users").WhereEq("id", 1).Increment(ctx, "votes", 5)
 _, err = db.Table("accounts").WhereEq("id", 42).Decrement(ctx, "balance", numeric.MustParse("25.00"))
 ```
 
-To update a single field inside a JSON column without overwriting the rest of the document, use `->` syntax in the column key:
+JSONカラムの残りを上書きせずに、内部の1つのフィールドだけを更新するには、カラムキーに`->`構文を使います。
 
 ```go
 _, err := db.Table("users").WhereEq("id", 1).Update(ctx, db.Values{"options->theme": "dark"})
 ```
 
-Table-level updates and deletes can't include joins, groups, ordering, or limits, and return an error if they do. If you need to constrain a write using those clauses, filter by a subquery like `WhereIn("id", db.Table(...))` instead.
+テーブルレベルの更新と削除は結合、グループ化、並び替え、制限を含められず、含めるとエラーを返します。これらの句で書き込みを制約する必要がある場合は、代わりに`WhereIn("id", db.Table(...))`のようなサブクエリで絞り込んでください。
 
 <a name="update-or-insert"></a>
-### Update or insert
+### 更新または挿入
 
-If you want to update an existing record or insert it if no matching record exists, use `UpdateOrInsert`. The first `db.Values` argument defines the attributes used to locate an existing row, and the second provides the values to update or insert:
+既存のレコードを更新し、一致するレコードがなければ挿入したい場合は、`UpdateOrInsert`を使ってください。最初の`db.Values`引数が既存の行を見つけるための属性を定義し、2番目が更新または挿入する値を指定します。
 
 ```go
 err := db.Table("users").UpdateOrInsert(ctx,
@@ -954,12 +954,12 @@ err := db.Table("users").UpdateOrInsert(ctx,
 )
 ```
 
-Because `UpdateOrInsert` checks for a matching row before writing, two concurrent requests may both insert. Prefer [`Upsert`](#upserts) when you need atomic conflict handling.
+`UpdateOrInsert`は書き込む前に一致する行をチェックするので、2つの同時リクエストが両方とも挿入することがあります。原子的な競合処理が必要な場合は[`Upsert`](#upserts)を優先してください。
 
 <a name="updating-from-another-source"></a>
-### Updating from another source
+### 別のソースからの更新
 
-Sometimes each row needs a different new value, and those values come from another table or query. For example, a store that processes a day of returns at once needs to add a different quantity to each product's stock. Use `UpdateFrom` to update every product in one statement. Pass it the source of the values, a function that pairs its rows with the table's rows, and the values to set:
+行ごとに異なる新しい値が必要で、その値が別のテーブルやクエリから来ることがあります。たとえば、1日分の返品をまとめて処理する店舗では、商品ごとに異なる数量を在庫へ加える必要があります。`UpdateFrom`を使えば、1つの文ですべての商品を更新できます。値のソース、その行をテーブルの行と対応付ける関数、設定する値を渡します。
 
 ```go
 returned := db.Table("returns as r").
@@ -976,9 +976,9 @@ updated, err := db.Table("products").UpdateFrom(ctx, returned,
 )
 ```
 
-The source may be a query, whose rows you read under its table's name or alias, or the name of a table. Products without a matching row keep their stock. Because the statement reads two sources, qualify each column you read with its table, as in `products.stock`. The source should have at most one row for each row you update, so group it first when it could have more. Model queries provide `UpdateFrom` too, and it sets the model's `updated_at` column.
+ソースには、テーブル名またはエイリアスで行を読むクエリか、テーブル名を指定できます。一致する行がない商品は在庫をそのまま保持します。文が2つのソースを読むので、`products.stock`のように読む各カラムをテーブル名で修飾してください。ソースは更新する各行に対して最大1行を持つべきなので、それ以上になり得る場合は先にグループ化してください。モデルクエリも`UpdateFrom`を提供し、モデルの`updated_at`カラムを設定します。
 
-If the new values are already in your application, such as the counts from a warehouse scan, you may pass them as a `db.Raw` source instead. On PostgreSQL, `unnest` turns slices into rows:
+新しい値がすでにアプリケーション内にある場合(倉庫のスキャンによる件数など)、代わりに`db.Raw`のソースとして渡せます。PostgreSQLでは、`unnest`がスライスを行に変換します。
 
 ```go
 ids := []int64{1, 2, 3}
@@ -994,9 +994,9 @@ _, err := db.Table("products").UpdateFrom(ctx,
 ```
 
 <a name="deletes"></a>
-## Deletes
+## DELETE文
 
-Use `Delete` to remove rows matching your query constraints. It returns the number of deleted rows. To remove every row from a table and reset its auto-increment counter, call `Truncate`:
+`Delete`を使って、クエリの制約に一致する行を削除します。削除した行数を返します。テーブルからすべての行を削除して自動増分カウンタをリセットするには、`Truncate`を呼びます。
 
 ```go
 _, err := db.Table("users").WhereLt("votes", 10).Delete(ctx)
@@ -1004,12 +1004,12 @@ _, err := db.Table("users").WhereLt("votes", 10).Delete(ctx)
 err = db.Table("sessions").Truncate(ctx)
 ```
 
-On PostgreSQL and MySQL, `Truncate` fails on a table that another table's foreign key refers to, so empty such a table with `Delete` instead.
+PostgreSQLとMySQLでは、`Truncate`は別のテーブルの外部キーが参照するテーブルで失敗するので、そのようなテーブルは代わりに`Delete`で空にしてください。
 
 <a name="connections-and-transactions"></a>
-## Connections and transactions
+## 接続とトランザクション
 
-Queries run against your default database connection unless the context selects another configured connection. Use `db.Connection` to get a context whose queries run on a connection by name:
+コンテキストが別の設定済みコネクションを選択しない限り、クエリはデフォルトのデータベースコネクションに対して実行されます。`db.Connection`を使うと、名前で指定したコネクションでクエリを実行するコンテキストを取得できます。
 
 ```go
 reporting := db.Connection(ctx, "reporting")
@@ -1017,7 +1017,7 @@ reporting := db.Connection(ctx, "reporting")
 signups, err := db.Table("events").WhereEq("kind", "signup").Count(reporting)
 ```
 
-Inside a `db.Transaction` function, every query you run with the function's context runs within the transaction, so all statements commit or roll back together:
+`db.Transaction`関数の中では、関数のコンテキストで実行するすべてのクエリがトランザクション内で実行されるので、すべての文がまとめてコミットまたはロールバックされます。
 
 ```go
 func Transfer(ctx context.Context, from, to, amount int64) error {
@@ -1045,16 +1045,16 @@ func Transfer(ctx context.Context, from, to, amount int64) error {
 }
 ```
 
-When a connection is configured with [read and write connections](database.md#read-and-write-connections), read queries use a replica automatically. To force a specific query to read from the writer instead, for example when reading a row another request recently wrote, pass `db.Writer(r)` as its context:
+コネクションが[読み書きコネクション](database.md#read-and-write-connections)で設定されている場合、読み取りクエリは自動でレプリカを使います。特定のクエリを強制的にライタから読み取るには(別のリクエストが最近書き込んだ行を読む場合など)、そのコンテキストとして`db.Writer(r)`を渡します。
 
 ```go
 order, err := db.Table("orders").Find[Order](db.Writer(r), id)
 ```
 
 <a name="pessimistic-locking"></a>
-### Pessimistic locking
+### 悲観的ロック
 
-When two concurrent requests read and update the same row, like an account balance, one write can silently overwrite the other. Inside a transaction, you can prevent race conditions with `LockForUpdate`, which blocks other transactions from changing or locking the selected rows until your transaction ends, or `SharedLock`, which allows other reads while preventing changes:
+2つの同時リクエストが同じ行(口座残高など)を読み取って更新すると、一方の書き込みが他方を黙って上書きすることがあります。トランザクション内では、トランザクションが終わるまで選択した行の変更やロックを他のトランザクションにブロックする`LockForUpdate`や、他の読み取りを許可しながら変更を防ぐ`SharedLock`で競合状態を防げます。
 
 ```go
 var ErrInsufficientFunds = errors.New("the account's balance is too low")
@@ -1079,12 +1079,12 @@ func Withdraw(ctx context.Context, id, amount int64) error {
 }
 ```
 
-Locking queries always run against the writer. SQLite doesn't support row-level locks, so both methods do nothing there, but because it permits only one writer at a time, you can safely retry contested transactions with [`db.TransactionWithAttempts`](database.md#handling-deadlocks).
+ロックするクエリは常にライタに対して実行されます。SQLiteは行レベルのロックをサポートしないので、両メソッドはそこで何もしませんが、同時に1つのライタしか許さないため、競合するトランザクションは[`db.TransactionWithAttempts`](database.md#handling-deadlocks)で安全に再試行できます。
 
 <a name="skipping-or-failing-on-locked-rows"></a>
-#### Skipping or failing on locked rows
+#### ロックされた行のスキップや失敗
 
-By default, a locking query waits until conflicting locks are released. Call `SkipLocked` to omit rows locked by other transactions, which is useful when multiple workers claim jobs from a shared table, or `NoWait` to fail immediately when a row is locked. For that error, `db.FailureOf` returns `db.LockTimeout`. Both methods lock the rows for update when the query has no lock of its own. On MySQL, both methods require MySQL 8.0 or later, and on MariaDB, they require MariaDB 10.6 or later:
+デフォルトでは、ロックするクエリは競合するロックが解放されるまで待ちます。他のトランザクションがロックした行を省くには`SkipLocked`を呼びます(複数のワーカが共有テーブルからジョブを取得する場合に便利です)。行がロックされているときすぐに失敗するには`NoWait`を呼びます。そのエラーに対して、`db.FailureOf`は`db.LockTimeout`を返します。両メソッドは、クエリ自身がロックを持たない場合、行を更新用にロックします。MySQLでは両メソッドにMySQL 8.0以降、MariaDBではMariaDB 10.6以降が必要です。
 
 ```go
 id, err := db.Table("exports").
@@ -1095,9 +1095,9 @@ id, err := db.Table("exports").
 ```
 
 <a name="locking-specific-tables"></a>
-#### Locking specific tables
+#### 特定のテーブルのロック
 
-When a query joins other tables, a lock covers the rows of every table it reads. If you only intend to change one of them, call `LockOnly` with that table's name or alias, so other transactions may still lock the rest. For example, this query locks an order but not its customer. On MySQL, `LockOnly` requires MySQL 8.0 or later, and MariaDB locks the rows of every table regardless:
+クエリが他のテーブルと結合するとき、ロックは読み取るすべてのテーブルの行に及びます。そのうち1つだけを変更するつもりなら、そのテーブルの名前かエイリアスを`LockOnly`に渡してください。他のトランザクションは残りをロックできます。たとえば、次のクエリは注文をロックしますが顧客はロックしません。MySQLでは`LockOnly`にMySQL 8.0以降が必要で、MariaDBはテーブルに関係なくすべてのテーブルの行をロックします。
 
 ```go
 status, err := db.Table("orders as o").
@@ -1110,9 +1110,9 @@ status, err := db.Table("orders as o").
 ```
 
 <a name="non-key-updates"></a>
-#### Non-key updates
+#### 非キー更新
 
-On PostgreSQL, `LockForUpdate` also makes other transactions wait before they insert a row whose foreign key references the locked row, such as a new order for a locked customer. If you won't change the locked row's key or delete the row, use `LockForNoKeyUpdate` to let those inserts through. MySQL and MariaDB have no such lock, so there it works like `LockForUpdate`:
+PostgreSQLでは、`LockForUpdate`は、ロックした行を参照する外部キーを持つ行を他のトランザクションが挿入する前にも待たせます。ロックした顧客への新しい注文などです。ロックした行のキーを変更したり行を削除したりしない場合は、`LockForNoKeyUpdate`を使ってそれらの挿入を通します。MySQLとMariaDBにはそのようなロックがないので、そこでは`LockForUpdate`と同じように動作します。
 
 ```go
 credit, err := db.Table("customers").
@@ -1122,15 +1122,15 @@ credit, err := db.Table("customers").
 ```
 
 <a name="debugging"></a>
-## Debugging
+## デバッグ
 
-To inspect the SQL and bound values a query will send to the database without running it, call `ToSQL`:
+クエリを実行せずに、クエリがデータベースへ送るSQLとバインド値を検査するには、`ToSQL`を呼びます。
 
 ```go
 sql, args, err := db.Table("users").WhereGt("votes", 100).ToSQL(ctx)
 
-// On PostgreSQL, sql is: select * from "users" where "votes" > $1
-// and args is []any{100}.
+// PostgreSQLでは、sqlは: select * from "users" where "votes" > $1
+// で、argsは[]any{100}です。
 ```
 
-To see every query your application runs, set `LOG_LEVEL` to `debug`. To act on each query, for example to report slow queries, register a [query listener](database.md#listening-for-queries).
+アプリケーションが実行するすべてのクエリを確認するには、`LOG_LEVEL`を`debug`に設定します。各クエリに反応するには(遅いクエリを報告する場合など)、[クエリリスナ](database.md#listening-for-queries)を登録します。

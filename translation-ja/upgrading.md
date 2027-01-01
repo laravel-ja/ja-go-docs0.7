@@ -1,52 +1,52 @@
-# Upgrading
+# アップグレード
 
-- [Introduction](#introduction)
-- [How upgrades work](#how-upgrades-work)
-- [Running an upgrade](#running-an-upgrade)
-- [Adding the upgrade skill to an existing application](#adding-the-upgrade-skill-to-an-existing-application)
+- [イントロダクション](#introduction)
+- [アップグレードの仕組み](#how-upgrades-work)
+- [アップグレードの実行](#running-an-upgrade)
+- [既存のアプリケーションへのアップグレードスキルの追加](#adding-the-upgrade-skill-to-an-existing-application)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
 > [!WARNING]
-> Laravel for Go is currently in beta. Releases before 1.0 may include breaking changes to APIs and configuration.
+> Laravel for Go は現在ベータ版です。1.0 より前のリリースには、API や設定に対するブレイキングチェンジが含まれる場合があります。
 
-Upgrading a Laravel for Go application is designed to be handled by your AI coding agent. Every release ships its own version-matched documentation inside the Go module, including a release-by-release upgrade log (`docs/upgrade.md`), and every new application includes an `upgrading-laravel-go` [Agent Skill](development.md#project-instructions-and-skills) that knows how to bump the module, migrate your codebase, and verify your test suite.
+Laravel for Go アプリケーションのアップグレードは、AI コーディングエージェントが処理することを想定しています。各リリースには、Go モジュール内に自身のバージョンに対応したドキュメントが同梱されており、リリースごとのアップグレードログ（`docs/upgrade.md`）も含まれます。また、新しいアプリケーションにはすべて、モジュールのバージョンを上げ、コードベースを移行し、テストスイートを検証する方法を理解した `upgrading-laravel-go` [エージェントスキル](development.md#project-instructions-and-skills) が含まれています。
 
 <a name="how-upgrades-work"></a>
-## How upgrades work
+## アップグレードの仕組み
 
-Upgrades rely on two pieces working together:
+アップグレードは、2つの要素が連携して機能します。
 
-- **A bundled upgrade guide (`docs/upgrade.md`).** Alongside the [version-matched reference guides](development.md#version-matched-framework-documentation) inside `go.laravel.com`, each release bundles a `docs/upgrade.md` file listing every breaking API change, what to search for, before-and-after migration examples, and notable default or behavioral changes organized by release. Because it ships inside the module itself, your agent reads the exact instructions for the release you are upgrading to rather than relying on training data or guesswork.
-- **The `upgrading-laravel-go` skill.** Every new application includes `.agents/skills/upgrading-laravel-go/SKILL.md`, which walks your coding agent through the full upgrade process from bumping `go.mod` to verifying your tests.
+- **同梱のアップグレードガイド（`docs/upgrade.md`）。** `go.laravel.com` 内の [バージョンに対応したリファレンスガイド](development.md#version-matched-framework-documentation) と並んで、各リリースは、API に対するすべてのブレイキングチェンジ、検索すべき対象、移行前後の例、およびリリースごとに整理された注目すべきデフォルトや動作の変更を列挙した `docs/upgrade.md` ファイルを同梱しています。モジュール自体に同梱されているため、エージェントはトレーニングデータや推測に頼らず、アップグレード先のリリースに対する正確な手順を読み取ります。
+- **`upgrading-laravel-go` スキル。** 新しいアプリケーションにはすべて `.agents/skills/upgrading-laravel-go/SKILL.md` が含まれており、`go.mod` のバージョンを上げることからテストの検証まで、アップグレードプロセス全体をコーディングエージェントに案内します。
 
-Because `docs/upgrade.md` is organized chronologically by release, you can also jump across multiple releases in a single pass. Your agent applies every version section strictly newer than your starting version in order from oldest to newest.
+`docs/upgrade.md` はリリース順に時系列で整理されているため、1回のパスで複数のリリースを一気にまたぐこともできます。エージェントは、開始バージョンより厳密に新しいすべてのバージョンセクションを、最も古いものから最も新しいものへ順に適用します。
 
 <a name="running-an-upgrade"></a>
-## Running an upgrade
+## アップグレードの実行
 
-Applications created with a recent starter kit already include `.agents/skills/upgrading-laravel-go/SKILL.md` and list it in `AGENTS.md`. To upgrade, ask your coding agent:
+最近のスターターキットで作成したアプリケーションには、すでに `.agents/skills/upgrading-laravel-go/SKILL.md` が含まれており、`AGENTS.md` に記載されています。アップグレードするには、コーディングエージェントに次のように依頼します。
 
 ```text
 Upgrade Laravel to the latest version.
 ```
 
-You may also ask for a specific release, such as "Upgrade Laravel to v0.2.0". Following the skill, your agent will:
+特定のリリースを指定して、たとえば「Laravel を v0.2.0 にアップグレードする」のように依頼することもできます。スキルに従って、エージェントは次のことを行います。
 
-1. Record the currently installed version of `go.laravel.com`.
-2. Bump `go.laravel.com` in `go.mod` and run `go mod tidy`.
-3. Locate the newly installed module's `docs/` directory and read `docs/upgrade.md` in full.
-4. Search your application for every breaking change between your previous and target versions, apply the migrations that affect your code, and update any local `.agents/skills/` examples that changed.
-5. Format, vet, and test your application (`gofmt`, `go vet ./...`, `go test ./...`, and `go run . route:list`), then report what changed along with any behavioral or `.env` defaults worth reviewing before you deploy.
+1. 現在インストールされている `go.laravel.com` のバージョンを記録します。
+2. `go.mod` 内の `go.laravel.com` のバージョンを上げ、`go mod tidy` を実行します。
+3. 新しくインストールされたモジュールの `docs/` ディレクトリを特定し、`docs/upgrade.md` を全文読みます。
+4. 前のバージョンと対象バージョンの間にあるすべてのブレイキングチェンジをアプリケーション内で検索し、コードに影響するマイグレーションを適用し、変更されたローカルの `.agents/skills/` の例を更新します。
+5. アプリケーションをフォーマット、vet、テストし（`gofmt`、`go vet ./...`、`go test ./...`、`go run . route:list`）、変更点と、デプロイ前に確認する価値のある動作や `.env` のデフォルトを報告します。
 
 <a name="adding-the-upgrade-skill-to-an-existing-application"></a>
-## Adding the upgrade skill to an existing application
+## 既存のアプリケーションへのアップグレードスキルの追加
 
-If your application was created before the `upgrading-laravel-go` skill was added to the starter kit, paste the following prompt into your coding agent to install the skill, register it in `AGENTS.md`, and run the upgrade in one step:
+アプリケーションが、スターターキットに `upgrading-laravel-go` スキルが追加される前に作成された場合は、次のプロンプトをコーディングエージェントに貼り付けて、スキルをインストールし、`AGENTS.md` に登録し、1ステップでアップグレードを実行してください。
 
 ```text
 Download https://raw.githubusercontent.com/laravel/go/0.x/.agents/skills/upgrading-laravel-go/SKILL.md into .agents/skills/upgrading-laravel-go/SKILL.md, list `upgrading-laravel-go` under the Skills section of AGENTS.md if it isn't already there, and then follow that skill to upgrade this application to the latest release of go.laravel.com.
 ```
 
-Once `.agents/skills/upgrading-laravel-go/SKILL.md` is committed to your repository, future upgrades only need a quick prompt asking your agent to upgrade Laravel.
+`.agents/skills/upgrading-laravel-go/SKILL.md` がリポジトリにコミットされたら、今後のアップグレードでは、Laravel のアップグレードをエージェントに依頼する簡単なプロンプトだけで済みます。

@@ -1,129 +1,129 @@
-# Tracing
+# トレーシング
 
-- [Introduction](#introduction)
-- [Exporting traces](#exporting-traces)
+- [はじめに](#introduction)
+- [トレースをエクスポートする](#exporting-traces)
     - [Sentry](#sentry)
-    - [Sampling](#sampling)
-- [What's traced](#whats-traced)
-    - [What spans export](#what-spans-export)
-- [Your own spans](#your-own-spans)
-- [Traces across services](#traces-across-services)
-- [Exporting another way](#exporting-another-way)
+    - [サンプリング](#sampling)
+- [何がトレースされるか](#whats-traced)
+    - [どのスパンがエクスポートされるか](#what-spans-export)
+- [独自のスパン](#your-own-spans)
+- [サービスをまたぐトレース](#traces-across-services)
+- [別の方法でエクスポートする](#exporting-another-way)
 
 <a name="introduction"></a>
-## Introduction
+## はじめに
 
-When a page or API endpoint is slow, a trace shows you exactly where the time went. Each request produces a timeline made up of timed spans for every database query, cache operation, and outgoing HTTP request, so you can see which step took the longest. Laravel exports traces using [OpenTelemetry](https://opentelemetry.io) to any tool that accepts OTLP, like Sentry or Grafana.
+ページやAPIエンドポイントが遅いとき、トレースは時間がどこで消費されたかを正確に示します。各リクエストは、すべてのデータベースクエリ、キャッシュ操作、送信HTTPリクエストの計測付きスパンからなるタイムラインを生成するため、どのステップに最も時間がかかったかがわかります。Laravelは[OpenTelemetry](https://opentelemetry.io)を使用して、SentryやGrafanaなどOTLPを受け付けるあらゆるツールにトレースをエクスポートします。
 
-You don't need to instrument your application by hand to get started. Requests, console commands, queued jobs, database queries, and everything else listed in [What's traced](#whats-traced) already record spans, so once you set an exporter's endpoint, your traces begin arriving in your tracing tool.
+始めるためにアプリケーションを手作業で計装する必要はありません。リクエスト、コンソールコマンド、キューに入れられたジョブ、データベースクエリ、その他[何がトレースされるか](#whats-traced)に挙げられたものはすでにスパンを記録するため、エクスポータのエンドポイントを設定すると、トレースがトレーシングツールに届き始めます。
 
 <a name="exporting-traces"></a>
-## Exporting traces
+## トレースをエクスポートする
 
-To export traces, configure OpenTelemetry's standard environment variables in your `.env` file. Laravel starts exporting traces as soon as an endpoint is configured:
+トレースをエクスポートするには、`.env`ファイルでOpenTelemetryの標準環境変数を設定します。エンドポイントが設定されるとすぐに、Laravelはトレースのエクスポートを開始します。
 
 ```ini
 OTEL_SERVICE_NAME=storefront
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 ```
 
-To try tracing locally, you may run [Jaeger](https://www.jaegertracing.io) in Docker. It accepts traces at the endpoint above and serves its UI at `http://localhost:16686`:
+ローカルでトレースを試すには、Dockerで[Jaeger](https://www.jaegertracing.io)を実行できます。上記のエンドポイントでトレースを受け付け、`http://localhost:16686`でUIを提供します。
 
 ```shell
 docker run --rm -p 4318:4318 -p 16686:16686 jaegertracing/jaeger
 ```
 
-These are the environment variables most applications configure:
+ほとんどのアプリケーションが設定する環境変数は次のとおりです。
 
-| Variable | What it does |
+| 変数 | 役割 |
 | --- | --- |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | The base URL to send traces to. Laravel appends `/v1/traces`. |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | The full URL to send traces to, instead of appending `/v1/traces` to the base URL. |
-| `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | Request headers to include (for example, an API key: `x-api-key=secret`). |
-| `OTEL_SERVICE_NAME` | The service name your tracing tool groups traces under. Defaults to `APP_NAME`. |
-| `OTEL_RESOURCE_ATTRIBUTES` | Additional service attributes (for example, `deployment.environment.name=production`). |
-| `OTEL_SDK_DISABLED` | Set to `true` to disable exporting without removing your endpoint configuration. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | トレースの送信先となるベースURL。Laravelは`/v1/traces`を付加します。 |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | ベースURLに`/v1/traces`を付加する代わりに使う、トレースの送信先となる完全なURL。 |
+| `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | リクエストに含めるヘッダ（APIキーなど、例えば`x-api-key=secret`）。 |
+| `OTEL_SERVICE_NAME` | トレースツールがトレースをまとめるサービス名。デフォルトは`APP_NAME`。 |
+| `OTEL_RESOURCE_ATTRIBUTES` | 追加のサービス属性（例えば`deployment.environment.name=production`）。 |
+| `OTEL_SDK_DISABLED` | エンドポイント設定を削除せずにエクスポートを無効にするには`true`を設定します。 |
 
-Laravel batches and exports spans in the background, so incoming requests never wait on your tracing tool. If the tool is unreachable, your application keeps running and logs a warning. Before a console command exits or the server shuts down, Laravel exports any spans that are still waiting. Until you configure an endpoint, Laravel doesn't record spans at all, so tracing costs your application nothing.
+Laravelはスパンをバックグラウンドでバッチ化してエクスポートするため、受信リクエストがトレーシングツールを待つことはありません。ツールに到達できない場合でも、アプリケーションは実行を続け、警告をログに記録します。コンソールコマンドの終了時やサーバのシャットダウン前に、Laravelは待機中のスパンをすべてエクスポートします。エンドポイントを設定するまで、Laravelはスパンをまったく記録しないため、トレーシングによるアプリケーションへの負荷はゼロです。
 
 <a name="sentry"></a>
 ### Sentry
 
-[Sentry](https://sentry.io) accepts traces over OTLP. Find your project's OTLP traces endpoint and public key under **Client Keys (DSN)** in your project settings, then add them to your `.env` file:
+[Sentry](https://sentry.io)はOTLP経由でトレースを受け付けます。プロジェクト設定の**Client Keys (DSN)**からプロジェクトのOTLPトレースエンドポイントと公開キーを確認し、`.env`ファイルに追加します。
 
 ```ini
 OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https://o123456.ingest.us.sentry.io/api/7891011/integration/otlp/v1/traces
 OTEL_EXPORTER_OTLP_TRACES_HEADERS="x-sentry-auth=sentry sentry_key=your-public-key"
 ```
 
-To forward errors to Sentry as well, check out the logging guide's section on [Sentry](logging.md#sentry).
+エラーもSentryに転送するには、ロギングガイドの[Sentry](logging.md#sentry)のセクションを参照してください。
 
 <a name="sampling"></a>
-### Sampling
+### サンプリング
 
-By default, Laravel exports every trace. On a busy production application, exporting every trace can get expensive, so you may configure a sampler to keep a percentage of them:
+デフォルトでは、Laravelはすべてのトレースをエクスポートします。トラフィックの多い本番アプリケーションでは、すべてのトレースをエクスポートするとコストが高くなるため、その一部の割合を保持するサンプラを設定できます。
 
 ```ini
 OTEL_TRACES_SAMPLER=parentbased_traceidratio
 OTEL_TRACES_SAMPLER_ARG=0.1
 ```
 
-With these settings, Laravel keeps 10% of the traces that originate in your service. When a request continues an existing trace from another service, Laravel follows that service's sampling decision instead, so traces are never split in half.
+この設定では、Laravelは自サービスで生成されたトレースの10%を保持します。リクエストが別のサービスで始まった既存のトレースを継続する場合、Laravelは代わりにそのサービスのサンプリング判断に従うため、トレースが途中で分断されることはありません。
 
 <a name="whats-traced"></a>
-## What's traced
+## 何がトレースされるか
 
-Laravel names each span and attaches attributes following OpenTelemetry's semantic conventions:
+LaravelはOpenTelemetryのセマンティック規約に従って各スパンに名前を付け、属性を付与します。
 
-| Span | Name |
+| スパン | 名前 |
 | --- | --- |
-| Each HTTP request, except the [health route](routing.md#the-health-route) | The method and route (`GET /users/{user}`), or `HTTP` and the route for a method outside the standard ones |
-| Each [console command](console.md), except [long-running commands](console.md#long-running-commands) | The command's name (`reports:generate`) |
-| Each attempt of a [queued job](queues.md) | The job's name |
-| Each [scheduled task](scheduling.md) | The task's name |
-| Each [tick](tasks.md#ticks) | The tick's name |
-| Each [background task](tasks.md#background-work) started with `r.Background` or `laravel.Background` | `background` |
-| Each advance of a [workflow run](workflows.md#how-a-run-advances) | `workflow` and the workflow's name (`workflow orders.checkout`) |
-| Each try of a [workflow step](workflows.md#steps) | `step` and the step's name (`step charge card`) |
-| Each attempt of an [outgoing HTTP request](http-client.md) | The HTTP method (`GET`), or `HTTP` |
-| Each [database](database.md) query | The SQL operation and table (`SELECT orders`), or the operation alone when no table applies |
-| Each [database transaction](database.md#transactions) begun, committed, or rolled back | `BEGIN`, `COMMIT`, or `ROLLBACK` |
-| Each [cache](cache.md) operation | The operation name (`cache.get`) |
-| Each [Redis](redis.md) command, pipeline, or transaction | The command name (`GET`), or `PIPELINE` or `MULTI` |
-| Each [email](mail.md#tracing-and-logging) rendered and sent | `mail.render` or `mail.send` |
-| Each [text message](notifications.md#sms-notifications) sent | `sms.send` |
+| [ヘルスルート](routing.md#the-health-route)を除く各HTTPリクエスト | メソッドとルート（`GET /users/{user}`）、または標準外のメソッドの場合は`HTTP`とルート |
+| [長時間実行コマンド](console.md#long-running-commands)を除く各[コンソールコマンド](console.md) | コマンドの名前（`reports:generate`） |
+| [キューに入れられたジョブ](queues.md)の各試行 | ジョブの名前 |
+| 各[スケジュールされたタスク](scheduling.md) | タスクの名前 |
+| 各[ティック](tasks.md#ticks) | ティックの名前 |
+| `r.Background`または`laravel.Background`で開始された各[バックグラウンドタスク](tasks.md#background-work) | `background` |
+| [ワークフローの実行](workflows.md#how-a-run-advances)の各進行 | `workflow`とワークフローの名前（`workflow orders.checkout`） |
+| [ワークフローステップ](workflows.md#steps)の各試行 | `step`とステップの名前（`step charge card`） |
+| [送信HTTPリクエスト](http-client.md)の各試行 | HTTPメソッド（`GET`）、または`HTTP` |
+| 各[データベース](database.md)クエリ | SQL操作とテーブル（`SELECT orders`）、テーブルが該当しない場合は操作のみ |
+| 開始、コミット、ロールバックされた各[データベーストランザクション](database.md#transactions) | `BEGIN`、`COMMIT`、`ROLLBACK` |
+| 各[キャッシュ](cache.md)操作 | 操作名（`cache.get`） |
+| 各[Redis](redis.md)コマンド、パイプライン、トランザクション | コマンド名（`GET`）、または`PIPELINE`、`MULTI` |
+| レンダして送信された各[メール](mail.md#tracing-and-logging) | `mail.render`または`mail.send` |
+| 送信された各[テキストメッセージ](notifications.md#sms-notifications) | `sms.send` |
 
-Laravel marks a span as failed when a request returns a `5xx` status, a command exits with an error, a job attempt, scheduled task, tick, background task, workflow run, or workflow step fails, a database query, cache operation, Redis command, email send, or SMS send fails, or an outgoing request gets a `4xx` or `5xx` response or no response at all. A cache read whose value doesn't decode as the type you asked for fails too.
+Laravelは、リクエストが`5xx`ステータスを返した場合、コマンドがエラーで終了した場合、ジョブの試行、スケジュールされたタスク、ティック、バックグラウンドタスク、ワークフローの実行、ワークフローステップのいずれかが失敗した場合、データベースクエリ、キャッシュ操作、Redisコマンド、メール送信、SMS送信が失敗した場合、または送信リクエストが`4xx`もしくは`5xx`レスポンスを得たか、まったく応答を得られなかった場合に、スパンを失敗としてマークします。要求した型としてデコードできない値を返したキャッシュ読み取りも失敗になります。
 
-When an outgoing request is retried, each attempt is a span of its own, and each one sends its own `traceparent`. For example, a request that gets a `503` and then a `200` on its retry shows as a failed `GET` span followed by a successful one, and the second records `http.request.resend_count` as `1`.
+送信リクエストが再試行されると、各試行はそれぞれ独立したスパンになり、それぞれが独自の`traceparent`を送信します。たとえば、`503`を受け取ってから再試行で`200`を受け取ったリクエストは、失敗した`GET`スパンに続いて成功したスパンとして表示され、2つ目は`http.request.resend_count`を`1`として記録します。
 
 <a name="what-spans-export"></a>
-### What spans export
+### どのスパンがエクスポートされるか
 
-Traces often leave your infrastructure for a hosted tool, so Laravel keeps your users' data out of them. Spans never include bound query parameters, Redis command arguments, cached values, email addresses, subjects, and bodies, the phone numbers and text of SMS messages, or the bodies of outgoing requests' responses:
+トレースはしばしばインフラストラクチャを離れてホスト型ツールへ送られるため、Laravelはユーザーのデータをトレースに含めないようにします。スパンには、バインドされたクエリパラメータ、Redisコマンドの引数、キャッシュされた値、メールアドレス、件名、本文、SMSメッセージの電話番号と本文、送信リクエストのレスポンスボディが決して含まれません。
 
-- A query's `db.query.text` is its SQL with each literal replaced by `?`, so `where email = 'taylor@laravel.com'` exports as `where email = ?`. Placeholders like `$1` stay as you wrote them.
-- An outgoing request's `url.full` leaves out any user name and password, and replaces each query string value with `REDACTED`, so `?token=abc` exports as `?token=REDACTED`. Requests sent with [`httpclient.RedactURL`](http-client.md#authentication) (including Slack webhooks and interaction replies) keep only the scheme and host.
-- When one of Laravel's own operations fails, the span records the failure's kind as `error.type` and a short description that holds no data, such as `database error 22P02` for a value PostgreSQL couldn't cast, `redis error WRONGTYPE`, `HTTP 404`, `timeout`, `cache decode failed`, or `Resend rejected the email with HTTP 422`. The same description replaces the error's message on a request, command, or job span whose error wraps one of these failures (for example, an error you return as `fmt.Errorf("charge: %w", err)`).
-- A JSON error, which can quote the value it couldn't handle, is recorded as `JSON error`, with `error.type` set to `json`. That includes a queued job whose payload no longer decodes, a JSON response that can't encode, and any `encoding/json` error your own code wraps.
-- Any other error from your own code keeps its message (like `the payment gateway timed out`), with `error.type` set to `_OTHER`, because you wrote the message.
+- クエリの`db.query.text`は、各リテラルを`?`に置き換えたSQLであるため、`where email = 'taylor@laravel.com'`は`where email = ?`としてエクスポートされます。`$1`のようなプレースホルダは書いたとおりに残ります。
+- 送信リクエストの`url.full`はユーザー名とパスワードを省き、各クエリ文字列の値を`REDACTED`に置き換えるため、`?token=abc`は`?token=REDACTED`としてエクスポートされます。[`httpclient.RedactURL`](http-client.md#authentication)付きで送信されたリクエスト（Slack Webhookやインタラクションへの返信を含む）は、スキームとホストだけを保持します。
+- Laravel自身の操作が失敗した場合、スパンは失敗の種類を`error.type`として記録し、データを含まない短い説明を記録します。例えば、PostgreSQLがキャストできなかった値に対する`database error 22P02`、`redis error WRONGTYPE`、`HTTP 404`、`timeout`、`cache decode failed`、`Resend rejected the email with HTTP 422`などです。この同じ説明が、こうした失敗のいずれかをラップしたエラーを持つリクエスト、コマンド、ジョブのスパンでエラーのメッセージを置き換えます（たとえば、`fmt.Errorf("charge: %w", err)`として返したエラー）。
+- 処理できなかった値を引用する可能性のあるJSONエラーは、`error.type`を`json`として`JSON error`と記録されます。これには、ペイロードがもはやデコードできないキューに入れられたジョブ、エンコードできないJSONレスポンス、および独自のコードがラップするあらゆる`encoding/json`エラーが含まれます。
+- 独自のコードからのその他のエラーは、メッセージ（`the payment gateway timed out`など）をそのまま保持し、`error.type`は`_OTHER`になります。メッセージを書いたのはあなた自身だからです。
 
-The full error still reaches your logs and your [error reporting](errors.md#reporting-errors), so you can see exactly what went wrong there.
+完全なエラーは引き続きログと[エラーレポート](errors.md#reporting-errors)に届くため、そこで何が悪かったかを正確に確認できます。
 
-Laravel's own log lines export only IDs, counts, durations, statuses, names, and errors as their short descriptions to span events, and the log mail and SMS transports' previews of each message stay in your logs alone. Lines that third-party packages log through `slog` stay in your logs too, since Laravel can't tell what they quote. Lines you log yourself are exported as you write them, as are URL paths, route parameters, and cache keys, so keep secrets out of them.
+Laravel自身のログ行は、ID、件数、期間、ステータス、名前、および短い説明としてのエラーだけをスパンイベントにエクスポートし、ログのメール送信とSMS送信経由の各メッセージのプレビューはあなたのログにのみ残ります。サードパーティのパッケージが`slog`を通じてログする行もあなたのログに残ります。Laravelはそれらが何を引用しているか判別できないためです。あなた自身がログする行は書いたとおりにエクスポートされ、URLパス、ルートパラメータ、キャッシュキーも同様なので、秘密情報をそこに入れないでください。
 
-When a query returns rows (with `QueryContext`, for example), its span stays open until the rows are closed so the span covers the time spent reading them. Redis spans also record the server's address, port, and database number so you can tell which server ran a slow command.
+クエリが行を返す場合（たとえば`QueryContext`を使用）、そのスパンは行が閉じられるまで開いたままで、スパンがそれらを読み取る時間をカバーします。Redisのスパンはサーバのアドレス、ポート、データベース番号も記録するため、どのサーバが遅いコマンドを実行したかがわかります。
 
-When OpenTelemetry tracing is enabled, JSON log lines also include the active span's `trace_id` and `span_id` so log tools can link directly to the trace.
+OpenTelemetryトレーシングが有効な場合、JSONログ行にはアクティブなスパンの`trace_id`と`span_id`も含まれるため、ログツールからトレースへ直接リンクできます。
 
-Laravel finds the current span through the `context.Context` you pass, so a query, cache operation, or outgoing request appears in a trace only when you call it with the context of a request, command, job, or [span of your own](#your-own-spans). Pass `r`, or the `ctx` your command or job receives, down to the code that does the work. A new `context.Background()` carries neither the span nor your application, so its queries appear in no trace.
+Laravelは渡した`context.Context`を通じて現在のスパンを見つけるため、クエリ、キャッシュ操作、送信リクエストがトレースに現れるのは、リクエスト、コマンド、ジョブ、または[独自のスパン](#your-own-spans)のコンテキストで呼び出した場合だけです。`r`、またはコマンドやジョブが受け取る`ctx`を、実際に作業を行うコードまで渡してください。新しい`context.Background()`はスパンもアプリケーションも引き継がないため、そのクエリはどのトレースにも現れません。
 
 <a name="your-own-spans"></a>
-## Your own spans
+## 独自のスパン
 
-Laravel's built-in spans show you which query was slow, but not which part of your own code triggered it. To see your own functions in a trace, wrap them in custom spans using `tracing.Start`. Your span becomes a child of the active request or command span, and any queries or outgoing requests that you run with the context `tracing.Start` returns become children of your span.
+Laravelの組み込みスパンはどのクエリが遅かったかを示しますが、独自のコードのどの部分がそれを引き起こしたかは示しません。独自の関数をトレースに表示するには、`tracing.Start`を使ってカスタムスパンで関数を包みます。あなたのスパンはアクティブなリクエストまたはコマンドのスパンの子になり、`tracing.Start`が返すコンテキストで実行するクエリや送信リクエストはあなたのスパンの子になります。
 
-For example, this function finds a user's most popular posts for a weekly digest email:
+たとえば、この関数は週次ダイジェストメール用にユーザーの最も人気のある投稿を検索します。
 
 ```go
 package digest
@@ -150,11 +150,11 @@ func PopularPosts(ctx context.Context, user models.User) ([]models.Post, error) 
 }
 ```
 
-A span records only the attributes you pass to `tracing.Start`. You may pass key-value pairs like `slog` (`"user.id", user.ID`), `slog.Attr` values, or OpenTelemetry `attribute.KeyValue` values. This span records the user's ID, while sensitive fields like the user's email address stay out of your traces. The returned `tracing.Span` is an alias for OpenTelemetry's `trace.Span`, so you may add attributes as the work goes on with `span.SetAttributes`, or mark the span as failed with `span.SetStatus(codes.Error, err.Error())`.
+スパンは`tracing.Start`に渡した属性だけを記録します。`slog`のようなキーと値のペア（`"user.id", user.ID`）、`slog.Attr`の値、またはOpenTelemetryの`attribute.KeyValue`の値を渡せます。このスパンはユーザーのIDを記録しますが、ユーザーのメールアドレスのような機密フィールドはトレースに含まれません。返される`tracing.Span`はOpenTelemetryの`trace.Span`の別名なので、作業の進行に合わせて`span.SetAttributes`で属性を追加したり、`span.SetStatus(codes.Error, err.Error())`でスパンを失敗としてマークできます。
 
-Any messages you [log](logging.md) with a span's context, at or above your configured log level, are attached to that span as events. Work you run with the [`task` package](tasks.md), and [background work](context.md#background-work) you start with `r.Background` or `laravel.Background`, stays inside the span that started it.
+スパンのコンテキストで[ログ](logging.md)したメッセージは、設定したログレベル以上のものであれば、そのスパンにイベントとして関連付けられます。[`task`パッケージ](tasks.md)で実行する作業や、`r.Background`または`laravel.Background`で開始する[バックグラウンド作業](context.md#background-work)は、それを開始したスパンの内側に留まります。
 
-A [long-running command](console.md#long-running-commands) has no span of its own, so Laravel doesn't trace its queries. Inside a long-running command, `tracing.Start` begins a new trace instead of a child span, so you may start one span for each pass through the work. For example, if your `feeds:watch` command refreshes your feeds every five minutes, the function it calls on each pass may start a span, and each refresh then appears as a trace of its own:
+[長時間実行コマンド](console.md#long-running-commands)には独自のスパンがないため、Laravelはそのクエリをトレースしません。長時間実行コマンドの内部では、`tracing.Start`は子スパンではなく新しいトレースを開始するため、作業の各パスに対して1つのスパンを開始できます。たとえば、`feeds:watch`コマンドが5分ごとにフィードを更新する場合、各パスで呼び出す関数がスパンを開始でき、各更新は独自のトレースとして現れます。
 
 ```go
 func refresh(ctx context.Context) error {
@@ -165,14 +165,14 @@ func refresh(ctx context.Context) error {
 }
 ```
 
-In this example, `refreshFeeds` stands for your application's own code that fetches each feed and stores its new posts.
+この例では、`refreshFeeds`は各フィードを取得して新しい投稿を保存する、アプリケーション自身のコードを表します。
 
 <a name="traces-across-services"></a>
-## Traces across services
+## サービスをまたぐトレース
 
-When one service calls another, Laravel propagates traces automatically using W3C Trace Context headers. An incoming request carrying a `traceparent` header continues that upstream trace, and every [outgoing HTTP request](http-client.md) sends a `traceparent` header so downstream services can join your trace.
+あるサービスが別のサービスを呼び出すとき、LaravelはW3C Trace Contextヘッダを使ってトレースを自動的に伝播します。`traceparent`ヘッダを持つ受信リクエストはその上流のトレースを継続し、すべての[送信HTTPリクエスト](http-client.md)は`traceparent`ヘッダを送信するため、下流のサービスがトレースに参加できます。
 
-If your application serves public traffic directly, clients can choose trace IDs and influence which requests Laravel samples. To ignore incoming `traceparent` and `tracestate` headers, set `IgnoreIncomingTraces` in the `Configure` callback in `bootstrap/app.go`:
+アプリケーションがパブリックトラフィックを直接処理する場合、クライアントがトレースIDを選び、Laravelがどのリクエストをサンプリングするかに影響を与えられます。受信した`traceparent`と`tracestate`ヘッダを無視するには、`bootstrap/app.go`の`Configure`コールバックで`IgnoreIncomingTraces`を設定します。
 
 ```go
 Configure: func(cfg *config.Config, _ *config.Env) {
@@ -180,20 +180,20 @@ Configure: func(cfg *config.Config, _ *config.Env) {
 },
 ```
 
-Laravel still uses any span already in the request context. Otherwise, it starts a new trace. Outgoing requests continue that trace.
+Laravelはリクエストコンテキストにすでにあるスパンは引き続き使用します。そうでなければ新しいトレースを開始します。送信リクエストはそのトレースを継続します。
 
-A [queued job](queues.md) also continues the trace of the request or command that dispatched it, even when a worker on another server processes the job. Each job in a [chain](queues.md#job-chains) continues the trace of the job before it. Likewise, when the [scheduler](scheduling.md) runs a scheduled console command, Laravel links the command's span beneath the scheduled task so the entire `schedule:run` appears in a single trace. Because `schedule:work` is a long-running command with no span of its own, each task it executes starts its own trace with the task's command linked beneath it. Laravel passes the trace context through the `TRACEPARENT` and `TRACESTATE` environment variables, so external programs or shell commands that read those variables join the same trace automatically.
+[キューに入れられたジョブ](queues.md)は、別のサーバのワーカがジョブを処理する場合でも、それをディスパッチしたリクエストまたはコマンドのトレースを継続します。[チェーン](queues.md#job-chains)内の各ジョブは、その前のジョブのトレースを継続します。同様に、[スケジューラ](scheduling.md)がスケジュールされたコンソールコマンドを実行すると、Laravelはスケジュールされたタスクの下にコマンドのスパンをリンクするため、`schedule:run`全体が1つのトレースに現れます。`schedule:work`は独自のスパンを持たない長時間実行コマンドなので、それが実行する各タスクは独自のトレースを開始し、その下にタスクのコマンドがリンクされます。Laravelは`TRACEPARENT`と`TRACESTATE`環境変数を通じてトレースコンテキストを渡すため、それらの変数を読む外部プログラムやシェルコマンドも自動的に同じトレースに参加します。
 
 <a name="exporting-another-way"></a>
-## Exporting another way
+## 別の方法でエクスポートする
 
-The `OTEL_*` environment variables configure an OTLP-over-HTTP exporter. If you need a different exporter, such as one from your tracing vendor's Go module or a stdout exporter for local debugging, build your own OpenTelemetry tracer provider. First, add OpenTelemetry's SDK and the exporter to your module:
+`OTEL_*`環境変数はOTLP-over-HTTPエクスポータを設定します。トレーシングベンダのGoモジュールが提供するものやローカルデバッグ用の標準出力エクスポータなど、別のエクスポータが必要な場合は、独自のOpenTelemetryトレーサプロバイダを構築します。まず、OpenTelemetryのSDKとエクスポータをモジュールに追加します。
 
 ```shell
 go get go.opentelemetry.io/otel/sdk go.opentelemetry.io/otel/exporters/stdout/stdouttrace
 ```
 
-Then set your provider as the `TracerProvider` option in `main.go`. For example, this provider prints each span to your terminal while you inspect span attributes locally:
+次に、`main.go`の`TracerProvider`オプションにプロバイダを設定します。たとえば、次のプロバイダはローカルでスパン属性を確認する間、各スパンをターミナルに出力します。
 
 ```go
 package main
@@ -221,6 +221,6 @@ func main() {
 }
 ```
 
-When you set a provider, Laravel uses it instead of the `OTEL_*` exporter and shuts it down cleanly when your application exits. Setting the provider in `main.go` rather than `bootstrap/app.go` keeps your tests from printing spans.
+プロバイダを設定すると、Laravelは`OTEL_*`エクスポータの代わりにそれを使用し、アプリケーションの終了時にクリーンにシャットダウンします。プロバイダを`bootstrap/app.go`ではなく`main.go`で設定すると、テスト中にスパンが出力されるのを防げます。
 
-Because `main` builds your provider before Laravel reads `.env`, OpenTelemetry's SDK reads variables such as `OTEL_SERVICE_NAME` and `OTEL_TRACES_SAMPLER` only from the process's environment, not from your `.env` file. To name your service in code instead, pass the provider a resource with `sdktrace.WithResource`.
+`main`がLaravelの`.env`の読み取り前にプロバイダを構築するため、OpenTelemetryのSDKは`OTEL_SERVICE_NAME`や`OTEL_TRACES_SAMPLER`のような変数をプロセスの環境からだけ読み取り、`.env`ファイルからは読み取りません。代わりにコードでサービス名を付けるには、`sdktrace.WithResource`を使ってプロバイダにリソースを渡します。

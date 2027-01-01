@@ -1,46 +1,46 @@
-# Notifications
+# 通知
 
-- [Introduction](#introduction)
-- [Writing notifications](#writing-notifications)
-- [Notifiables](#notifiables)
-- [Sending notifications](#sending-notifications)
-    - [Queueing notifications](#queueing-notifications)
-    - [On-demand notifications](#on-demand-notifications)
-- [Choosing channels for each notifiable](#choosing-channels)
-- [Mail notifications](#mail-notifications)
-- [SMS notifications](#sms-notifications)
-    - [Configuring Telnyx](#configuring-telnyx)
-    - [Sending a text without a notification](#sending-a-text-without-a-notification)
-- [Slack notifications](#slack-notifications)
-    - [Setting up a Slack app](#setting-up-a-slack-app)
-    - [Routing Slack notifications](#routing-slack-notifications)
-    - [Writing Slack messages](#writing-slack-messages)
-    - [Buttons and menus](#buttons-and-menus)
-    - [Posting to your users' workspaces](#posting-to-your-users-workspaces)
-- [Package channels](#package-channels)
-    - [Sending through a package channel](#sending-through-a-package-channel)
-    - [Writing a channel](#writing-a-channel)
-- [Testing](#testing)
-    - [Mail notifications](#testing-mail-notifications)
-    - [SMS notifications](#testing-sms-notifications)
-    - [Slack notifications](#testing-slack-notifications)
-    - [Package channels](#testing-package-channels)
+- [イントロダクション](#introduction)
+- [通知の作成](#writing-notifications)
+- [通知対象](#notifiables)
+- [通知の送信](#sending-notifications)
+    - [通知のキューイング](#queueing-notifications)
+    - [オンデマンド通知](#on-demand-notifications)
+- [通知対象ごとのチャネル選択](#choosing-channels)
+- [メール通知](#mail-notifications)
+- [SMS通知](#sms-notifications)
+    - [Telnyxの設定](#configuring-telnyx)
+    - [通知を使わずにテキストを送信する](#sending-a-text-without-a-notification)
+- [Slack通知](#slack-notifications)
+    - [Slackアプリのセットアップ](#setting-up-a-slack-app)
+    - [Slack通知のルーティング](#routing-slack-notifications)
+    - [Slackメッセージの作成](#writing-slack-messages)
+    - [ボタンとメニュー](#buttons-and-menus)
+    - [ユーザーのワークスペースへの投稿](#posting-to-your-users-workspaces)
+- [パッケージチャネル](#package-channels)
+    - [パッケージチャネル経由で送信する](#sending-through-a-package-channel)
+    - [チャネルの作成](#writing-a-channel)
+- [テスト](#testing)
+    - [メール通知](#testing-mail-notifications)
+    - [SMS通知](#testing-sms-notifications)
+    - [Slack通知](#testing-slack-notifications)
+    - [パッケージチャネル](#testing-package-channels)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-When a customer pays an invoice, you might email them, send a text message, and post the payment to their team's Slack channel. A notification describes that event once and builds a message for each channel, and Laravel delivers those messages to every user or team you specify.
+顧客が請求書を支払うとき、メールを送り、テキストメッセージを送り、その支払いをチームのSlackチャネルに投稿したいかもしれません。通知はそのイベントを一度だけ記述して各チャネル用のメッセージを組み立て、Laravelがそれらのメッセージを指定したすべてのユーザーまたはチームに配信します。
 
-Laravel delivers notifications over [email](#mail-notifications), [SMS](#sms-notifications), [Slack](#slack-notifications), and [package channels](#package-channels) like Discord. The first half of this guide covers what every notification has in common. The sections after it cover each channel's setup and messages, so you may read only the ones you use.
+Laravelは[メール](#mail-notifications)、[SMS](#sms-notifications)、[Slack](#slack-notifications)、およびDiscordのような[パッケージチャネル](#package-channels)を通じて通知を配信します。このガイドの前半では、すべての通知に共通する内容を説明します。その後のセクションでは各チャネルのセットアップとメッセージを扱うので、使うものだけを読めば済みます。
 
-Keep notifications short and informational. To send one email with its own layout and attachments (like an order receipt), send a [mailable](mail.md) directly.
+通知は短く、情報を伝えるものに保ってください。独自のレイアウトと添付ファイルを備えた1通のメール（注文の領収書など）は、[mailable](mail.md)を直接送ってください。
 
 <a name="writing-notifications"></a>
-## Writing notifications
+## 通知の作成
 
-A notification is a type that holds the data its messages need. Its `Messages` method returns a `notification.Messages`, which holds the email in its `Mail` field and the messages for every other channel (a text message, for example) in its `Channels` field. You may keep your notifications in a package like `app/notifications`, one file for each.
+通知は、そのメッセージが必要とするデータを保持する型です。その`Messages`メソッドは`notification.Messages`を返し、これがメールを`Mail`フィールドに、他のすべてのチャネルのメッセージ（たとえばテキストメッセージ）を`Channels`フィールドに保持します。通知は`app/notifications`のようなパッケージに、1つ1つを1ファイルにして置くとよいでしょう。
 
-For example, suppose your application has an `Invoice` [model](models.md) and an `InvoicePaidEmail` [mailable](#mail-notifications). This notification alerts a user when their invoice is paid:
+たとえば、アプリケーションに`Invoice`[モデル](models.md)と`InvoicePaidEmail`[mailable](#mail-notifications)があるとします。この通知は、請求書が支払われたときにユーザーへ知らせます。
 
 ```go
 // notifications/invoice_paid.go
@@ -71,14 +71,14 @@ func (n InvoicePaid) Messages(ctx context.Context, user *models.User) (notificat
 }
 ```
 
-The method's second argument is the notifiable that receives the messages, here a `*models.User`, and its type decides who the notification can go to. To send the same news to teams too, write a second notification type whose `Messages` method takes a `*models.Team`, as the [Slack example](#slack-notifications) does.
+このメソッドの第2引数はメッセージを受け取る通知対象で、ここでは`*models.User`であり、その型が通知を誰に送れるかを決めます。同じ知らせをチームにも送るには、`Messages`メソッドが`*models.Team`を受け取る2つ目の通知型を書きます。[Slackの例](#slack-notifications)がそうしています。
 
-Laravel calls `Messages` once for each notifiable, in the handler or job that sends the notification, before it sends anything. Use its `ctx` to build URLs or read your configuration. Load the models you need before you send the notification, and give the notification a field for each one, because a query in `Messages` runs again for every notifiable. If `Messages` returns an error, the send stops before any message goes out.
+Laravelは、通知を送信するハンドラまたはジョブの中で、何かを送る前に、通知対象ごとに1回`Messages`を呼び出します。その`ctx`を使ってURLを組み立てたり設定を読んだりできます。必要なモデルは通知を送る前に読み込み、通知にそれぞれのフィールドを用意してください。`Messages`内のクエリは通知対象ごとに再実行されるからです。`Messages`がエラーを返すと、送信はメッセージが1通も出る前に停止します。
 
 <a name="notifiables"></a>
-## Notifiables
+## 通知対象
 
-A notifiable is a type that receives notifications, such as `*models.User` or `*models.Team`. For each channel it supports, a notifiable has a `MailAddress`, `SMSNumber`, or `SlackRoute` method that returns its email address, phone number, or [Slack route](#routing-slack-notifications). Suppose your users table also has a `phone` column, which is empty for users without a [phone number](#phone-numbers):
+通知対象とは、通知を受け取る型で、`*models.User`や`*models.Team`などです。サポートする各チャネルについて、通知対象は`MailAddress`、`SMSNumber`、または`SlackRoute`メソッドを持ち、メールアドレス、電話番号、または[Slackルート](#routing-slack-notifications)を返します。usersテーブルに`phone`カラムもあり、[電話番号](#phone-numbers)がないユーザーではそれが空だとします。
 
 ```go
 // models/user.go
@@ -91,14 +91,14 @@ func (u User) SMSNumber() string {
 }
 ```
 
-When one of these methods returns its zero value (like an empty phone number), the send skips that channel for that notifiable without an error. A user who signed up without a phone number still gets the email.
+これらのメソッドのいずれかがゼロ値（空の電話番号など）を返すと、送信はその通知対象についてそのチャネルをエラーなしでスキップします。電話番号なしで登録したユーザーでも、メールは受け取ります。
 
-A notifiable needs a method for every channel its notifications build. If `User` had no `SMSNumber` method, sending `InvoicePaid`, which builds a text message, would panic and name the interface to implement, here `sms.Notifiable`.
+通知対象は、その通知が組み立てるすべてのチャネルのメソッドを必要とします。仮に`User`に`SMSNumber`メソッドがなければ、テキストメッセージを組み立てる`InvoicePaid`を送るときにパニックし、実装すべきインターフェイス、ここでは`sms.Notifiable`を示します。
 
 <a name="sending-notifications"></a>
-## Sending notifications
+## 通知の送信
 
-To send a notification, pass the request, the notification, and its notifiables to `notification.Queue` or `notification.Send`. Most handlers should [queue](#queueing-notifications) notifications so HTTP responses don't wait on external providers. This handler charges an invoice and notifies the customer:
+通知を送るには、リクエスト、通知、およびその通知対象を`notification.Queue`または`notification.Send`に渡します。ほとんどのハンドラは、HTTPレスポンスが外部プロバイダを待たないよう、通知を[キュー](#queueing-notifications)に入れるべきです。このハンドラは請求書を課金し、顧客に通知します。
 
 ```go
 // handlers/invoices/pay.go
@@ -123,7 +123,7 @@ func Pay(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Charge the invoice...
+	// 請求書を課金する
 
 	if err := notification.Queue(r, notifications.InvoicePaid{Invoice: invoice}, &customer); err != nil {
 		return web.Fail(err)
@@ -133,16 +133,16 @@ func Pay(r *web.Request) *web.Response {
 }
 ```
 
-`Send` delivers the messages immediately and waits for each provider to accept them. A [command](console.md), a job, or a listener passes the `ctx` it received in place of `r`. Both functions take any number of notifiables, and when you have a slice of models from a query (like `[]models.Team`), pass it directly to `notification.QueueAll` or `notification.SendAll`:
+`Send`はメッセージを即座に配信し、各プロバイダがそれを受け入れるのを待ちます。[コマンド](console.md)、ジョブ、またはリスナは、`r`の代わりに受け取った`ctx`を渡します。どちらの関数も任意の数の通知対象を受け取り、クエリ結果のモデルのスライス（`[]models.Team`など）がある場合は、それを直接`notification.QueueAll`または`notification.SendAll`に渡します。
 
 ```go
 err := notification.SendAll(ctx, notifications.WeeklySummary{Report: report}, teams)
 ```
 
 <a name="queueing-notifications"></a>
-### Queueing notifications
+### 通知のキューイング
 
-`Queue` sends the messages from a [queue worker](queues.md#running-the-worker), which retries each message when its provider fails, so start a worker before you queue notifications. You may delay the messages and choose the queue their jobs go to by starting with `notification.Delay`, `notification.OnQueue`, or `notification.OnConnection`, and chaining the others before `Queue`:
+`Queue`は[キューワーカ](queues.md#running-the-worker)からメッセージを送り、ワーカはプロバイダが失敗したときに各メッセージをリトライするので、通知をキューに入れる前にワーカを起動してください。`notification.Delay`、`notification.OnQueue`、または`notification.OnConnection`で始めて他のものを`Queue`の前にチェーンすれば、メッセージを遅延させ、ジョブの送り先キューを選べます。
 
 ```go
 err := notification.OnQueue("notifications").
@@ -150,16 +150,16 @@ err := notification.OnQueue("notifications").
 	Queue(r, notifications.InvoicePaid{Invoice: invoice}, &customer)
 ```
 
-`Queue` builds and renders every message right away, so a template error queues nothing. Then it dispatches one job for each notifiable and channel, as [queued mail](mail.md#queueing-mail) does. Three users and two channels make six jobs, and a failed text message retries only that text message, never the email.
+`Queue`はすべてのメッセージをその場で組み立ててレンダするので、テンプレートエラーがあれば何もキューに入りません。次に、[キューに入ったメール](mail.md#queueing-mail)と同様に、通知対象とチャネルの組み合わせごとに1つのジョブをディスパッチします。3人のユーザーと2つのチャネルなら6つのジョブになり、失敗したテキストメッセージはそのテキストメッセージだけをリトライし、メールは決して再送しません。
 
-Without `OnConnection` and `OnQueue`, email jobs use `MAIL_QUEUE_CONNECTION` and `MAIL_QUEUE`, text message jobs use `SMS_QUEUE_CONNECTION` and `SMS_QUEUE`, and Slack and package channel jobs use the default connection and queue. Email jobs also follow [`MAIL_TRIES` and `MAIL_BACKOFF`](mail.md#queueing-mail).
+`OnConnection`と`OnQueue`を指定しない場合、メールのジョブは`MAIL_QUEUE_CONNECTION`と`MAIL_QUEUE`を、テキストメッセージのジョブは`SMS_QUEUE_CONNECTION`と`SMS_QUEUE`を、Slackとパッケージチャネルのジョブは既定の接続とキューを使います。メールのジョブは[`MAIL_TRIES`と`MAIL_BACKOFF`](mail.md#queueing-mail)にも従います。
 
-If you queue a notification inside a [database transaction](database.md#transactions), passing the transaction's `ctx`, Laravel waits to dispatch the jobs until the transaction commits. If the transaction rolls back, the queued notifications are discarded so users are never notified about changes that were not saved. `Send` doesn't wait for the commit, so queue the notifications you send inside a transaction.
+[データベーストランザクション](database.md#transactions)の内部で通知をキューに入れ、トランザクションの`ctx`を渡すと、Laravelはトランザクションがコミットするまでジョブのディスパッチを待ちます。トランザクションがロールバックすると、キューに入った通知は破棄されるので、保存されなかった変更をユーザーに通知することはありません。`Send`はコミットを待たないので、トランザクション内で送る通知はキューに入れてください。
 
 <a name="on-demand-notifications"></a>
-### On-demand notifications
+### オンデマンド通知
 
-Sometimes you need to notify someone who isn't one of your models, such as your operations team's mailbox. `notification.Routes` is a notifiable that maps each channel's name to an address on that channel. For example, a [command](console.md) that imports data could tell operations when the import finishes:
+モデルの1つではない相手、たとえば運用チームのメールボックスに通知したいことがあります。`notification.Routes`は、各チャネルの名前をそのチャネル上のアドレスに対応付ける通知対象です。たとえば、データをインポートする[コマンド](console.md)が、インポート完了時に運用チームへ知らせられます。
 
 ```go
 ops := notification.Routes{
@@ -170,7 +170,7 @@ ops := notification.Routes{
 err := notification.Send(ctx, notifications.ImportFinished{Rows: count}, ops)
 ```
 
-Use a `mail.Address` for `"mail"`, a phone number string for `"sms"`, and a `slack.Route` for `"slack"`. Laravel skips each channel that the routes don't name. A notification that you send on demand takes `notification.Routes` as its `Messages` argument:
+`"mail"`には`mail.Address`を、`"sms"`には電話番号の文字列を、`"slack"`には`slack.Route`を使います。Laravelはルートが名前を挙げていないチャネルをスキップします。オンデマンドで送る通知は、`Messages`の引数として`notification.Routes`を受け取ります。
 
 ```go
 func (n ImportFinished) Messages(ctx context.Context, ops notification.Routes) (notification.Messages, error) {
@@ -182,9 +182,9 @@ func (n ImportFinished) Messages(ctx context.Context, ops notification.Routes) (
 ```
 
 <a name="choosing-channels"></a>
-## Choosing channels for each notifiable
+## 通知対象ごとのチャネル選択
 
-By default, a notifiable receives a message on every channel that `Messages` fills in for it. However, you may want to let individual users opt in or out of specific channels, or decide which channels to use based on the notification's data. Because `Messages` receives the notifiable, it can leave a channel's message out for that recipient. For example, suppose your users table has an `sms_alerts` column configured on a settings page:
+既定では、通知対象は`Messages`がそのために埋めるすべてのチャネルでメッセージを受け取ります。しかし、個々のユーザーに特定のチャネルへの参加・不参加を選ばせたい、または通知のデータに基づいて使うチャネルを決めたい場合があります。`Messages`は通知対象を受け取るので、その受信者についてチャネルのメッセージを除くことができます。たとえば、usersテーブルに設定ページで構成される`sms_alerts`カラムがあるとします。
 
 ```go
 func (n InvoicePaid) Messages(ctx context.Context, user *models.User) (notification.Messages, error) {
@@ -201,12 +201,12 @@ func (n InvoicePaid) Messages(ctx context.Context, user *models.User) (notificat
 }
 ```
 
-In this example, every user gets the email, and only users who turned on text alerts get a text, and only for invoices of $100 or more.
+この例では、すべてのユーザーがメールを受け取り、テキストアラートをオンにしたユーザーだけがテキストを受け取り、しかも$100以上の請求書に対してのみです。
 
 <a name="mail-notifications"></a>
-## Mail notifications
+## メール通知
 
-Notification emails go out through the mailer you set up in the [Mail](mail.md#configuration) guide. The `Mail` field of `notification.Messages` holds the email that one notifiable receives. It may be a [mailable](mail.md#writing-mailables) of your own or a `mail.Message`, which is a mailable too. `InvoicePaidEmail` is a mailable that renders `resources/views/mails/invoice-paid.html` with its `Name` and `InvoiceID`:
+通知メールは、[メール](mail.md#configuration)ガイドで設定したメーラを通じて送られます。`notification.Messages`の`Mail`フィールドは、1つの通知対象が受け取るメールを保持します。独自の[mailable](mail.md#writing-mailables)でも、`mail.Message`（これもmailable）でもかまいません。`InvoicePaidEmail`は、`Name`と`InvoiceID`を使って`resources/views/mails/invoice-paid.html`をレンダするmailableです。
 
 ```go
 // mails/invoice_paid.go
@@ -233,31 +233,31 @@ func (m InvoicePaidEmail) Build(ctx context.Context) mail.Message {
 }
 ```
 
-Laravel automatically addresses the email to the notifiable's [mail address](#notifiables), so the mailable doesn't name a recipient. To learn more about views, subjects, and attachments, see [writing mailables](mail.md#writing-mailables).
+Laravelは自動的にメールを通知対象の[メールアドレス](#notifiables)宛てにするので、mailableは受信者を名指ししません。ビュー、件名、添付について詳しくは[mailableの作成](mail.md#writing-mailables)を参照してください。
 
 <a name="sms-notifications"></a>
-## SMS notifications
+## SMS通知
 
-Text messages reach users who aren't looking at their email, which makes them a good fit for sign-in codes and urgent alerts. Laravel sends text messages through [Telnyx](https://telnyx.com) in production, and writes them to your log in development.
+テキストメッセージはメールを見ていないユーザーに届くので、サインインコードや緊急のアラートに適しています。Laravelは本番環境では[Telnyx](https://telnyx.com)を通じてテキストメッセージを送り、開発環境ではログに書き込みます。
 
-A text message is an `sms.Text` in the notification's `Channels`. Laravel sends its `Body` from your `SMS_FROM` number. To send from another number, set the text's `From`:
+テキストメッセージは通知の`Channels`内の`sms.Text`です。Laravelはその`Body`を`SMS_FROM`番号から送ります。別の番号から送るには、テキストの`From`を設定します。
 
 ```go
 sms.Text{Body: fmt.Sprintf("Invoice #%d is paid.", n.Invoice.ID), From: "+15555550199"}
 ```
 
-Keep texts short. Telnyx splits a long message into segments and bills for each one. A segment holds 160 characters, or 70 when the text includes emoji or other special characters.
+テキストは短く保ってください。Telnyxは長いメッセージをセグメントに分割し、セグメントごとに課金します。1セグメントは160文字、絵文字やその他の特殊文字を含む場合は70文字です。
 
 <a name="configuring-telnyx"></a>
-### Configuring Telnyx
+### Telnyxの設定
 
-New applications write text messages to your log, so you can't text anyone by accident. The log shows each recipient, but not the message. To read messages during development, raise the log level for SMS:
+新しいアプリケーションはテキストメッセージをログに書き込むので、誤って誰かにテキストを送ることはありません。ログには各受信者が表示されますが、メッセージは表示されません。開発中にメッセージを読むには、SMSのログレベルを上げます。
 
 ```ini
 LOG_LEVEL=info,sms=debug
 ```
 
-To send real text messages, create an API key in the Telnyx portal, then select the `telnyx` sender:
+実際のテキストメッセージを送るには、TelnyxポータルでAPIキーを作成し、`telnyx`送信者を選択します。
 
 ```ini
 SMS_SENDER=telnyx
@@ -265,16 +265,16 @@ SMS_FROM=+15555550100
 TELNYX_KEY=KEY0123
 ```
 
-Telnyx needs to know which number a message comes from, so set `SMS_FROM`, `TELNYX_MESSAGING_PROFILE_ID`, or both. With only a messaging profile, Telnyx picks a number from the profile's number pool.
+Telnyxはメッセージがどの番号から来るかを知る必要があるので、`SMS_FROM`、`TELNYX_MESSAGING_PROFILE_ID`、またはその両方を設定します。メッセージングプロファイルだけの場合は、Telnyxがプロファイルの番号プールから番号を選びます。
 
-A send succeeds once Telnyx accepts the message, but a carrier may still refuse to deliver it. US carriers, for example, block messages from numbers that aren't registered for 10DLC. You'll find those failures in the Telnyx portal, not in an error from Laravel.
+Telnyxがメッセージを受け入れた時点で送信は成功しますが、キャリアが配信を拒否することはあります。たとえば米国のキャリアは、10DLCに登録されていない番号からのメッセージをブロックします。そうした失敗は、LaravelのエラーではなくTelnyxポータルで確認できます。
 
 <a name="phone-numbers"></a>
-#### Phone numbers
+#### 電話番号
 
-When you store your users' phone numbers, be sure to include the `+` and country code, as in `+15555550123`. Without them, Laravel can't tell which country a number belongs to, and the message will fail to send. Don't worry about how the rest of the number is formatted, though. Something like `+1 (555) 555-0123` works just fine.
+ユーザーの電話番号を保存するときは、`+15555550123`のように`+`と国コードを必ず含めてください。これがなければLaravelは番号がどの国に属するかを判断できず、メッセージの送信は失敗します。ただし残りの部分の書式は気にしなくてかまいません。`+1 (555) 555-0123`のようなものでも問題ありません。
 
-When a user saves their number, `sms.Normalize` returns it in the format you should store, or an error if it isn't valid. Use the error to tell the user what to fix:
+ユーザーが番号を保存するとき、`sms.Normalize`は保存すべき形式でそれを返すか、有効でない場合はエラーを返します。そのエラーを使って、ユーザーに何を直すべきかを伝えます。
 
 ```go
 phone, err := sms.Normalize(form.Phone)
@@ -287,9 +287,9 @@ if err != nil {
 ```
 
 <a name="sending-a-text-without-a-notification"></a>
-### Sending a text without a notification
+### 通知を使わずにテキストを送信する
 
-Some texts don't need a notification, such as a sign-in code that only ever goes to one phone. Pass the number to `sms.To`, then call `Send` or `Queue`:
+通知を必要としないテキストもあります。たとえば、常に1つの電話番号にしか送られないサインインコードです。番号を`sms.To`に渡し、`Send`または`Queue`を呼び出します。
 
 ```go
 err := sms.To("+15555550123").Send(r, "Your sign-in code is 913642.")
@@ -297,9 +297,9 @@ err := sms.To("+15555550123").Send(r, "Your sign-in code is 913642.")
 err = sms.To("+15555550123").Queue(r, "Your order shipped.")
 ```
 
-A queued text is encrypted with your application key, so you may queue sign-in codes. Like every job, it waits for the current [database transaction](queues.md#jobs-and-database-transactions) to commit, and a rollback discards it. A retry doesn't text the customer twice, because every attempt sends Telnyx the same idempotency key.
+キューに入ったテキストはアプリケーションキーで暗号化されるので、サインインコードをキューに入れられます。他のすべてのジョブと同様に、現在の[データベーストランザクション](queues.md#jobs-and-database-transactions)がコミットするのを待ち、ロールバックすれば破棄されます。リトライでも顧客に2回テキストが届くことはありません。すべての試行がTelnyxに同じ冪等キーを送るからです。
 
-To send from a second Telnyx account or messaging profile, add a named sender in your options' [`Configure` function](configuration.md#changing-laravels-configuration) in `bootstrap/app.go`:
+2つ目のTelnyxアカウントまたはメッセージングプロファイルから送るには、`bootstrap/app.go`のオプションの[`Configure`関数](configuration.md#changing-laravels-configuration)に名前付き送信者を追加します。
 
 ```go
 func configure(cfg *config.Config, env *config.Env) {
@@ -313,15 +313,15 @@ func configure(cfg *config.Config, env *config.Env) {
 }
 ```
 
-A sender's `From` number replaces `SMS_FROM` for its messages, falling back to `SMS_FROM` when empty. Setting a number on the message itself overrides both.
+送信者の`From`番号は、そのメッセージについて`SMS_FROM`を置き換え、空の場合は`SMS_FROM`にフォールバックします。メッセージ自体で番号を設定すると、両方を上書きします。
 
-Then name the sender when you send a text. In a notification, set the `Sender` field of its `sms.Text` instead:
+次に、テキストを送るときに送信者の名前を指定します。通知では、代わりにその`sms.Text`の`Sender`フィールドを設定します。
 
 ```go
 err := sms.Use("alerts").To("+15555550123").Send(ctx, "The deploy finished.")
 ```
 
-In your tests, `smstest.New` installs a fake that records these texts instead of sending them:
+テストでは、`smstest.New`が送信せずにテキストを記録するフェイクをインストールします。
 
 ```go
 texts := smstest.New(client)
@@ -333,14 +333,14 @@ texts.AssertSent(func(message sms.Message) bool {
 })
 ```
 
-For texts that you queue, use `AssertQueued` instead. To check that nothing was sent or queued, use `AssertNothingSent`.
+キューに入れるテキストには、代わりに`AssertQueued`を使います。何も送られておらずキューにも入っていないことを確認するには、`AssertNothingSent`を使います。
 
 <a name="slack-notifications"></a>
-## Slack notifications
+## Slack通知
 
-Many teams already watch Slack for deploys, payments, and operational alerts, which makes it a natural place to deliver notifications. Laravel sends them as [Block Kit](https://docs.slack.dev/block-kit) messages with sections, fields, images, and interactive buttons that run your application's code when someone clicks them (for example, refunding an invoice from a payment alert).
+多くのチームはデプロイ、支払い、運用上のアラートのためにすでにSlackを監視しているので、通知の配信先として自然です。Laravelはそれらを[Block Kit](https://docs.slack.dev/block-kit)メッセージとして送り、セクション、フィールド、画像、そしてクリックされるとアプリケーションのコードを実行するインタラクティブボタン（たとえば、支払いアラートから請求書を返金する）を含められます。
 
-A Slack message is a `slack.Message` in the notification's `Channels`. Slack messages usually go to a team's channel rather than to one user, so this example notifies a `*models.Team`:
+Slackメッセージは通知の`Channels`内の`slack.Message`です。Slackメッセージは通常1人のユーザーではなくチームのチャネルに送られるので、この例は`*models.Team`に通知します。
 
 ```go
 // notifications/team_invoice_paid.go
@@ -384,27 +384,27 @@ func (n TeamInvoicePaid) Messages(ctx context.Context, team *models.Team) (notif
 }
 ```
 
-Before you send it, [set up a Slack app](#setting-up-a-slack-app) and tell Laravel [which channel each team uses](#routing-slack-notifications).
+送る前に、[Slackアプリをセットアップ](#setting-up-a-slack-app)し、Laravelに[各チームが使うチャネル](#routing-slack-notifications)を伝えてください。
 
 <a name="setting-up-a-slack-app"></a>
-### Setting up a Slack app
+### Slackアプリのセットアップ
 
-The Slack app is the bot that posts your messages, and its token goes in `SLACK_BOT_TOKEN`. To post to your own workspace (like alerts for your team):
+Slackアプリはメッセージを投稿するボットで、そのトークンは`SLACK_BOT_TOKEN`に入れます。自分のワークスペース（チーム宛てのアラートなど）に投稿するには。
 
-1. Open [Your Apps](https://api.slack.com/apps), select **Create New App**, then **From scratch**. Name the app and pick your workspace.
-2. Open **OAuth & Permissions**. Under **Bot Token Scopes**, add `chat:write`.
-3. Select **Install to Workspace**, then **Allow**.
-4. Copy the **Bot User OAuth Token**, which starts with `xoxb-`, into `SLACK_BOT_TOKEN`.
-5. Invite the app to each channel it posts to, by typing `/invite @YourApp` in the channel.
+1. [Your Apps](https://api.slack.com/apps)を開き、**Create New App**、続いて**From scratch**を選択します。アプリに名前を付け、ワークスペースを選びます。
+2. **OAuth & Permissions**を開きます。**Bot Token Scopes**の下で、`chat:write`を追加します。
+3. **Install to Workspace**を選択し、続いて**Allow**をクリックします。
+4. **Bot User OAuth Token**（`xoxb-`で始まる）をコピーして、`SLACK_BOT_TOKEN`に入れます。
+5. 投稿先の各チャネルで`/invite @YourApp`と入力して、アプリをチャネルに招待します。
 
-To post to any public channel without an invitation, add the `chat:write.public` scope too. Private channels always need the invitation.
+招待なしで任意のパブリックチャネルに投稿するには、`chat:write.public`スコープも追加します。プライベートチャネルには常に招待が必要です。
 
-When your messages include buttons or menus, also set `SLACK_SIGNING_SECRET` for [receiving interactions](#receiving-interactions). If you only post to your customers' workspaces, leave `SLACK_BOT_TOKEN` unset and follow [posting to your users' workspaces](#posting-to-your-users-workspaces) instead.
+メッセージにボタンやメニューを含める場合は、[インタラクションの受信](#receiving-interactions)のために`SLACK_SIGNING_SECRET`も設定します。顧客のワークスペースにだけ投稿する場合は、`SLACK_BOT_TOKEN`を未設定のままにして、代わりに[ユーザーのワークスペースへの投稿](#posting-to-your-users-workspaces)に従ってください。
 
 <a name="routing-slack-notifications"></a>
-### Routing Slack notifications
+### Slack通知のルーティング
 
-A notifiable's `SlackRoute` method returns a `slack.Route`, which says where its Slack messages go. Suppose your teams table has a `slack_channel_id` column, which is empty for a team that hasn't picked a channel:
+通知対象の`SlackRoute`メソッドは`slack.Route`を返し、これがそのSlackメッセージの送り先を表します。teamsテーブルに、チャネルを選んでいないチームでは空になる`slack_channel_id`カラムがあるとします。
 
 ```go
 // models/team.go
@@ -413,27 +413,27 @@ func (t Team) SlackRoute() slack.Route {
 }
 ```
 
-A route's `Channel` takes a channel ID (`C0123ABCDEF`) or a name (`#ops`). Prefer IDs, because they still work after someone renames the channel. You'll find a channel's ID at the bottom of its details in Slack. A user ID (like `U0123ABCDEF`) posts to that user's direct messages with your app once you turn on the **Messages Tab** under **App Home** in your Slack app's settings.
+ルートの`Channel`はチャネルID（`C0123ABCDEF`）または名前（`#ops`）を受け取ります。誰かがチャネルの名前を変えても機能し続けるので、IDを好んで使ってください。チャネルのIDはSlackのその詳細の下部で確認できます。ユーザーID（`U0123ABCDEF`など）は、Slackアプリの設定で**App Home**の下の**Messages Tab**をオンにすると、そのユーザーとのアプリのダイレクトメッセージに投稿します。
 
-If you don't want to manage a bot token, set the route's `Webhook` to the URL of a Slack [incoming webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks) instead. This lets a customer paste a webhook URL into their notification settings. Each webhook posts to the one channel picked when it was created, and always uses your app's name and icon.
+ボットトークンを管理したくない場合は、代わりにルートの`Webhook`をSlackの[受信Webフック](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks)のURLに設定します。これにより、顧客はWebフックURLを自分の通知設定に貼り付けられます。各Webフックは作成時に選んだ1つのチャネルに投稿し、常にアプリの名前とアイコンを使います。
 
 <a name="writing-slack-messages"></a>
-### Writing Slack messages
+### Slackメッセージの作成
 
-Every message starts with plain text. When a message also has blocks, Slack shows this text in desktop and mobile alerts and gives it to screen readers, so it should say the same thing as the blocks:
+すべてのメッセージはプレーンテキストで始まります。メッセージにブロックもある場合、Slackはデスクトップとモバイルのアラートでこのテキストを表示し、スクリーンリーダにも渡すので、ブロックと同じ内容を述べるべきです。
 
 ```go
 message := slack.Message{Text: "Invoice #42 was paid by Taylor"}
 ```
 
 <a name="blocks"></a>
-#### Blocks
+#### ブロック
 
-A line of text is enough for a simple alert, but some messages deserve a bit more structure. Slack messages can be built from blocks, which are pieces like headers, sections, images, and rows of buttons. For example, a message about a paid invoice might show the amount and plan side by side, with a button to view the invoice underneath:
+シンプルなアラートには1行のテキストで十分ですが、もっと構造が欲しいメッセージもあります。Slackメッセージはブロックから組み立てられ、ブロックとはヘッダ、セクション、画像、ボタンの列などの部品です。たとえば、支払われた請求書に関するメッセージは、金額とプランを並べて表示し、その下に請求書を表示するボタンを置けます。
 
-![An invoice-paid Slack message with amount and plan fields, plus buttons to view the invoice and open billing](images/slack-invoice-paid.webp)
+![金額とプランのフィールド、および請求書を表示・請求を開くボタンを備えた請求書支払い済みのSlackメッセージ](images/slack-invoice-paid.webp)
 
-To add blocks to a message, list them in its `Blocks`. Slack displays them from top to bottom, in the order you list them:
+メッセージにブロックを追加するには、`Blocks`にそれらを列挙します。Slackは列挙した順に上から下へ表示します。
 
 ```go
 message := slack.Message{
@@ -463,37 +463,37 @@ message := slack.Message{
 }
 ```
 
-| Block | Adds |
+| ブロック | 追加するもの |
 | --- | --- |
-| `slack.Header` | Large, bold, plain text |
-| `slack.Section` | Markdown text, up to ten two-column fields, and a single accessory (a button, menu, or image) |
-| `slack.Divider` | A line between blocks |
-| `slack.Image` | An image |
-| `slack.Actions` | Buttons and menus side by side |
-| `slack.Context` | Small text and images, like a `slack.Image` beside `slack.Markdown("Deployed by Taylor")` |
-| `slack.JSONBlock` | Any [Block Kit block](https://docs.slack.dev/reference/block-kit/blocks), written as Slack's JSON, for blocks without a type here, like `rich_text` |
+| `slack.Header` | 大きく太字のプレーンテキスト |
+| `slack.Section` | Markdownテキスト、最大10個の2カラムフィールド、1つのアクセサリ（ボタン、メニュー、または画像） |
+| `slack.Divider` | ブロック間の区切り線 |
+| `slack.Image` | 画像 |
+| `slack.Actions` | 並んだボタンとメニュー |
+| `slack.Context` | 小さなテキストと画像（`slack.Markdown("Deployed by Taylor")` の隣の`slack.Image`など） |
+| `slack.JSONBlock` | 任意の[Block Kitブロック](https://docs.slack.dev/reference/block-kit/blocks)。ここに型のないブロック（`rich_text`など）向けにSlackのJSONで記述する |
 
-A `slack.Button` with a `URL` opens the URL, and one with an `Action` runs an [interactive action](#writing-actions). Set `Style: slack.Primary` for a green button or `slack.Danger` for a red button, and `Confirm: &slack.Confirm{Text: "Refund $1,200?"}` to require confirmation before the action runs.
+`URL`を持つ`slack.Button`はURLを開き、`Action`を持つものは[インタラクティブアクション](#writing-actions)を実行します。緑のボタンには`Style: slack.Primary`、赤のボタンには`slack.Danger`を設定し、アクションの実行前に確認を求めるには`Confirm: &slack.Confirm{Text: "Refund $1,200?"}`を設定します。
 
 > [!NOTE]
-> To inspect a message's layout while designing it, print the link that `message.BuilderURL()` returns, which opens Slack's Block Kit Builder preloaded with your blocks.
+> 設計中にメッセージのレイアウトを確認するには、`message.BuilderURL()`が返すリンクを出力してください。SlackのBlock Kit Builderがあなたのブロックを読み込んだ状態で開きます。
 
 <a name="text-and-escaping"></a>
-#### Text and escaping
+#### テキストとエスケープ
 
-Slack reads `&`, `<`, and `>` as markup. For example, `<!channel>` notifies a whole channel, and `<https://example.com|click>` is a link. A message's text, a section's text, and a section's fields are `slack.Markdown`, which Laravel sends as it is, so text you write in your code may use Slack's formatting, such as `*bold*`, `_italic_`, and `` `code` ``.
+Slackは`&`、`<`、`>`をマークアップとして解釈します。たとえば`<!channel>`はチャネル全体に通知し、`<https://example.com|click>`はリンクです。メッセージのテキスト、セクションのテキスト、セクションのフィールドは`slack.Markdown`で、Laravelはそれをそのまま送るので、コードに書くテキストではSlackの書式（`*bold*`、`_italic_`、`` `code` ``など）を使えます。
 
-Text from anywhere else (like a customer's name) must be escaped, so a customer who names themselves `<!channel>` can't notify your whole channel. Go won't put a `string` variable in a `slack.Markdown` field, so build the markdown with these functions:
+それ以外の場所からのテキスト（顧客の名前など）はエスケープする必要があり、`<!channel>`と名乗る顧客がチャネル全体に通知することはできません。Goは`string`変数を`slack.Markdown`フィールドに入れないので、次の関数でmarkdownを組み立てます。
 
-| Function | Returns |
+| 関数 | 返すもの |
 | --- | --- |
-| `slack.Markdownf("*%s* paid", name)` | Markdown formatted like `fmt.Sprintf`, which escapes each argument unless it's `slack.Markdown` |
-| `slack.Escape(text)` | The text with `&`, `<`, and `>` escaped |
-| `slack.Mention(userID)` | A mention that notifies the user (for example, `<@U0123ABCDEF>`) |
-| `slack.Link(url, label)` | A link with an escaped label |
-| `slack.Date(t)` | A date and time that each reader sees in their own time zone |
+| `slack.Markdownf("*%s* paid", name)` | `fmt.Sprintf`のように整形するMarkdown。`slack.Markdown`でない限り各引数をエスケープする |
+| `slack.Escape(text)` | `&`、`<`、`>`をエスケープしたテキスト |
+| `slack.Mention(userID)` | ユーザーに通知するメンション（たとえば`<@U0123ABCDEF>`） |
+| `slack.Link(url, label)` | エスケープされたラベルを持つリンク |
+| `slack.Date(t)` | 各読者が自分のタイムゾーンで見る日付と時刻 |
 
-Combine them with `Markdownf`, which leaves each one as it is because it's already `slack.Markdown`:
+`Markdownf`でそれらを組み合わせます。すでに`slack.Markdown`なので、各値はそのまま残されます。
 
 ```go
 text := slack.Markdownf(
@@ -504,14 +504,14 @@ text := slack.Markdownf(
 )
 ```
 
-To send markup of your own like `<!here>`, convert a constant: `slack.Markdown("<!here> The deploy failed.")`. Never convert text that users wrote.
+`<!here>`のような自前のマークアップを送るには、定数を変換します: `slack.Markdown("<!here> The deploy failed.")`。ユーザーが書いたテキストは決して変換しないでください。
 
 <a name="message-options"></a>
-#### Message options
+#### メッセージのオプション
 
-Beyond blocks, a message has fields for threading and link previews: set `Thread` to a message's timestamp to reply inside its thread, `ReplyBroadcast` to also show the reply in the channel, and `HideLinkPreviews` or `HideMediaPreviews` to turn off Slack's automatic previews.
+ブロックの他に、メッセージにはスレッドとリンクプレビュー用のフィールドがあります。メッセージのタイムスタンプを`Thread`に設定するとそのスレッド内で返信し、`ReplyBroadcast`で返信をチャネルにも表示し、`HideLinkPreviews`または`HideMediaPreviews`でSlackの自動プレビューをオフにします。
 
-To post under another name or icon (for example, a "Deploy bot" with a rocket), set `Username`, and `IconEmoji` or `IconURL`. These fields need the `chat:write.customize` scope, and webhooks ignore them:
+別の名前やアイコン（たとえばロケット付きの"Deploy bot"）で投稿するには、`Username`、および`IconEmoji`または`IconURL`を設定します。これらのフィールドには`chat:write.customize`スコープが必要で、Webフックはそれらを無視します。
 
 ```go
 message := slack.Message{
@@ -523,38 +523,38 @@ message := slack.Message{
 }
 ```
 
-Slack limits the size of a message, such as 50 blocks and 3,000 characters of text in a section. Laravel checks these limits before it sends anything, so a message that's too large fails in your tests too.
+Slackはメッセージのサイズを制限します。たとえば50ブロック、セクション内のテキスト3,000文字です。Laravelは何かを送る前にこれらの制限を検査するので、大きすぎるメッセージはテストでも失敗します。
 
-When Slack refuses a message for another reason, the send fails with Slack's error, like `channel_not_found` or `not_in_channel`.
+Slackが別の理由でメッセージを拒否した場合、送信は`channel_not_found`や`not_in_channel`のようなSlackのエラーで失敗します。
 
 <a name="buttons-and-menus"></a>
-### Buttons and menus
+### ボタンとメニュー
 
-Some messages ask for a response, such as a payment alert with a **Refund** button or an incident with a menu to set its priority. When someone clicks a button or picks from a menu, Slack sends a request to your application. Laravel checks that Slack signed the request, then runs the button's action, which may update the message or reply to the person who clicked.
+応答を求めるメッセージもあります。たとえば**Refund**ボタンのある支払いアラートや、優先度を設定するメニューのあるインシデントです。誰かがボタンをクリックするかメニューから選ぶと、Slackはあなたのアプリケーションにリクエストを送ります。LaravelはSlackがそのリクエストに署名したことを検証し、次にボタンのアクションを実行します。アクションはメッセージを更新したり、クリックした人に返信したりできます。
 
 <a name="receiving-interactions"></a>
-#### Receiving interactions
+#### インタラクションの受信
 
-You only need an interaction endpoint if your messages include buttons with an `Action` or menus. If you only send one-way notifications or buttons with a `URL`, you may skip this setup.
+インタラクションのエンドポイントが必要なのは、メッセージに`Action`を持つボタンやメニューを含める場合だけです。一方向の通知や`URL`を持つボタンだけを送るなら、このセットアップを省略できます。
 
-1. Mount `slack.Interactions` in `routes/api.go`, whose routes skip CSRF protection:
+1. `routes/api.go`に`slack.Interactions`をマウントします。このルートはCSRF保護をスキップします。
 
     ```go
     // routes/api.go
     route.Handle("POST /slack/interactions", slack.Interactions{})
     ```
 
-2. In your app's settings, open **Interactivity & Shortcuts** and turn on **Interactivity**. Set the **Request URL** to the route's URL, for example `https://example.com/api/slack/interactions`. If **Socket Mode** is enabled, turn it off under **Settings** first, because `slack.Interactions` receives requests over HTTP.
-3. Copy the **Signing Secret** from **Basic Information** into `SLACK_SIGNING_SECRET`.
+2. アプリの設定で、**Interactivity & Shortcuts**を開き、**Interactivity**をオンにします。**Request URL**にルートのURL、たとえば`https://example.com/api/slack/interactions`を設定します。**Socket Mode**が有効な場合は、まず**Settings**でそれをオフにします。`slack.Interactions`はHTTPでリクエストを受け取るからです。
+3. **Basic Information**から**Signing Secret**をコピーして`SLACK_SIGNING_SECRET`に入れます。
 
-Slack expects a response within three seconds, so `slack.Interactions` queues each action and responds immediately. [Run a queue worker](queues.md#running-the-worker), or set `QUEUE_CONNECTION=sync` in development to run actions during the request.
+Slackは3秒以内の応答を期待するので、`slack.Interactions`は各アクションをキューに入れてすぐに応答します。[キューワーカを実行](queues.md#running-the-worker)するか、開発では`QUEUE_CONNECTION=sync`を設定してリクエスト中にアクションを実行します。
 
 <a name="writing-actions"></a>
-#### Writing actions
+#### アクションの作成
 
-An action is a type whose fields are its data. Its `Handle` method receives the `ctx` and a `*slack.Interaction`. You may define an action beside the notification that renders its button, or group your actions in an `actions` package as your application grows.
+アクションは、そのフィールドがデータである型です。その`Handle`メソッドは`ctx`と`*slack.Interaction`を受け取ります。アクションはボタンをレンダする通知の隣に定義しても、アプリケーションが大きくなるにつれて`actions`パッケージにグループ化してもかまいません。
 
-For example, suppose your users table has `slack_id` and `is_admin` columns, and your invoices table has a nullable `refunded_at` column. This action refunds an invoice when an admin clicks its button:
+たとえば、usersテーブルに`slack_id`と`is_admin`カラムがあり、invoicesテーブルにNULL可能な`refunded_at`カラムがあるとします。このアクションは、管理者がボタンをクリックしたときに請求書を返金します。
 
 ```go
 // actions/refund.go
@@ -605,13 +605,13 @@ func (a Refund) Handle(ctx context.Context, interaction *slack.Interaction) erro
 }
 ```
 
-List a value of each action type in your application's options, in `bootstrap/app.go`, so the queue worker can find an action when Slack sends it back. A click on an action type that isn't listed does nothing:
+キューワーカがSlackから送り返されたときにアクションを見つけられるよう、各アクション型の値を`bootstrap/app.go`のアプリケーションのオプションに列挙します。列挙されていないアクション型をクリックしても何も起きません。
 
 ```go
 SlackActions: []slack.Action{actions.Refund{}},
 ```
 
-Put the action in a button, and Slack sends it back with each click:
+アクションをボタンに入れると、Slackはクリックのたびにそれを送り返します。
 
 ```go
 slack.Button{
@@ -622,11 +622,11 @@ slack.Button{
 }
 ```
 
-`Handle` returns an `error`, which fails the action's job as an error fails any other job.
+`Handle`は`error`を返し、エラーが他のジョブを失敗させるのと同じように、そのアクションのジョブを失敗させます。
 
-The message stores the action's fields as JSON, so keep them to IDs and load the rest in `Handle`. Nobody can change the fields, because Slack signs each request, but anyone who can see the message can click the button. Always check in `Handle` that the person who clicked may do what the action does, as `Refund` does above.
+メッセージはアクションのフィールドをJSONとして保存するので、ID程度に保ち、残りは`Handle`で読み込んでください。Slackが各リクエストに署名するので誰もフィールドを変更できませんが、メッセージを見られる人なら誰でもボタンをクリックできます。`Handle`では、クリックした人がアクションの行うことを行ってよいか必ず確認してください。上の`Refund`がそうしています。
 
-Because actions run as [queued jobs](queues.md), an action may have the same `JobOptions` method as [other jobs](queues.md#job-options), for example to give it its own queue and a few tries:
+アクションは[キューに入ったジョブ](queues.md)として実行されるので、アクションは[他のジョブ](queues.md#job-options)と同じ`JobOptions`メソッドを持てます。たとえば、独自のキューと数回の試行を設定できます。
 
 ```go
 func (Refund) JobOptions() queue.Options {
@@ -634,21 +634,21 @@ func (Refund) JobOptions() queue.Options {
 }
 ```
 
-Slack also sends the action's name back with each click. By default, the name is the type's package path and name, such as `app/actions.Refund`, so moving or renaming the type breaks the buttons in messages you've already sent. Before you rename an action, give it an `ActionName` method that returns its old name. For example, if you rename `Refund` to `IssueRefund`:
+Slackはクリックのたびにアクションの名前も送り返します。既定では、その名前は`app/actions.Refund`のように型のパッケージパスと名前なので、型を移動したり改名したりすると、すでに送ったメッセージのボタンが壊れます。アクションの名前を変える前に、古い名前を返す`ActionName`メソッドを付けてください。たとえば、`Refund`を`IssueRefund`に改名する場合。
 
 ```go
 func (IssueRefund) ActionName() string { return "app/actions.Refund" }
 ```
 
 > [!NOTE]
-> To fill in a user's `slack_id`, most applications either look it up by email with Slack's [`users.lookupByEmail`](https://docs.slack.dev/reference/methods/users.lookupByEmail) Web API method, which needs the `users:read.email` bot scope, and store the ID on the user, or store it when the user connects their Slack account through OAuth.
+> ユーザーの`slack_id`を埋めるには、ほとんどのアプリケーションが、Slackの[`users.lookupByEmail`](https://docs.slack.dev/reference/methods/users.lookupByEmail) Web APIメソッド（`users:read.email`ボットスコープが必要）でメールから検索してユーザーにIDを保存するか、ユーザーがOAuthでSlackアカウントを接続したときに保存します。
 
 <a name="replying-to-the-user"></a>
-#### Replying to the user
+#### ユーザーへの返信
 
-After someone clicks a button, they'll want to know what happened. The `Refund` action above does this in two ways. When the person isn't allowed to refund the invoice, it calls `Reply`, which sends a message only they can see. When the refund goes through, it calls `Update`, which replaces the original message, button included, so the whole channel sees the result.
+誰かがボタンをクリックした後、その人は何が起きたかを知りたがります。上の`Refund`アクションは2つの方法でそれを行います。その人が請求書を返金する権限を持たない場合、`Reply`を呼び、その人にしか見えないメッセージを送ります。返金が完了した場合は`Update`を呼び、ボタンを含む元のメッセージを置き換えるので、チャネル全体が結果を見ます。
 
-`Refund` passes only text to both methods, but the `slack.Message` may have blocks too:
+`Refund`はどちらのメソッドにもテキストだけを渡しますが、`slack.Message`はブロックも持てます。
 
 ```go
 err := interaction.Update(ctx, slack.Message{
@@ -657,12 +657,12 @@ err := interaction.Update(ctx, slack.Message{
 })
 ```
 
-To remove the original message instead, call `interaction.Delete(ctx)`. Slack accepts up to five responses to each click, within 30 minutes. After that, send another notification.
+代わりに元のメッセージを削除するには、`interaction.Delete(ctx)`を呼びます。Slackは各クリックに対して30分以内に最大5件の応答を受け付けます。それ以降は別の通知を送ってください。
 
 <a name="menus"></a>
-#### Menus
+#### メニュー
 
-To offer several choices, add a menu to an `Actions` block or place one beside a section's text as its `Accessory`. A `slack.Select` displays a dropdown of up to 100 options, and each option holds the action to run when someone picks it. For example, suppose your application defines a `SetPriority` action with an `IncidentID` and a `Level`:
+複数の選択肢を提供するには、`Actions`ブロックにメニューを追加するか、セクションのテキストの隣にその`Accessory`として置きます。`slack.Select`は最大100個の選択肢のドロップダウンを表示し、各選択肢は誰かが選んだときに実行するアクションを保持します。たとえば、アプリケーションが`IncidentID`と`Level`を持つ`SetPriority`アクションを定義しているとします。
 
 ```go
 priority := slack.Select{Placeholder: "Set priority", Options: []slack.Option{
@@ -676,42 +676,42 @@ message := slack.Message{
 }
 ```
 
-Slack has other menus too:
+Slackには他のメニューもあります。
 
-| Menu | Shows |
+| メニュー | 表示するもの |
 | --- | --- |
-| `slack.Overflow` | A compact "⋯" button with up to five `Options`, written like a `Select`'s |
-| `slack.UsersSelect` | The workspace's users. Read the chosen user's ID from `interaction.SelectedUser` in `Handle`. |
-| `slack.ConversationsSelect` | The workspace's channels and conversations. Read the chosen one's ID from `interaction.SelectedConversation` in `Handle`. |
+| `slack.Overflow` | 最大5個の`Options`を持つコンパクトな"⋯"ボタン。`Select`のものと同じように記述する |
+| `slack.UsersSelect` | ワークスペースのユーザー。`Handle`で`interaction.SelectedUser`から選ばれたユーザーのIDを読む。 |
+| `slack.ConversationsSelect` | ワークスペースのチャネルと会話。`Handle`で`interaction.SelectedConversation`から選ばれたもののIDを読む。 |
 
-`UsersSelect` and `ConversationsSelect` each take a single `Action`, which runs after the person makes a choice.
+`UsersSelect`と`ConversationsSelect`はそれぞれ1つの`Action`を受け取り、選択が行われた後に実行されます。
 
 <a name="posting-to-your-users-workspaces"></a>
-### Posting to your users' workspaces
+### ユーザーのワークスペースへの投稿
 
-A platform that notifies its customers (for example, posting deployment messages in each team's channel) needs its app in each customer's workspace. Each customer adds your app through Slack's OAuth flow, which gives your application a bot token for their workspace.
+顧客に通知するプラットフォーム（たとえば各チームのチャネルにデプロイメッセージを投稿する）は、各顧客のワークスペースにアプリを必要とします。各顧客はSlackのOAuthフローを通じてアプリを追加し、それによりアプリケーションはそのワークスペース用のボットトークンを得ます。
 
 <a name="distributing-your-app"></a>
-#### Distributing your app
+#### アプリの配布
 
-1. In your app's settings, open **OAuth & Permissions**. Under **Redirect URLs**, add your callback URL, like `https://example.com/slack/callback`. It must use HTTPS.
-2. Add the bot token scopes your app needs, like `chat:write` and `incoming-webhook`. With `incoming-webhook`, the person who adds the app picks a channel on Slack's consent screen.
-3. Open **Manage Distribution** and activate public distribution. Other workspaces can then add your app without a listing in the Slack Marketplace.
-4. Copy the **Client ID** and **Client Secret** from **Basic Information**, and add them to your `.env` file:
+1. アプリの設定で、**OAuth & Permissions**を開きます。**Redirect URLs**の下に、コールバックURL、たとえば`https://example.com/slack/callback`を追加します。HTTPSを使う必要があります。
+2. アプリが必要とするボットトークンスコープ、たとえば`chat:write`と`incoming-webhook`を追加します。`incoming-webhook`があると、アプリを追加する人がSlackの同意画面でチャネルを選びます。
+3. **Manage Distribution**を開き、公開配布を有効にします。これで他のワークスペースはSlack Marketplaceに掲載されていなくてもアプリを追加できます。
+4. **Basic Information**から**Client ID**と**Client Secret**をコピーし、`.env`ファイルに追加します。
 
 ```ini
 SLACK_CLIENT_ID=1234567890.1234567890
 SLACK_CLIENT_SECRET=your-client-secret
 ```
 
-Laravel reads both values for you, and the `slack` functions in the next section use them, so your application doesn't pass them around itself.
+Laravelが両方の値を読み込み、次のセクションの`slack`関数もそれらを使うので、アプリケーションが自分でそれらを持ち回る必要はありません。
 
 <a name="adding-the-app-to-a-workspace"></a>
-#### Adding the app to a workspace
+#### アプリをワークスペースに追加する
 
-Two handlers add the app: one that sends the customer to Slack, and one that Slack sends them back to. The first stores a random `state` in the [session](session.md), and the second checks it, so another site can't connect its own workspace to your customer's team.
+2つのハンドラがアプリを追加します。1つは顧客をSlackへ送り、もう1つはSlackが顧客を送り返す先です。最初のものは[セッション](session.md)にランダムな`state`を保存し、2つ目がそれを検査するので、別のサイトが自分のワークスペースを顧客のチームに接続することはできません。
 
-Suppose each user has a `team_id` column, and your teams table has a `slack_channel_id` column and a nullable `text` column named `slack_bot_token`. Anyone who holds the bot token can post as your app in the customer's workspace, so [encrypt the column](encryption.md#encrypting-model-columns):
+各ユーザーに`team_id`カラムがあり、teamsテーブルに`slack_channel_id`カラムと、`slack_bot_token`という名前のNULL可能な`text`カラムがあるとします。ボットトークンを持つ人なら誰でも顧客のワークスペースであなたのアプリとして投稿できるので、[そのカラムを暗号化してください](encryption.md#encrypting-model-columns)。
 
 ```go
 // models/team.go
@@ -725,7 +725,7 @@ type Team struct {
 }
 ```
 
-`slack.AuthorizeURL` returns the address of Slack's consent screen, with your client ID, the scopes, and the state. After the customer allows the app, `slack.Install` trades the code that Slack sends back for the workspace's bot token and the channel the customer picked. The callback stores both on the team:
+`slack.AuthorizeURL`は、クライアントID、スコープ、stateを含むSlackの同意画面のアドレスを返します。顧客がアプリを許可した後、`slack.Install`はSlackが送り返したコードを、ワークスペースのボットトークンと顧客が選んだチャネルと交換します。コールバックはその両方をチームに保存します。
 
 ```go
 // handlers/slackapp/slackapp.go
@@ -791,9 +791,9 @@ func Callback(r *web.Request) *web.Response {
 }
 ```
 
-When the customer cancels, Slack sends them back with an `error` query parameter instead of a `code`, so the callback responds with a `400`.
+顧客がキャンセルすると、Slackは`code`の代わりに`error`クエリパラメータを付けて顧客を送り返すので、コールバックは`400`で応答します。
 
-Register both handlers in `routes/web.go` for authenticated users, so the session middleware is active:
+認証済みユーザー向けに、両方のハンドラを`routes/web.go`に登録し、セッションミドルウェアが有効になるようにします。
 
 ```go
 // routes/web.go
@@ -803,16 +803,16 @@ route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 })
 ```
 
-Then link to the first route with an **Add to Slack** button on your team's settings page:
+次に、チームの設定ページの**Add to Slack**ボタンで最初のルートへリンクします。
 
 ```html
 <a href="/slack/connect">Add to Slack</a>
 ```
 
 <a name="routing-to-an-installation"></a>
-#### Routing to an installation
+#### インストールへのルーティング
 
-Once a team has connected their workspace, update the team's `SlackRoute` method to post each notification with that team's own bot token rather than `SLACK_BOT_TOKEN`. Because `SlackBotToken` is a `crypt.Encrypted[string]`, Laravel decrypts it when the model loads, so you may pass its `Value` as the route's `Token`:
+チームがワークスペースを接続したら、チームの`SlackRoute`メソッドを更新し、`SLACK_BOT_TOKEN`ではなくそのチーム自身のボットトークンで各通知を投稿します。`SlackBotToken`は`crypt.Encrypted[string]`なので、Laravelはモデルの読み込み時にそれを復号するため、その`Value`をルートの`Token`として渡せます。
 
 ```go
 // models/team.go
@@ -825,19 +825,19 @@ func (t Team) SlackRoute() slack.Route {
 }
 ```
 
-A team that hasn't added your app gets an empty route, so the team doesn't receive Slack messages.
+あなたのアプリを追加していないチームは空のルートを受け取るので、そのチームはSlackメッセージを受け取りません。
 
-Teams often want their messages in another channel later, like one they pick on your settings page. Store that channel's ID in `slack_channel_id` instead, and ask the team to invite your app to the channel with `/invite @YourApp`. A public channel needs no invitation when the app has the `chat:write.public` scope.
+チームは後で別のチャネルにメッセージを欲しがることがよくあります。設定ページで選ぶチャネルなどです。代わりにそのチャネルのIDを`slack_channel_id`に保存し、チームに`/invite @YourApp`でチャネルへのアプリの招待を依頼してください。アプリが`chat:write.public`スコープを持つ場合、パブリックチャネルに招待は不要です。
 
 <a name="package-channels"></a>
-## Package channels
+## パッケージチャネル
 
-Your users may want notifications where Laravel has no channel, like Discord. A package can add that channel, and your notifications build its messages next to their email and text messages.
+ユーザーはLaravelにチャネルのない場所、たとえばDiscordでの通知を欲しがることがあります。パッケージがそのチャネルを追加でき、通知はそのメッセージをメールやテキストメッセージの隣に組み立てます。
 
 <a name="sending-through-a-package-channel"></a>
-### Sending through a package channel
+### パッケージチャネル経由で送信する
 
-To send through a package channel, add the channel's message to your notification's `Channels`. Laravel finds the channel by the message's type. For example, suppose a `github.com/example/discord` package provides a channel that sends a `discord.Message` to a webhook URL:
+パッケージチャネル経由で送るには、そのチャネルのメッセージを通知の`Channels`に追加します。Laravelはメッセージの型でチャネルを見つけます。たとえば、`github.com/example/discord`パッケージが、`discord.Message`をWebフックURLへ送るチャネルを提供しているとします。
 
 ```go
 func (n InvoicePaid) Messages(ctx context.Context, user *models.User) (notification.Messages, error) {
@@ -850,7 +850,7 @@ func (n InvoicePaid) Messages(ctx context.Context, user *models.User) (notificat
 }
 ```
 
-The notifiable implements the package's `discord.Notifiable` interface, whose `DiscordWebhookURL` method returns the webhook URL. Suppose your users table has a nullable `discord_webhook_url` column:
+通知対象はそのパッケージの`discord.Notifiable`インターフェイスを実装し、その`DiscordWebhookURL`メソッドがWebフックURLを返します。usersテーブルにNULL可能な`discord_webhook_url`カラムがあるとします。
 
 ```go
 // models/user.go
@@ -863,15 +863,15 @@ func (u User) DiscordWebhookURL() string {
 }
 ```
 
-As with built-in channels, a user receives the Discord message whenever `DiscordWebhookURL` returns a URL. To let users [choose their channels](#choosing-channels), leave the Discord message out of `Channels` for users who turned it off.
+組み込みのチャネルと同様に、`DiscordWebhookURL`がURLを返す限りユーザーはDiscordメッセージを受け取ります。ユーザーに[チャネルを選ばせる](#choosing-channels)には、オフにしたユーザーについて`Channels`からDiscordメッセージを除きます。
 
 <a name="writing-a-channel"></a>
-### Writing a channel
+### チャネルの作成
 
-A channel has a name, a method that its notifiables implement to give their route, and a function that sends one message to one route and returns once the provider accepts the message. `notification.NewChannel` builds a channel from these three parts. This is the Discord channel the package would provide, which posts each message with Laravel's [HTTP client](http-client.md):
+チャネルは、名前、通知対象がそのルートを提供するために実装するメソッド、および1つのメッセージを1つのルートへ送り、プロバイダがメッセージを受け入れたら返す関数を持ちます。`notification.NewChannel`はこれら3つの部品からチャネルを組み立てます。これはパッケージが提供するDiscordチャネルで、各メッセージをLaravelの[HTTPクライアント](http-client.md)で投稿します。
 
 ```go
-// Package discord sends Laravel notifications to Discord webhooks.
+// discordパッケージはLaravel通知をDiscordウェブフックへ送る
 package discord
 
 import (
@@ -882,17 +882,17 @@ import (
 	"go.laravel.com/notification"
 )
 
-// Notifiable receives Discord notifications at a webhook URL.
+// NotifiableはウェブフックURLでDiscord通知を受け取る
 type Notifiable interface {
 	DiscordWebhookURL() string
 }
 
-// Message is a Discord message.
+// MessageはDiscordメッセージ
 type Message struct {
 	Content string `json:"content"`
 }
 
-// Validate checks the message against Discord's limits.
+// ValidateはメッセージをDiscordの制限に対して検査する
 func (m Message) Validate() error {
 	if len([]rune(m.Content)) > 2000 {
 		return errors.New("a Discord message holds at most 2,000 characters")
@@ -901,7 +901,7 @@ func (m Message) Validate() error {
 	return nil
 }
 
-// Channel sends Discord messages to each notifiable's webhook URL.
+// Channelは各通知対象のウェブフックURLへDiscordメッセージを送る
 var Channel = notification.NewChannel("discord", Notifiable.DiscordWebhookURL, send)
 
 func send(ctx context.Context, webhookURL string, message Message) error {
@@ -911,15 +911,15 @@ func send(ctx context.Context, webhookURL string, message Message) error {
 }
 ```
 
-The send function's argument types become the channel's route and message types. A queued job stores both as JSON, so they must encode to JSON and decode back, as a string and a struct with `json` tags do. The send function receives the worker's or the sender's `ctx`, so it may read configuration and the application's services (for example, an API token).
+送信関数の引数の型がチャネルのルートとメッセージの型になります。キューに入ったジョブは両方をJSONとして保存するので、文字列や`json`タグ付きの構造体がそうであるように、JSONにエンコードでき、元に戻してデコードできる必要があります。送信関数はワーカまたは送信者の`ctx`を受け取るので、設定やアプリケーションのサービス（たとえばAPIトークン）を読めます。
 
-When the message type has a `Validate() error` method, as `Message` does, Laravel calls it on each message as the notification builds it. A message the provider would refuse then fails in the code that sends it, and in your tests, rather than on the queue worker. Use it for limits the provider documents, like Discord's 2,000 characters.
+メッセージ型が`Message`のように`Validate() error`メソッドを持つ場合、Laravelは通知がメッセージを組み立てるときに各メッセージでそれを呼びます。プロバイダが拒否するメッセージは、キューワーカ上ではなく、それを送るコードやテストの中で失敗します。Discordの2,000文字のようにプロバイダが文書化している制限に使ってください。
 
-When the send function fails, the queued job tries again, unless the error has a `Permanent() bool` method that returns true. The error that `EnsureSuccessful` returns for a deleted webhook's `404` already has that method, so the Discord channel above stops retrying with no code of its own.
+送信関数が失敗すると、エラーがtrueを返す`Permanent() bool`メソッドを持たない限り、キューに入ったジョブは再試行されます。削除されたWebフックの`404`に対して`EnsureSuccessful`が返すエラーはすでにそのメソッドを持つので、上のDiscordチャネルは独自のコードなしで再試行を停止します。
 
-When you queue a notification for a package channel, Laravel records the channel's name, here `"discord"`, in the queued job so workers know which channel's send function to call. Keep the name the same once your package is in use, so jobs already sitting in the queue continue to run.
+パッケージチャネル用に通知をキューに入れるとき、Laravelはそのチャネルの名前（ここでは`"discord"`）をキューに入ったジョブに記録し、ワーカがどのチャネルの送信関数を呼ぶべきかを知れるようにします。パッケージが使用された後は名前を同じに保ち、すでにキューにあるジョブが実行され続けるようにしてください。
 
-The package registers its channel in its `Register` method, and every application that installs the package may then send through it:
+パッケージはその`Register`メソッドでチャネルを登録し、パッケージをインストールするすべてのアプリケーションがそれを通じて送信できるようになります。
 
 ```go
 func (p *Package) Register(app *laravel.Registrar) error {
@@ -929,12 +929,12 @@ func (p *Package) Register(app *laravel.Registrar) error {
 }
 ```
 
-If you write a channel inside your own application instead, list it in your application's options in `bootstrap/app.go` (`NotificationChannels: []notification.Channel{discord.Channel}`). The application fails to start when two channels share a name or a message type.
+代わりに自分のアプリケーション内でチャネルを書く場合は、`bootstrap/app.go`のアプリケーションのオプションに列挙します（`NotificationChannels: []notification.Channel{discord.Channel}`）。2つのチャネルが名前またはメッセージ型を共有すると、アプリケーションは起動に失敗します。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-Most tests should check that your code sent a notification, not that a provider delivered it. A `notificationtest.Fake` records notifications instead of sending them. Build the client, then pass it to `notificationtest.New`, which installs the fake in the client's application. The fake still builds, renders, and validates each message as a real send would, so a template error or a Discord message that's too long fails the test:
+ほとんどのテストは、プロバイダが配信したことではなく、あなたのコードが通知を送ったことを確認すべきです。`notificationtest.Fake`は通知を送る代わりに記録します。クライアントを構築し、それを`notificationtest.New`に渡します。これがクライアントのアプリケーションにフェイクをインストールします。フェイクは実際の送信と同じように各メッセージを組み立て、レンダし、検証するので、テンプレートエラーや長すぎるDiscordメッセージはテストを失敗させます。
 
 ```go
 package feature_test
@@ -973,30 +973,30 @@ func TestPayingAnInvoiceNotifiesTheCustomer(t *testing.T) {
 }
 ```
 
-The function receives a `notificationtest.Sent`. Its `Notification` field is the original notification, and its `Queued` field tells you whether it was queued or sent right away. Each channel's message is available too, as the sections below show.
+関数は`notificationtest.Sent`を受け取ります。その`Notification`フィールドは元の通知で、その`Queued`フィールドはキューに入れられたかすぐに送られたかを示します。各チャネルのメッセージも、以下のセクションが示すように利用できます。
 
-The fake's assertions take the notification's type. `AssertSent` and `AssertSentTo` also take optional functions that receive each `notificationtest.Sent`, and when you pass one, Go infers the type from it, as the example above does. Without one, name the type: `sent.AssertSentTo[notifications.InvoicePaid](&customer)`.
+フェイクのアサーションは通知の型を受け取ります。`AssertSent`と`AssertSentTo`は、各`notificationtest.Sent`を受け取る任意の関数も受け取り、それを渡すとGoがその型を推論します。上の例がそうしています。渡さない場合は、型を名指しします: `sent.AssertSentTo[notifications.InvoicePaid](&customer)`。
 
-The fake has these assertions, which count both sent and queued notifications:
+フェイクには次のアサーションがあり、送信済みとキュー済みの両方の通知を数えます。
 
-| Method | Asserts or returns |
+| メソッド | アサートまたは返すもの |
 | --- | --- |
-| `AssertSent[T](match...)` | A notification of type `T` was sent or queued at least once, and matches when you pass `match` |
-| `AssertSentTo[T](notifiable, match...)` | A notification of type `T` was sent or queued to this notifiable, and matches when you pass `match` |
-| `AssertNotSentTo[T](notifiable)` | No notification of type `T` was sent or queued to this notifiable |
-| `AssertSentTimes[T](count)` | Notifications of type `T` reached exactly `count` notifiables |
-| `AssertNotSent[T]()` | No notification of type `T` was sent or queued |
-| `AssertNothingSent()` | No notification was sent or queued |
-| `Sent[T]()` | Each `notificationtest.Sent` of type `T` with its notification, in order |
+| `AssertSent[T](match...)` | 型`T`の通知が少なくとも1回送信またはキューに入り、`match`を渡した場合は一致する |
+| `AssertSentTo[T](notifiable, match...)` | 型`T`の通知がこの通知対象に送信またはキューに入り、`match`を渡した場合は一致する |
+| `AssertNotSentTo[T](notifiable)` | 型`T`の通知がこの通知対象に送信またはキューに入っていない |
+| `AssertSentTimes[T](count)` | 型`T`の通知がちょうど`count`の通知対象に届いた |
+| `AssertNotSent[T]()` | 型`T`の通知が送信もキューもされていない |
+| `AssertNothingSent()` | 通知が送信もキューもされていない |
+| `Sent[T]()` | 型`T`の各`notificationtest.Sent`を、その通知とともに順に返す |
 
-The fake tells notifiables apart by their address and routes, so the test's own `customer` matches the user that the handler loaded. It records a queued notification in place of queueing it, so the test needs no worker, and a notification queued inside a transaction is recorded when the transaction commits.
+フェイクは通知対象をそのアドレスとルートで区別するので、テスト自身の`customer`はハンドラが読み込んだユーザーと一致します。キューに入れた通知はキューに入れる代わりに記録するのでテストにワーカは不要で、トランザクション内でキューに入れた通知はトランザクションがコミットするときに記録されます。
 
-While the notification fake is active, notifications don't reach the [mail fake](mail.md#testing) or [SMS fake](#sending-a-text-without-a-notification). Without it, those fakes record notification messages alongside your other email and text messages.
+通知フェイクが有効な間、通知は[メールフェイク](mail.md#testing)や[SMSフェイク](#sending-a-text-without-a-notification)に届きません。それがなければ、それらのフェイクは通知メッセージを他のメールやテキストメッセージと並べて記録します。
 
 <a name="testing-mail-notifications"></a>
-### Mail notifications
+### メール通知
 
-To check the email a user receives, read the rendered email from `Mail`, or call `Mailable` for the mailable that built it. `Mail` is `nil` when the user received no email:
+ユーザーが受け取るメールを確認するには、`Mail`からレンダされたメールを読むか、それを組み立てたmailableとして`Mailable`を呼びます。ユーザーがメールを受け取っていない場合、`Mail`は`nil`です。
 
 ```go
 sent.AssertSentTo(&customer, func(paid notificationtest.Sent[notifications.InvoicePaid]) bool {
@@ -1012,9 +1012,9 @@ sent.AssertSentTo(&customer, func(paid notificationtest.Sent[notifications.Invoi
 ```
 
 <a name="testing-sms-notifications"></a>
-### SMS notifications
+### SMS通知
 
-To check a text message, call `Message` with the `sms.Text` type. The user needs a phone number in your test, or Laravel skips the text and `Message` returns `false`:
+テキストメッセージを確認するには、`sms.Text`型で`Message`を呼びます。テストでユーザーに電話番号が必要で、なければLaravelはテキストをスキップし、`Message`は`false`を返します。
 
 ```go
 sent.AssertSentTo(&customer, func(paid notificationtest.Sent[notifications.InvoicePaid]) bool {
@@ -1025,9 +1025,9 @@ sent.AssertSentTo(&customer, func(paid notificationtest.Sent[notifications.Invoi
 ```
 
 <a name="testing-slack-notifications"></a>
-### Slack notifications
+### Slack通知
 
-To check a Slack message, call `Message` with the `slack.Message` type, then read its `Text` or `Blocks`. Here, `team` is a `models.Team` with a `SlackChannelID`:
+Slackメッセージを確認するには、`slack.Message`型で`Message`を呼び、その`Text`または`Blocks`を読みます。ここで`team`は`SlackChannelID`を持つ`models.Team`です。
 
 ```go
 sent.AssertSentTo(&team, func(paid notificationtest.Sent[notifications.TeamInvoicePaid]) bool {
@@ -1037,16 +1037,16 @@ sent.AssertSentTo(&team, func(paid notificationtest.Sent[notifications.TeamInvoi
 })
 ```
 
-To check the JSON that Slack receives, fake the [HTTP client](http-client.md#testing) instead of notifications, and read the body of the request to `slack.com/api/chat.postMessage`.
+Slackが受け取るJSONを確認するには、通知ではなく[HTTPクライアント](http-client.md#testing)のフェイクを使い、`slack.com/api/chat.postMessage`へのリクエストのボディを読みます。
 
-To test an action, you may call its `Handle` method with an `Interaction` of your own. A `slacktest.Fake` records the action's response in place of sending it to Slack, and sets the response's `Response` field to `slack.Replied`, `slack.Updated`, or `slack.Deleted`. For example, this test checks that the [`Refund`](#writing-actions) action turns away a user who isn't an admin:
+アクションをテストするには、独自の`Interaction`でその`Handle`メソッドを呼ぶとよいでしょう。`slacktest.Fake`はアクションの応答をSlackへ送る代わりに記録し、応答の`Response`フィールドを`slack.Replied`、`slack.Updated`、または`slack.Deleted`に設定します。たとえば、このテストは[`Refund`](#writing-actions)アクションが管理者ではないユーザーを断ることを確認します。
 
 ```go
 func TestOnlyAdminsCanRefundInvoices(t *testing.T) {
 	client := tests.New(t)
 	posts := slacktest.New(client)
 
-	// Create a user who isn't an admin, with the Slack ID U0123ABCDEF...
+	// 管理者ではなく、Slack ID U0123ABCDEFを持つユーザーを作成する
 
 	interaction := &slack.Interaction{UserID: "U0123ABCDEF", ChannelID: "C0123ABCDEF"}
 
@@ -1062,9 +1062,9 @@ func TestOnlyAdminsCanRefundInvoices(t *testing.T) {
 ```
 
 <a name="testing-package-channels"></a>
-### Package channels
+### パッケージチャネル
 
-Package channels work the same way. Call `Message` with the message type that the package defines:
+パッケージチャネルも同じように機能します。パッケージが定義するメッセージ型で`Message`を呼びます。
 
 ```go
 sent.AssertSentTo(&customer, func(paid notificationtest.Sent[notifications.InvoicePaid]) bool {

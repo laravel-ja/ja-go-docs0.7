@@ -1,54 +1,54 @@
 # WebSockets
 
-- [Introduction](#introduction)
-    - [The Pusher protocol](#the-pusher-protocol)
-- [Configuration](#configuration)
-    - [Application credentials](#application-credentials)
-    - [Server address](#server-address)
+- [イントロダクション](#introduction)
+    - [Pusherプロトコル](#the-pusher-protocol)
+- [設定](#configuration)
+    - [アプリケーション認証情報](#application-credentials)
+    - [サーバアドレス](#server-address)
     - [TLS](#tls)
-    - [Allowed origins](#allowed-origins)
-    - [Connection timeouts and limits](#connection-timeouts-and-limits)
-    - [Client events](#client-events)
-    - [Rate limiting](#rate-limiting)
-    - [Serving multiple applications](#serving-multiple-applications)
-- [Running the server](#running-the-server)
-    - [Debugging](#debugging)
-    - [Middleware](#middleware)
-- [Production](#production)
+    - [オリジンの許可](#allowed-origins)
+    - [接続タイムアウトと制限](#connection-timeouts-and-limits)
+    - [クライアントイベント](#client-events)
+    - [レート制限](#rate-limiting)
+    - [複数アプリケーションへの対応](#serving-multiple-applications)
+- [サーバの実行](#running-the-server)
+    - [デバッグ](#debugging)
+    - [ミドルウェア](#middleware)
+- [本番環境](#production)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Laravel ships with Reverb, a local WebSocket server so you can develop realtime features with [broadcasting](broadcasting.md) and Laravel Echo on your machine without running an external service.
+Laravelには、ローカルのWebSocketサーバであるReverbが同梱されているため、外部サービスを実行しなくても、お使いのマシンで[ブロードキャスト](broadcasting.md)とLaravel Echoによるリアルタイム機能を開発できます。
 
-For example, while building an order tracking page, you can start Reverb alongside your application, dispatch an `OrderShipped` event from a handler, and watch the update arrive in your browser over a local WebSocket connection.
+例えば、注文追跡ページを構築している間、アプリケーションと一緒にReverbを起動し、ハンドラから`OrderShipped`イベントをディスパッチすれば、更新がローカルのWebSocket接続を経由してブラウザに届く様子を確認できます。
 
-This server is for local development. When you deploy to production, switch your credentials to managed Reverb on [Laravel Cloud](https://laravel.com/cloud). To learn how to broadcast events, authorize private and presence channels, and subscribe from the browser with Echo, check out the [broadcasting guide](broadcasting.md).
+このサーバはローカル開発用です。本番環境にデプロイする際は、[Laravel Cloud](https://laravel.com/cloud)のマネージドReverbに認証情報を切り替えてください。イベントのブロードキャスト、プライベートチャンネルとプレゼンスチャンネルの認可、Echoを使ったブラウザからのサブスクライブ方法については、[ブロードキャストガイド](broadcasting.md)を参照してください。
 
 <a name="the-pusher-protocol"></a>
-### The Pusher protocol
+### Pusherプロトコル
 
-Reverb implements the Pusher protocol rather than a raw WebSocket wire format. Because of that, you don't need to build message framing, reconnection handling, or channel routing yourself. Laravel Echo, `pusher-js`, and any other Pusher-compatible client library can connect to Reverb without custom adapters, and you can move from local `reverb:start` to managed Reverb on [Laravel Cloud](https://laravel.com/cloud) by updating only your environment variables.
+Reverbは、生のWebSocketワイヤフォーマットではなくPusherプロトコルを実装しています。そのため、メッセージフレーミング、再接続の処理、チャンネルルーティングを自分で構築する必要はありません。Laravel Echo、`pusher-js`、その他Pusher互換のクライアントライブラリは、カスタムアダプタなしでReverbに接続でき、環境変数を更新するだけで、ローカルの`reverb:start`から[Laravel Cloud](https://laravel.com/cloud)のマネージドReverbへ移行できます。
 
-Rather than passing messages directly between individual sockets, the protocol organizes connections around named channels and client events:
+個々のソケット間で直接メッセージをやり取りするのではなく、このプロトコルは名前付きチャンネルとクライアントイベントを中心に接続を整理します。
 
-- **Public channels** let any connected client subscribe without authorization and receive broadcast events, such as deployment notices or live scores.
-- **Private channels** (`private-*`) restrict user-specific updates, such as order status changes, to authorized subscribers. In Laravel, you [authorize a private channel](broadcasting.md#authorizing-subscriptions) with a single callback in `routes/channels.go` that returns `true` or `false`.
-- **Presence channels** (`presence-*`) build on private channels by tracking which users are currently subscribed. Reverb sends each new subscriber the current member list and notifies other subscribers as members join or leave. You [authorize a presence channel](broadcasting.md#authorizing-subscriptions) in `routes/channels.go` by returning a `*broadcast.Member` with the member's details, and track who is online with Echo's [`useEchoPresence`](broadcasting.md#public-and-presence-channels) hook.
-- **Cache channels** (`cache-*`, `private-cache-*`, and `presence-cache-*`) remember the most recent event published to the channel and replay it immediately when a new client subscribes.
-- **Client events** (`client-*`) let subscribed browsers send messages, such as typing indicators, to other subscribers on a private or presence channel directly through Reverb without making an HTTP request to your application. Send and receive them with Echo's [`whisper`](broadcasting.md#client-events) helpers.
+- **パブリックチャンネル**は、接続中のどのクライアントでも認可なしにサブスクライブでき、デプロイ通知やライブスコアといったブロードキャストイベントを受信できます。
+- **プライベートチャンネル**（`private-*`）は、注文ステータスの変更などユーザー固有の更新を、認可されたサブスクライバに限定します。Laravelでは、`routes/channels.go`で`true`または`false`を返す単一のコールバックにより、[プライベートチャンネルを認可](broadcasting.md#authorizing-subscriptions)します。
+- **プレゼンスチャンネル**（`presence-*`）は、プライベートチャンネルを基に、現在サブスクライブしているユーザーを追跡します。Reverbは新しいサブスクライバに現在のメンバーリストを送信し、メンバーの参加や離脱を他のサブスクライバに通知します。`routes/channels.go`でメンバーの詳細を持つ`*broadcast.Member`を返して[プレゼンスチャンネルを認可](broadcasting.md#authorizing-subscriptions)し、オンラインのユーザーはEchoの[`useEchoPresence`](broadcasting.md#public-and-presence-channels)フックで追跡します。
+- **キャッシュチャンネル**（`cache-*`、`private-cache-*`、`presence-cache-*`）は、そのチャンネルに公開された最新のイベントを記憶し、新しいクライアントがサブスクライブするとすぐに再生します。
+- **クライアントイベント**（`client-*`）は、サブスクライブ中のブラウザが、入力中インジケーターなどのメッセージを、アプリケーションへHTTPリクエストを送信せずにReverbを直接経由してプライベートチャンネルまたはプレゼンスチャンネルの他のサブスクライバへ送信できるようにします。送受信にはEchoの[`whisper`](broadcasting.md#client-events)ヘルパを使用します。
 
-Reverb doesn't need access to your database or sessions. When a browser subscribes to a private or presence channel, Echo asks your application at `POST /broadcasting/auth`, and Laravel signs the authorization with `REVERB_APP_SECRET` so Reverb can verify it directly. Your application uses the same secret to sign the HTTP requests that publish broadcast events to Reverb.
+Reverbは、データベースやセッションへのアクセスを必要としません。ブラウザがプライベートチャンネルまたはプレゼンスチャンネルをサブスクライブすると、Echoは`POST /broadcasting/auth`でアプリケーションに問い合わせ、Laravelは`REVERB_APP_SECRET`で認可に署名するため、Reverbはそれを直接検証できます。アプリケーションも同じシークレットを使って、ブロードキャストイベントをReverbへ公開するHTTPリクエストに署名します。
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-Reverb reads its server address and application settings from environment variables in your `.env` file. For most local setups, you need to set only your application credentials and can keep the defaults for everything else.
+Reverbは、サーバアドレスとアプリケーション設定を`.env`ファイルの環境変数から読み取ります。ほとんどのローカル環境では、アプリケーション認証情報だけを設定すればよく、その他はデフォルトのままでかまいません。
 
 <a name="application-credentials"></a>
-### Application credentials
+### アプリケーション認証情報
 
-Before a browser or your application can talk to Reverb, both sides need matching application credentials to verify WebSocket connections and signed broadcast requests. Add `REVERB_APP_ID`, `REVERB_APP_KEY`, and `REVERB_APP_SECRET` to your `.env` file:
+ブラウザやアプリケーションがReverbと通信できるようになるには、双方が同じアプリケーション認証情報を持っている必要があり、これを使ってWebSocket接続と署名付きブロードキャストリクエストを検証します。`.env`ファイルに`REVERB_APP_ID`、`REVERB_APP_KEY`、`REVERB_APP_SECRET`を追加してください。
 
 ```ini
 REVERB_APP_ID=my-app-id
@@ -56,16 +56,16 @@ REVERB_APP_KEY=my-app-key
 REVERB_APP_SECRET=my-app-secret
 ```
 
-`reverb:start` reads the same three variables that the `reverb` [broadcast connection](broadcasting.md#configuration) uses, so your application and local Reverb server stay in sync without duplicating credentials. Set all three values before starting the server, or `reverb:start` exits with an error.
+`reverb:start`は、`reverb`[ブロードキャスト接続](broadcasting.md#configuration)が使用するのと同じ3つの変数を読み取るため、認証情報を重複させることなく、アプリケーションとローカルのReverbサーバの設定が一致した状態を保てます。サーバを起動する前に3つの値をすべて設定してください。設定しない場合、`reverb:start`はエラーで終了します。
 
-Keep `REVERB_APP_SECRET` on the server. Browsers need only `REVERB_APP_KEY`, which your `.env` file exposes to Vite as `VITE_REVERB_APP_KEY`. To learn how to enable `BROADCAST_CONNECTION=reverb` and configure Echo in the browser, check out the [broadcasting guide](broadcasting.md#installing-echo).
+`REVERB_APP_SECRET`はサーバに保持してください。ブラウザに必要なのは`REVERB_APP_KEY`だけで、`.env`ファイルはこれを`VITE_REVERB_APP_KEY`としてViteに公開します。`BROADCAST_CONNECTION=reverb`の有効化とブラウザでのEchoの設定については、[ブロードキャストガイド](broadcasting.md#installing-echo)を参照してください。
 
 <a name="server-address"></a>
-### Server address
+### サーバアドレス
 
-By default, Reverb listens on `0.0.0.0` and port `8080` so it accepts connections on every network interface. If port `8080` is already in use on your machine or you want to bind only to loopback, set `REVERB_SERVER_HOST` and `REVERB_SERVER_PORT` in your `.env` file.
+デフォルトでは、Reverbは`0.0.0.0`とポート`8080`で待ち受けるため、すべてのネットワークインターフェイスで接続を受け付けます。マシン上でポート`8080`がすでに使われている場合や、ループバックにのみバインドしたい場合は、`.env`ファイルで`REVERB_SERVER_HOST`と`REVERB_SERVER_PORT`を設定してください。
 
-Keep `REVERB_SERVER_HOST` and `REVERB_SERVER_PORT` distinct from `REVERB_HOST` and `REVERB_PORT`. `REVERB_SERVER_HOST` and `REVERB_SERVER_PORT` tell `reverb:start` which address to bind to, while `REVERB_HOST` and `REVERB_PORT` tell your application and browsers where to connect. For example, Reverb may listen on `0.0.0.0:8080` while your application and browsers connect to `localhost:8080`:
+`REVERB_SERVER_HOST`と`REVERB_SERVER_PORT`は、`REVERB_HOST`と`REVERB_PORT`とは別のものとして扱ってください。`REVERB_SERVER_HOST`と`REVERB_SERVER_PORT`は`reverb:start`にバインド先のアドレスを指示し、`REVERB_HOST`と`REVERB_PORT`はアプリケーションとブラウザに接続先を指示します。例えば、Reverbは`0.0.0.0:8080`で待ち受けつつ、アプリケーションとブラウザは`localhost:8080`に接続する場合があります。
 
 ```ini
 REVERB_SERVER_HOST=0.0.0.0
@@ -75,26 +75,26 @@ REVERB_HOST=localhost
 REVERB_PORT=8080
 ```
 
-You may also configure two optional server settings in `.env` when your local setup needs them:
+ローカル環境の構成上必要であれば、`.env`で2つのオプションのサーバ設定も行えます。
 
-| Variable | Default | Purpose |
+| 変数 | デフォルト | 目的 |
 | --- | --- | --- |
-| `REVERB_SERVER_PATH` | Empty | Prefixes every Reverb route with a path, such as `/reverb`, when a reverse proxy forwards a subpath to Reverb. |
-| `REVERB_MAX_REQUEST_SIZE` | `10000` | Sets the largest HTTP API request body Reverb accepts, in bytes. Larger requests receive a `413` response. |
+| `REVERB_SERVER_PATH` | 空 | リバースプロキシがサブパスをReverbへ転送する場合などに、`/reverb`のようなパスをすべてのReverbルートの先頭に付けます。 |
+| `REVERB_MAX_REQUEST_SIZE` | `10000` | Reverbが受け付けるHTTP APIリクエストボディの最大サイズをバイト単位で設定します。それより大きなリクエストには`413`レスポンスを返します。 |
 
 <a name="tls"></a>
 ### TLS
 
-When your local application serves pages over HTTPS, browsers block insecure `ws://` connections from those pages. You may have `reverb:start` serve `wss://` and `https://` directly by pointing `REVERB_SERVER_TLS_CERT` at a PEM certificate file in your `.env` file.
+ローカルアプリケーションがHTTPSでページを配信している場合、ブラウザはそのページからの安全でない`ws://`接続をブロックします。`.env`ファイルで`REVERB_SERVER_TLS_CERT`をPEM証明書ファイルに設定すると、`reverb:start`に`wss://`と`https://`を直接提供させられます。
 
-Your application's `reverb` broadcaster trusts your operating system's certificate store, so a certificate signed by a locally trusted certificate authority works for both browsers and your application. For example, you may install a local certificate authority and generate a `localhost` certificate in your application's root directory with [mkcert](https://github.com/FiloSottile/mkcert):
+アプリケーションの`reverb`ブロードキャスタはオペレーティングシステムの証明書ストアを信頼するため、ローカルで信頼された認証局が署名した証明書は、ブラウザとアプリケーションの両方で動作します。例えば、[mkcert](https://github.com/FiloSottile/mkcert)を使ってローカルの認証局をインストールし、アプリケーションのルートディレクトリに`localhost`証明書を生成できます。
 
 ```shell
 mkcert -install
 mkcert localhost
 ```
 
-`mkcert localhost` creates `localhost.pem` and `localhost-key.pem`. Point `REVERB_SERVER_TLS_CERT` and `REVERB_SERVER_TLS_KEY` at those files in `.env`, set `REVERB_HOST` to a hostname the certificate covers, and set `REVERB_SCHEME` to `https`:
+`mkcert localhost`は`localhost.pem`と`localhost-key.pem`を作成します。`.env`で`REVERB_SERVER_TLS_CERT`と`REVERB_SERVER_TLS_KEY`をこれらのファイルに設定し、`REVERB_HOST`を証明書が対象とするホスト名に設定し、`REVERB_SCHEME`を`https`に設定してください。
 
 ```ini
 REVERB_SERVER_TLS_CERT=localhost.pem
@@ -104,53 +104,53 @@ REVERB_HOST=localhost
 REVERB_SCHEME=https
 ```
 
-With `REVERB_SCHEME=https`, Echo connects over `wss://` and your application publishes broadcasts over `https://`. When `REVERB_SERVER_TLS_CERT` is set, `reverb:start` accepts only TLS connections on its port and prints `Reverb running at wss://...` when it starts.
+`REVERB_SCHEME=https`を設定すると、Echoは`wss://`で接続し、アプリケーションは`https://`でブロードキャストを公開します。`REVERB_SERVER_TLS_CERT`が設定されている場合、`reverb:start`はそのポートでTLS接続のみを受け付け、起動時に`Reverb running at wss://...`と出力します。
 
-Relative paths resolve against your application's base path, and the certificate file may hold intermediate certificates after the server's certificate. You need `REVERB_SERVER_TLS_KEY` only when the private key is in a separate file. When `REVERB_SERVER_TLS_KEY` is unset, `reverb:start` reads the key from the certificate file. If the certificate file holds no key, `reverb:start` exits with an error that tells you to set `REVERB_SERVER_TLS_KEY`.
+相対パスはアプリケーションのベースパスを基準に解決されます。また、証明書ファイルにはサーバの証明書に続けて中間証明書を含められます。`REVERB_SERVER_TLS_KEY`が必要になるのは、秘密鍵が別ファイルにある場合だけです。`REVERB_SERVER_TLS_KEY`が未設定の場合、`reverb:start`は証明書ファイルから鍵を読み取ります。証明書ファイルに鍵が含まれていない場合、`reverb:start`は`REVERB_SERVER_TLS_KEY`を設定するよう指示するエラーで終了します。
 
 <a name="allowed-origins"></a>
-### Allowed origins
+### オリジンの許可
 
-By default, Reverb accepts WebSocket connections from any origin (`*`). If you want to mirror stricter origin rules while developing locally, set `REVERB_APP_ALLOWED_ORIGINS` to a comma-separated list of hostnames:
+デフォルトでは、Reverbは任意のオリジン（`*`）からのWebSocket接続を受け付けます。ローカルでの開発時に、より厳しいオリジンルールを同じように適用したい場合は、`REVERB_APP_ALLOWED_ORIGINS`にホスト名のカンマ区切りリストを設定してください。
 
 ```ini
 REVERB_APP_ALLOWED_ORIGINS=localhost,*.myapp.test
 ```
 
-Reverb compares each entry against the hostname of the browser's `Origin` header, so list hostnames rather than full URLs with schemes or ports. A `*` wildcard matches any sequence of characters in the hostname. For example, `*.myapp.test` allows `http://app.myapp.test:5173`, and it rejects both `https://myapp.test` and connections without an `Origin` header.
+Reverbは各エントリをブラウザの`Origin`ヘッダのホスト名と照合するため、スキームやポートを含む完全なURLではなくホスト名を列挙してください。`*`ワイルドカードはホスト名内の任意の文字列に一致します。例えば、`*.myapp.test`は`http://app.myapp.test:5173`を許可し、`https://myapp.test`と`Origin`ヘッダのない接続はどちらも拒否します。
 
 <a name="connection-timeouts-and-limits"></a>
-### Connection timeouts and limits
+### 接続タイムアウトと制限
 
-Reverb checks that idle connections are still alive and caps message sizes and subscriptions for each application. The defaults work for most local development, and you may override any of them in `.env`:
+Reverbは、アイドル状態の接続が生きているかを確認し、アプリケーションごとにメッセージサイズとサブスクリプションを制限します。デフォルト値はほとんどのローカル開発に適しており、`.env`でいずれも上書きできます。
 
-| Variable | Default | Purpose |
+| 変数 | デフォルト | 目的 |
 | --- | --- | --- |
-| `REVERB_APP_PING_INTERVAL` | `60` | Seconds a connection may stay silent before Reverb pings it. If the connection stays silent for that long again, Reverb closes it. |
-| `REVERB_APP_ACTIVITY_TIMEOUT` | `30` | Seconds browsers wait without hearing from Reverb before sending a ping. |
-| `REVERB_APP_MAX_MESSAGE_SIZE` | `10000` | Largest WebSocket message a browser may send, in bytes. |
-| `REVERB_APP_MAX_CONNECTIONS` | No limit | Maximum simultaneous open WebSocket connections for the application. |
-| `REVERB_APP_MAX_CHANNELS_PER_CONNECTION` | `1000` | Maximum channels a single browser connection may subscribe to at once. |
+| `REVERB_APP_PING_INTERVAL` | `60` | Reverbが接続にpingを送るまで、接続が沈黙していられる秒数。接続がさらに同じ時間沈黙した場合、Reverbはその接続を閉じます。 |
+| `REVERB_APP_ACTIVITY_TIMEOUT` | `30` | ブラウザがReverbから何も受信せずにpingを送るまで待機する秒数。 |
+| `REVERB_APP_MAX_MESSAGE_SIZE` | `10000` | ブラウザが送信できるWebSocketメッセージの最大サイズ（バイト）。 |
+| `REVERB_APP_MAX_CONNECTIONS` | 制限なし | アプリケーションで同時に開けるWebSocket接続の最大数。 |
+| `REVERB_APP_MAX_CHANNELS_PER_CONNECTION` | `1000` | 1つのブラウザ接続が同時にサブスクライブできるチャンネルの最大数。 |
 
 <a name="client-events"></a>
-### Client events
+### クライアントイベント
 
-When browsers send [client events](broadcasting.md#client-events) such as typing indicators with Echo's `whisper` method, Reverb relays those `client-` events directly to the other subscribers on the channel. The `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM` variable controls which connections may send them:
+ブラウザがEchoの`whisper`メソッドで入力中インジケーターなどの[クライアントイベント](broadcasting.md#client-events)を送信すると、Reverbはそれらの`client-`イベントをチャンネル上の他のサブスクライバへ直接中継します。`REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM`変数は、どの接続からの送信を許可するかを制御します。
 
-- `members` (default): Allows only connections subscribed to the channel to send client events. On presence channels, Reverb attaches the sender's presence `user_id` so a browser cannot impersonate another member.
-- `all`: Allows any open connection to send client events, even if it is not subscribed to the channel.
-- `none`: Disables client events and replies to each one with an error.
+- `members`（デフォルト）: チャンネルをサブスクライブしている接続だけに、クライアントイベントの送信を許可します。プレゼンスチャンネルでは、Reverbが送信者のプレゼンス`user_id`を付加するため、ブラウザは別のメンバーになりすませません。
+- `all`: チャンネルをサブスクライブしていない場合でも、開いている任意の接続からクライアントイベントを送信できるようにします。
+- `none`: クライアントイベントを無効にし、送信された各イベントにエラーで応答します。
 
-For example, to turn off client events for your local application, set the variable to `none` in `.env`:
+例えば、ローカルアプリケーションでクライアントイベントを無効にするには、`.env`でこの変数を`none`に設定します。
 
 ```ini
 REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none
 ```
 
 <a name="rate-limiting"></a>
-### Rate limiting
+### レート制限
 
-Reverb can cap how many messages each browser connection may send in a time window. Rate limiting is off by default, and you may turn it on in `.env` when testing how your frontend handles throttled connections:
+Reverbは、各ブラウザ接続が一定の時間枠内に送信できるメッセージ数を制限できます。レート制限はデフォルトで無効で、スロットリングされた接続をフロントエンドがどう扱うかをテストする際に`.env`で有効にできます。
 
 ```ini
 REVERB_APP_RATE_LIMITING_ENABLED=true
@@ -159,14 +159,14 @@ REVERB_APP_RATE_LIMIT_DECAY_SECONDS=60
 REVERB_APP_RATE_LIMIT_TERMINATE=false
 ```
 
-Each window starts when a connection sends its first message and lasts for `REVERB_APP_RATE_LIMIT_DECAY_SECONDS` seconds (default `60`). Within that window, a connection may send up to `REVERB_APP_RATE_LIMIT_MAX_ATTEMPTS` messages (default `60`). When a connection exceeds the limit, Reverb replies with a rate-limit error and leaves the connection open by default. Set `REVERB_APP_RATE_LIMIT_TERMINATE=true` to close the connection instead.
+各時間枠は接続が最初のメッセージを送信したときに始まり、`REVERB_APP_RATE_LIMIT_DECAY_SECONDS`秒（デフォルト`60`）続きます。時間枠内で、接続は最大`REVERB_APP_RATE_LIMIT_MAX_ATTEMPTS`件のメッセージ（デフォルト`60`）を送信できます。接続が制限を超えると、Reverbはレート制限エラーで応答し、デフォルトでは接続を開いたままにします。代わりに接続を閉じるには、`REVERB_APP_RATE_LIMIT_TERMINATE=true`を設定してください。
 
 <a name="serving-multiple-applications"></a>
-### Serving multiple applications
+### 複数アプリケーションへの対応
 
-Environment variables configure one application, and that covers most projects. When you develop two applications side by side on your machine, such as a storefront and an admin dashboard, one local Reverb server can serve both if you register the second application in your `Configure` function in `bootstrap/app.go`, as the [configuration guide](configuration.md#changing-laravels-configuration) describes.
+環境変数で設定できるのは1つのアプリケーションですが、ほとんどのプロジェクトはこれで足ります。マシン上で2つのアプリケーション（例えばストアフロントと管理ダッシュボード）を並行して開発する場合、2つ目のアプリケーションを[設定ガイド](configuration.md#changing-laravels-configuration)で説明しているように`bootstrap/app.go`の`Configure`関数に登録すれば、1つのローカルReverbサーバで両方を提供できます。
 
-By the time `configure` runs, `cfg.Reverb` already holds your primary application from `.env`. Build each extra `config.ReverbApp` with `config.NewReverbApp`, adjust any fields you need, and append it to `cfg.Reverb.Apps`:
+`configure`が実行される時点で、`cfg.Reverb`にはすでに`.env`から読み込んだプライマリアプリケーションが入っています。追加の各`config.ReverbApp`を`config.NewReverbApp`で構築し、必要なフィールドを調整してから、`cfg.Reverb.Apps`に追加してください。
 
 ```go
 // bootstrap/app.go
@@ -180,7 +180,7 @@ import (
 func Options() laravel.Options {
 	return laravel.Options{
 		Configure: configure,
-		// ...
+		// …
 	}
 }
 
@@ -198,47 +198,47 @@ func configure(cfg *config.Config, env *config.Env) {
 ```
 
 <a name="running-the-server"></a>
-## Running the server
+## サーバの実行
 
-Once you set your credentials in `.env`, start the local Reverb server using the `reverb:start` command:
+`.env`に認証情報を設定したら、`reverb:start`コマンドを使ってローカルのReverbサーバを起動します。
 
 ```shell
 laravel reverb:start
 ```
 
-Reverb listens on `0.0.0.0:8080` by default and prints its WebSocket URL when it is ready. Press Ctrl+C to stop the server. Reverb closes open connections before exiting.
+Reverbはデフォルトで`0.0.0.0:8080`で待ち受け、準備ができたらWebSocketのURLを出力します。サーバを停止するにはCtrl+Cを押してください。Reverbは終了する前に開いている接続を閉じます。
 
-If you need a different host or port for a single run without changing `.env`, pass `--host` or `--port`:
+`.env`を変更せずに、1回の実行だけ別のホストやポートを使いたい場合は、`--host`または`--port`を渡します。
 
 ```shell
 laravel reverb:start --host=127.0.0.1 --port=9000
 ```
 
-If your setup serves Reverb under a path prefix, pass `--path` to override `REVERB_SERVER_PATH` for that run:
+Reverbをパスプレフィックスの下で提供する構成の場合は、`--path`を渡してその実行だけ`REVERB_SERVER_PATH`を上書きします。
 
 ```shell
 laravel reverb:start --path=/reverb
 ```
 
-Because Laravel delivers broadcast events through your queue by default, run your web server and [queue worker](queues.md#running-the-worker) in another terminal alongside `laravel reverb:start`. Running [`laravel dev`](development.md#running-your-application-locally) starts the web server, queue worker, and Vite together.
+Laravelはデフォルトでキューを通じてブロードキャストイベントを配信するため、`laravel reverb:start`と並行して、別のターミナルでWebサーバと[キューワーカ](queues.md#running-the-worker)を実行してください。[`laravel dev`](development.md#running-your-application-locally)を実行すると、Webサーバ、キューワーカ、Viteが一緒に起動します。
 
 <a name="debugging"></a>
-### Debugging
+### デバッグ
 
-By default, Reverb prints only its startup address. When you troubleshoot a missed event or a failed subscription, pass `--debug` to watch live server activity:
+デフォルトでは、Reverbは起動時のアドレスだけを出力します。見逃したイベントや失敗したサブスクリプションを調査する場合は、`--debug`を渡してサーバのライブな動きを確認してください。
 
 ```shell
 laravel reverb:start --debug
 ```
 
-With `--debug` enabled, Reverb prints connections opening and closing, channel subscriptions and unsubscriptions, whispers, published events with their recipient counts, and protocol errors.
+`--debug`を有効にすると、Reverbは接続の開始と終了、チャンネルのサブスクリプションとサブスクリプション解除、whisper、受信者数付きの公開イベント、プロトコルエラーを出力します。
 
 <a name="middleware"></a>
-### Middleware
+### ミドルウェア
 
-Because `reverb:start` runs its own HTTP server, your application's [middleware](middleware.md) doesn't run in front of Reverb automatically. To run middleware in front of Reverb, add it to `m.Reverb` in `bootstrap/app.go`. It accepts the same middleware as `m.Global`, so you can share middleware between your application and Reverb.
+`reverb:start`は独自のHTTPサーバを実行するため、アプリケーションの[ミドルウェア](middleware.md)は自動的にReverbの前では実行されません。Reverbの前にミドルウェアを実行するには、`bootstrap/app.go`で`m.Reverb`に登録します。`m.Global`と同じミドルウェアを受け付けるので、アプリケーションとReverbの間でミドルウェアを共有できます。
 
-For example, if you run Reverb behind a reverse proxy that attaches a secret header, you can reject requests that bypass the proxy:
+例えば、シークレットヘッダを付加するリバースプロキシの背後でReverbを実行している場合、プロキシを経由しないリクエストを拒否できます。
 
 ```go
 import (
@@ -259,22 +259,22 @@ func ensureProxied(r *web.Request, next web.Next) *web.Response {
 }
 ```
 
-Then register the middleware in the `Middleware` callback in `bootstrap/app.go`:
+次に、`bootstrap/app.go`の`Middleware`コールバックにミドルウェアを登録します。
 
 ```go
 Middleware: func(m *laravel.Middleware, cfg *config.Config) {
-	// ...
+	// …
 	m.Reverb.Append(web.MiddlewareFunc(ensureProxied))
 },
 ```
 
-Reverb runs this middleware on every incoming request, including WebSocket upgrades (`/app/{key}`), the publishing API (`/apps`), and the `/up` health check. It runs once when a WebSocket connection opens rather than on each message. If you want to skip checks on a specific endpoint like `/up`, inspect `r.URL.Path`. Returning a response before calling `next` sends a plain HTTP response without upgrading the connection.
+Reverbはこのミドルウェアを、WebSocketのアップグレード（`/app/{key}`）、パブリッシュAPI（`/apps`）、`/up`ヘルスチェックを含むすべての受信リクエストで実行します。実行されるのはWebSocket接続が開いたときの1回で、メッセージごとではありません。`/up`のような特定のエンドポイントでチェックをスキップしたい場合は、`r.URL.Path`を調べてください。`next`を呼び出す前にレスポンスを返すと、接続をアップグレードせずに通常のHTTPレスポンスを送信します。
 
-Your application's global, `web`, and `api` middleware don't run here, so Reverb middleware doesn't have a session or a signed-in user. You can still read `config.From(r)` and access your application's [services](services.md). Returning `web.Abort(403)` sends that status code and an empty body. Laravel still reports server errors and panics to your [report hook](errors.md#reporting-errors).
+アプリケーションのグローバル、`web`、`api`ミドルウェアはここでは実行されないため、Reverbのミドルウェアにはセッションやサインイン済みのユーザーがありません。それでも`config.From(r)`を読み取り、アプリケーションの[サービス](services.md)にアクセスできます。`web.Abort(403)`を返すと、そのステータスコードと空のボディを送信します。Laravelは引き続きサーバエラーとパニックを[レポートフック](errors.md#reporting-errors)へ報告します。
 
 <a name="production"></a>
-## Production
+## 本番環境
 
-The `reverb:start` server is for local development. It runs in a single process, keeps all connections and channel state in memory, and does not scale across multiple servers.
+`reverb:start`サーバはローカル開発用です。単一プロセスで動作し、すべての接続とチャンネルの状態をメモリ内に保持するため、複数のサーバにまたがってスケールできません。
 
-In production, use managed Reverb on [Laravel Cloud](https://laravel.com/cloud), which handles TLS and scaling for you. Point your production `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, and `REVERB_SCHEME` variables at your Laravel Cloud Reverb cluster, and your application will publish to it without running `reverb:start`.
+本番環境では、[Laravel Cloud](https://laravel.com/cloud)のマネージドReverbを使用してください。TLSとスケーリングはLaravel Cloudが対応します。本番環境の`REVERB_APP_ID`、`REVERB_APP_KEY`、`REVERB_APP_SECRET`、`REVERB_HOST`、`REVERB_PORT`、`REVERB_SCHEME`変数をLaravel CloudのReverbクラスタに向けて設定すれば、アプリケーションは`reverb:start`を実行しなくてもそこへ公開できます。

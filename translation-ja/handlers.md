@@ -1,25 +1,25 @@
-# Handlers
+# ハンドラ
 
-- [Introduction](#introduction)
-- [Writing handlers](#writing-handlers)
-    - [Basic handlers](#basic-handlers)
-    - [Handlers and routes](#handlers-and-routes)
-- [Reading the request](#reading-the-request)
-- [Handlers with dependencies](#handlers-with-dependencies)
-- [Standard handlers](#standard-handlers)
+- [イントロダクション](#introduction)
+- [ハンドラの記述](#writing-handlers)
+    - [基本的なハンドラ](#basic-handlers)
+    - [ハンドラとルート](#handlers-and-routes)
+- [リクエストの読み取り](#reading-the-request)
+- [依存関係のあるハンドラ](#handlers-with-dependencies)
+- [標準ハンドラ](#standard-handlers)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Instead of writing all of your request handling as function literals in your route files, you may organize it in handlers. A handler is a function that takes a request and returns a response, and related handlers live together in a package. For example, a `posts` package might hold the handlers that list, show, and create blog posts. Your application keeps these packages in the `handlers` directory.
+リクエスト処理をすべてルートファイル内の関数リテラルとして書く代わりに、ハンドラに整理できます。ハンドラはリクエストを受け取ってレスポンスを返す関数で、関連するハンドラは1つのパッケージにまとめます。たとえば、`posts`パッケージにはブログ投稿を一覧表示、表示、作成するハンドラを置くことができます。アプリケーションはこれらのパッケージを`handlers`ディレクトリに保持します。
 
 <a name="writing-handlers"></a>
-## Writing handlers
+## ハンドラの記述
 
 <a name="basic-handlers"></a>
-### Basic handlers
+### 基本的なハンドラ
 
-A handler reads what it needs from the [request](requests.md) and returns a [response](responses.md). For example, here's a `posts` package in `handlers/posts/posts.go`. Its `Index` handler lists every post, `Show` displays a single post, and `Store` creates a post from a submitted form:
+ハンドラは[リクエスト](requests.md)から必要なものを読み取り、[レスポンス](responses.md)を返します。たとえば、`handlers/posts/posts.go`にある`posts`パッケージを次に示します。`Index`ハンドラはすべての投稿を一覧表示し、`Show`は1つの投稿を表示し、`Store`は送信されたフォームから投稿を作成します。
 
 ```go
 package posts
@@ -79,17 +79,17 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-Each handler reads only what it needs from the request:
+各ハンドラはリクエストから必要なものだけを読み取ります。
 
-- `Show` finds the [post that the route's path names](models.md#finding-a-model-from-a-route) (like post 42 for `/posts/42`). If the route uses `{article}` instead of `{post}`, pass the name explicitly: `model.FromRoute[models.Post](r, "article")`. If no post has that ID, `web.Fail` responds with a `404` page.
-- `Store` [validates](validation.md) the form's input into a `NewPost`. If the input is invalid, `web.Fail` sends the user back to the form with the errors. Otherwise, `Store` creates the post and redirects to the new post's page.
+- `Show`は[ルートのパスが示す投稿](models.md#finding-a-model-from-a-route)を見つけます（`/posts/42`なら投稿42など）。ルートが`{post}`ではなく`{article}`を使う場合は、名前を明示的に渡します: `model.FromRoute[models.Post](r, "article")`。そのIDの投稿が存在しない場合、`web.Fail`は`404`ページで応答します。
+- `Store`はフォームの入力を`NewPost`に[バリデーション](validation.md)します。入力が無効な場合、`web.Fail`はエラーを付けてユーザーをフォームへ送り返します。そうでなければ、`Store`は投稿を作成し、新しい投稿のページへリダイレクトします。
 
-When a handler gets an error back (from a failed database query, for example), it returns `web.Fail(err)`. Laravel [renders](errors.md) the error as a response (like an error page) and reports it when it's a server error. If a handler needs to answer with a status of its own, like a `403` for a user who may not see a post, it returns `web.Abort(http.StatusForbidden)`. To learn more, check out the error handling guide's section on [HTTP errors](errors.md#http-errors).
+ハンドラが（データベースクエリの失敗などから）エラーを受け取った場合、`web.Fail(err)`を返します。Laravelはそのエラーを（エラーページのように）レスポンスとして[レンダ](errors.md)し、サーバエラーの場合は報告します。ハンドラが独自のステータスで応答する必要がある場合、たとえば投稿を閲覧できないユーザーに`403`を返す場合は、`web.Abort(http.StatusForbidden)`を返します。詳しくは、エラー処理ガイドの[HTTPエラー](errors.md#http-errors)のセクションを参照してください。
 
 <a name="handlers-and-routes"></a>
-### Handlers and routes
+### ハンドラとルート
 
-Once you've written a handler, point a route at it in a route file like `routes/web.go`. When a request matches the route's path, Laravel reads the request's body and calls the handler:
+ハンドラを書いたら、`routes/web.go`のようなルートファイルでそのハンドラにルートを指し示します。リクエストがルートのパスに一致すると、Laravelはリクエストのボディを読み取り、ハンドラを呼び出します。
 
 ```go
 package routes
@@ -108,13 +108,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 }
 ```
 
-A route's name lets the rest of your application link to it without repeating its path. For example, `urls.Route(r, "posts.show", &post)` returns the post's URL (`http://example.com/posts/42`).
+ルートの名前を使うと、アプリケーションの他の部分からそのパスを繰り返さずにルートへリンクできます。たとえば、`urls.Route(r, "posts.show", &post)`は投稿のURL（`http://example.com/posts/42`）を返します。
 
-Since `posts.show` has only one parameter, you may omit the parameter name. To name it explicitly, use `urls.Route(r, "posts.show", "post", &post)` or `web.RedirectRoute("posts.show", "post", &post)`.
+`posts.show`にはパラメータが1つしかないので、パラメータ名を省略できます。明示的に名付けるには、`urls.Route(r, "posts.show", "post", &post)`または`web.RedirectRoute("posts.show", "post", &post)`を使います。
 
-For a route with several parameters, Laravel can match each model to its parameter by name. For example, you may link to `/users/{user}/posts/{post}` with `urls.Route(r, "users.posts.show", &user, &post)`. To learn how to name multiple parameters explicitly, check out the routing guide's section on [named routes](routing.md#named-routes).
+パラメータが複数あるルートでは、Laravelは各モデルを名前でそのパラメータに対応付けられます。たとえば、`urls.Route(r, "users.posts.show", &user, &post)`で`/users/{user}/posts/{post}`へリンクできます。複数のパラメータを明示的に名付ける方法は、ルーティングガイドの[名前付きルート](routing.md#named-routes)のセクションを確認してください。
 
-Some handlers should only run for certain users, like a handler that creates posts and should only be reachable when logged in. To check the request before the handler runs, attach a [middleware](middleware.md#assigning-middleware-to-routes) to the handler's route. For example, `auth.Authenticate` redirects guests to your login page:
+ハンドラの中には特定のユーザーだけに対して実行すべきものもあります。たとえば投稿を作成するハンドラは、ログインしているときだけ到達可能であるべきです。ハンドラが実行される前にリクエストを確認するには、ハンドラのルートに[ミドルウェア](middleware.md#assigning-middleware-to-routes)を割り当てます。たとえば、`auth.Authenticate`はゲストをログインページへリダイレクトします。
 
 ```go
 import "go.laravel.com/auth"
@@ -122,26 +122,26 @@ import "go.laravel.com/auth"
 route.Post("/posts", posts.Store).Name("posts.store").Middleware(auth.Authenticate{})
 ```
 
-Many packages hold the same set of handlers: `Index`, `Create`, `Store`, `Show`, `Edit`, `Update`, and `Destroy`, which list, create, show, change, and delete a model. Rather than register a route for each of them, you may register them all at once with `route.Resource`. To learn more, check out the routing guide's section on [resource routes](routing.md#resource-routes).
+多くのパッケージは同じハンドラ一式を持ちます: `Index`、`Create`、`Store`、`Show`、`Edit`、`Update`、`Destroy`で、モデルの一覧表示、作成、表示、変更、削除を行います。それぞれにルートを登録する代わりに、`route.Resource`でそれらを一度にすべて登録できます。詳しくは、ルーティングガイドの[リソースルート](routing.md#resource-routes)のセクションを確認してください。
 
 <a name="reading-the-request"></a>
-## Reading the request
+## リクエストの読み取り
 
-Every handler has the same signature, `func(r *web.Request) *web.Response`, and reads what it needs from `r`. The request embeds Go's `*http.Request`, so `r.Header`, `r.URL`, and `r.PathValue` are the standard ones you already know. The request is also a [context](context.md), so pass `r` to anything that waits, like a database query. Then the query stops [when the request ends](context.md#when-a-request-ends), for example when the visitor closes the page.
+すべてのハンドラは同じシグネチャ`func(r *web.Request) *web.Response`を持ち、`r`から必要なものを読み取ります。リクエストはGoの`*http.Request`を埋め込んでいるので、`r.Header`、`r.URL`、`r.PathValue`はすでに知っている標準のものです。リクエストはまた[コンテキスト](context.md)でもあるので、データベースクエリのように待機するものには`r`を渡します。そうすればクエリは[リクエストが終了するとき](context.md#when-a-request-ends)（たとえば訪問者がページを閉じたとき）に停止します。
 
-These are the calls handlers make most often:
+ハンドラが最もよく行う呼び出しは次のとおりです。
 
-| Call | What it returns |
+| 呼び出し | 戻り値 |
 | --- | --- |
-| `model.FromRoute[models.Post](r)` | The model that the [route parameter](models.md#finding-a-model-from-a-route) names, or an error that responds with a `404`. |
-| `r.User[models.User]()` | The [logged-in user](authentication.md#retrieving-the-logged-in-user), or nil for a guest. |
-| `r.Validate[NewPost]()` | The request's body input, [validated](validation.md) into your struct. |
-| `r.Query[PostFilters]()` | The request's [query string](requests.md#query-string-input), parsed into your struct. |
-| `r.PathValue("post")` | A [route parameter](routing.md#route-parameters), as a string. |
-| `r.Session()` | The request's [session](session.md), on routes in the `web` group. |
-| `services.From(r)` | Your application's [services](#handlers-with-dependencies). |
+| `model.FromRoute[models.Post](r)` | [ルートパラメータ](models.md#finding-a-model-from-a-route)が示すモデル、または`404`で応答するエラー。 |
+| `r.User[models.User]()` | [ログイン中のユーザー](authentication.md#retrieving-the-logged-in-user)、またはゲストの場合はnil。 |
+| `r.Validate[NewPost]()` | リクエストのボディ入力で、構造体へ[バリデーション](validation.md)されたもの。 |
+| `r.Query[PostFilters]()` | リクエストの[クエリ文字列](requests.md#query-string-input)で、構造体へパースされたもの。 |
+| `r.PathValue("post")` | [ルートパラメータ](routing.md#route-parameters)を文字列として返す。 |
+| `r.Session()` | リクエストの[セッション](session.md)。`web`グループのルートで使います。 |
+| `services.From(r)` | アプリケーションの[サービス](#handlers-with-dependencies)。 |
 
-Laravel reads the request's body before your handler runs, so a body that's malformed or too large fails before your code sees it. A handler may then read the user, the route's model, and the input in any order, and as often as it likes. For example, this handler, on a route behind `auth.Authenticate`, updates the logged-in user's profile from a validated form, then sends them back to the page they came from:
+Laravelはハンドラが実行される前にリクエストのボディを読むので、ボディが不正な形式や大きすぎる場合はコードが見る前に失敗します。その後、ハンドラはユーザー、ルートのモデル、入力を任意の順序で何度でも読めます。たとえば、このハンドラは`auth.Authenticate`の後ろにあるルート上で、バリデーション済みのフォームからログイン中のユーザーのプロフィールを更新し、その後ユーザーを元のページへ送り返します。
 
 ```go
 package profile
@@ -182,12 +182,12 @@ func Update(r *web.Request) *web.Response {
 }
 ```
 
-Because the request embeds `*http.Request`, you may also call its standard methods like `r.FormValue`. However, prefer `r.Validate` and the input methods above to `r.FormValue` and to decoding `r.Body` yourself. The standard methods return an empty value or an error your handler must turn into a response, so a user with invalid input never sees what went wrong. With `r.Validate`, a form gets its errors back after a redirect, and a JSON client gets them as JSON.
+リクエストは`*http.Request`を埋め込んでいるので、`r.FormValue`のような標準メソッドも呼び出せます。ただし、`r.FormValue`や自分で`r.Body`をデコードするより、`r.Validate`と上記の入力メソッドを優先してください。標準メソッドは空の値か、ハンドラがレスポンスに変えなければならないエラーを返すので、入力が無効なユーザーは何が問題だったかを目にすることがありません。`r.Validate`を使えば、フォームはリダイレクト後にエラーを受け取り、JSONクライアントはエラーをJSONとして受け取ります。
 
 <a name="handlers-with-dependencies"></a>
-## Handlers with dependencies
+## 依存関係のあるハンドラ
 
-Many handlers need something that lives longer than a request, such as a payment provider's client or a search index. These are your application's [services](services.md). Laravel builds them from [your settings](configuration.md#your-own-settings) when your application starts, and a handler reaches them with `services.From(r)`. For example, this handler lists the user's invoices from your billing service:
+多くのハンドラは、決済プロバイダのクライアントや検索インデックスのように、リクエストより長く生きるものが必要です。これらがアプリケーションの[サービス](services.md)です。Laravelはアプリケーションの起動時に[設定](configuration.md#your-own-settings)からそれらを構築し、ハンドラは`services.From(r)`でそれらに到達します。たとえば、このハンドラは請求サービスのユーザーの請求書を一覧表示します。
 
 ```go
 package invoices
@@ -208,16 +208,16 @@ func Index(r *web.Request) *web.Response {
 }
 ```
 
-Middleware call `services.From(r)` too, on the request they receive. Functions below your handlers take a `ctx context.Context` and call `services.From(ctx)`, so they work from a job or a command too. A package's services come from the package instead (`inspire.From(r)`, for example). To learn more, check out the packages guide's section on [services](packages.md#services).
+ミドルウェアも、受け取るリクエスト上で`services.From(r)`を呼び出します。ハンドラの下にある関数は`ctx context.Context`を受け取り、`services.From(ctx)`を呼び出すので、ジョブやコマンドからも動作します。パッケージのサービスは代わりにパッケージから取得します（たとえば`inspire.From(r)`）。詳しくは、パッケージガイドの[サービス](packages.md#services)のセクションを確認してください。
 
-In a test, you may replace one service with a fake, like a billing client that never charges a card. Each application your tests build has its own services, so you have nothing to swap back afterward. To learn how, check out the testing guide's section on [replacing dependencies](testing.md#replacing-dependencies).
+テストでは、1つのサービスを偽物に置き換えられます。たとえばカードを決済しない請求クライアントです。テストが構築する各アプリケーションは独自のサービスを持つので、後から戻す必要はありません。方法は、テストガイドの[依存関係の置き換え](testing.md#replacing-dependencies)のセクションを確認してください。
 
-A value that belongs to a single request (like the logged-in user) isn't a service. The request's context carries it instead. If you'd like a middleware to add a value of your own, such as the team that a subdomain names, check out the context guide's section on [adding values of your own](context.md#adding-values-of-your-own).
+1つのリクエストに属する値（ログイン中のユーザーなど）はサービスではありません。代わりにリクエストのコンテキストが運びます。サブドメインが示すチームのように、ミドルウェアで独自の値を追加したい場合は、コンテキストガイドの[独自の値の追加](context.md#adding-values-of-your-own)のセクションを確認してください。
 
 <a name="standard-handlers"></a>
-## Standard handlers
+## 標準ハンドラ
 
-Much of Go's ecosystem is written for `net/http`, and many libraries give you an `http.Handler`, such as a Prometheus metrics endpoint or a reverse proxy. To serve one from your application, mount it with `route.Handle`. The handler then answers every method on its path:
+Goのエコシステムの多くは`net/http`向けに書かれており、多くのライブラリはPrometheusメトリクスエンドポイントやリバースプロキシのような`http.Handler`を提供します。アプリケーションからそれを提供するには、`route.Handle`でマウントします。ハンドラはそのパスのすべてのメソッドに応答します。
 
 ```go
 import (
@@ -232,14 +232,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 }
 ```
 
-The route still runs its middleware, so you may put a standard handler behind `auth.Authenticate`. Laravel leaves the request's body unread, so the standard handler can read the body itself.
+ルートは引き続きミドルウェアを実行するので、標準ハンドラを`auth.Authenticate`の後ろに置けます。Laravelはリクエストのボディを読まずに残すので、標準ハンドラは自分でボディを読めます。
 
-To mount a standard handler for one method, start the pattern with the method, as you would for an `http.ServeMux`. For example, a payment provider's library might give you a `webhook` handler for its `POST` requests:
+標準ハンドラを1つのメソッドにマウントするには、`http.ServeMux`と同様にパターンをメソッドで始めます。たとえば、決済プロバイダのライブラリがその`POST`リクエスト用の`webhook`ハンドラを提供することがあります。
 
 ```go
 route.Handle("POST /webhooks/stripe", webhook)
 ```
 
-Use `route.Handle` rather than `route.Post` for a standard handler, because a `route.Post` route reads a form's body before its handler runs. If you'd like to use standard middleware too, check out the middleware guide's section on [standard middleware](middleware.md#standard-middleware).
+標準ハンドラには`route.Post`ではなく`route.Handle`を使ってください。`route.Post`のルートはハンドラが実行される前にフォームのボディを読むからです。標準ミドルウェアも使いたい場合は、ミドルウェアガイドの[標準ミドルウェア](middleware.md#standard-middleware)のセクションを確認してください。
 
-Your application is itself an `http.Handler`. So you may serve the value that `laravel.New` returns with your own `http.Server`, or mount your application inside a larger program.
+アプリケーション自体が`http.Handler`です。そうなので、`laravel.New`が返す値を独自の`http.Server`で提供でき、アプリケーションをより大きなプログラムの中にマウントできます。

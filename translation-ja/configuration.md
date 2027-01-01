@@ -1,37 +1,37 @@
-# Configuration
+# 設定
 
-- [Introduction](#introduction)
-- [Environment configuration](#environment-configuration)
-    - [Determining the current environment](#determining-the-current-environment)
-    - [The built-in settings](#the-built-in-settings)
-- [Changing Laravel's configuration](#changing-laravels-configuration)
-    - [Reading environment variables](#reading-environment-variables)
-    - [Accessing configuration values](#accessing-configuration-values)
-- [Your own settings](#your-own-settings)
-- [Debug mode](#debug-mode)
-- [The base path](#the-base-path)
-- [Configuration in tests](#configuration-in-tests)
+- [イントロダクション](#introduction)
+- [環境設定](#environment-configuration)
+    - [現在の環境の判定](#determining-the-current-environment)
+    - [組み込み設定](#the-built-in-settings)
+- [Laravelの設定を変更する](#changing-laravels-configuration)
+    - [環境変数の読み取り](#reading-environment-variables)
+    - [設定値へのアクセス](#accessing-configuration-values)
+- [独自の設定](#your-own-settings)
+- [デバッグモード](#debug-mode)
+- [ベースパス](#the-base-path)
+- [テストでの設定](#configuration-in-tests)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Your application needs settings that differ between your machine and your servers, such as your database credentials, your mail server, and the keys for the services you call. Laravel reads most of these settings from environment variables, so you rarely need to write any configuration code.
+アプリケーションには、マシンとサーバで異なる設定が必要です。データベースの認証情報、メールサーバ、呼び出すサービスのキーなどです。Laravelはこれらの設定のほとんどを環境変数から読み取るため、設定コードを書く必要はほとんどありません。
 
-When a setting needs more than a variable (like a second database connection), you change it in a `Configure` function of your own. Laravel gives your code its settings as a typed `config.Config` struct, so a misspelled setting fails to compile instead of quietly reading an empty value.
+設定に変数以上のものが必要な場合（2つ目のデータベース接続など）、独自の`Configure`関数で変更します。Laravelはコードに設定を型付きの`config.Config`構造体として渡すので、設定名のスペルミスは空の値を静かに読み取るのではなくコンパイルエラーになります。
 
 <a name="environment-configuration"></a>
-## Environment configuration
+## 環境設定
 
-It's often helpful to have different settings depending on where your application runs. For example, you may use the memory cache on your machine and Redis in production.
+アプリケーションを実行する場所に応じて異なる設定を使えると便利なことがよくあります。たとえば、マシンではメモリキャッシュを使用し、本番環境ではRedisを使用できます。
 
-Laravel reads your environment variables from the `.env` file in your application's root directory. A new application includes a `.env.example` file with the most common variables, and the installer copies it to `.env` for you. If you work with a team, keep `.env.example` up to date with placeholder values, so everyone can see which variables the application needs.
+Laravelはアプリケーションのルートディレクトリにある`.env`ファイルから環境変数を読み取ります。新規アプリケーションには最も一般的な変数を含む`.env.example`ファイルが含まれ、インストーラがそれを`.env`にコピーします。チームで作業する場合は、プレースホルダの値で`.env.example`を最新の状態に保ち、アプリケーションが必要とする変数を誰もが確認できるようにしてください。
 
-Variables set by your server or process manager take precedence over `.env`, so in production you may set them there instead. When your application starts, Laravel also copies the `.env` file's variables into the process's environment, so a library that calls `os.Getenv` (like a payment provider's SDK) sees them too.
+サーバやプロセスマネージャが設定する変数は`.env`より優先されるため、本番環境では代わりにそちらで設定できます。アプリケーションの起動時、Laravelは`.env`ファイルの変数をプロセスの環境にもコピーするため、`os.Getenv`を呼び出すライブラリ（決済プロバイダのSDKなど）もそれらを参照できます。
 
 > [!WARNING]
-> Your `.env` file holds secrets like your encryption key and database password, so don't commit it to source control.
+> `.env`ファイルには暗号化キーやデータベースのパスワードなどの機密情報が含まれているため、ソース管理にコミットしないでください。
 
-Wrap a value that contains spaces in double quotes. A value may refer to another variable as `${NAME}`. If a value contains a `$` (like a password), place it in single quotes to keep it as written:
+スペースを含む値は二重引用符で囲みます。値は`${NAME}`のように別の変数を参照できます。値に`$`（たとえばパスワード）が含まれる場合は、書かれたままにするために単一引用符で囲みます。
 
 ```ini
 APP_NAME="My Application"
@@ -40,70 +40,70 @@ DATABASE_URL='postgres://app:s3cr$t@127.0.0.1/app'
 ```
 
 <a name="determining-the-current-environment"></a>
-### Determining the current environment
+### 現在の環境の判定
 
-The `APP_ENV` variable names the environment your application runs in. Set it to `local` on your machine and `production` on your servers. When `APP_ENV` isn't set, your application runs as `production`.
+`APP_ENV`変数は、アプリケーションを実行する環境の名前を指定します。マシンでは`local`、サーバでは`production`に設定します。`APP_ENV`が設定されていない場合、アプリケーションは`production`として実行されます。
 
-Laravel is more careful in production. For example:
+Laravelは本番環境ではより慎重に動作します。たとえば。
 
-- Commands that can destroy data, like [`migrate`](migrations.md#running-migrations-in-production), ask you to confirm before they run.
-- Laravel [only answers requests](middleware.md#trusting-hosts) for the host in your `APP_URL` and its subdomains.
+- データを破壊する可能性がある[`migrate`](migrations.md#running-migrations-in-production)のようなコマンドは、実行前に確認を求めます。
+- Laravelは`APP_URL`のホストとそのサブドメインからの[リクエストにのみ応答します](middleware.md#trusting-hosts)。
 
-You may also [run scheduled tasks](scheduling.md#additional-constraints) only in certain environments. Your tests always run in the `testing` environment.
+また、特定の環境でのみ[スケジュールされたタスクを実行する](scheduling.md#additional-constraints)こともできます。テストは常に`testing`環境で実行されます。
 
-You may check the environment anywhere your code has a context, like a handler. The `config` package has constants for `local`, `testing`, `staging`, and `production`:
+環境は、ハンドラなど、コードがコンテキストを持てる場所ならどこでも確認できます。`config`パッケージには`local`、`testing`、`staging`、`production`の定数があります。
 
 ```go
 env := config.From(r).App.Env
 
 if env == config.Local {
-	// The environment is local...
+	// 環境はlocal
 }
 
 if env == config.Local || env == config.Staging {
-	// The environment is either local or staging...
+	// 環境はlocalまたはstaging
 }
 ```
 
 <a name="the-built-in-settings"></a>
-### The built-in settings
+### 組み込み設定
 
-Each part of the framework has a section of `config.Config`, and each of its fields reads an environment variable. These are the settings most applications change:
+フレームワークの各部分には`config.Config`のセクションがあり、その各フィールドは環境変数を読み取ります。ほとんどのアプリケーションが変更する設定は次のとおりです。
 
-| Field | Variable | Default | What it sets |
+| フィールド | 変数 | デフォルト | 設定内容 |
 | --- | --- | --- | --- |
-| `App.Name` | `APP_NAME` | `Laravel` | Your application's name. |
-| `App.Env` | `APP_ENV` | `production` | The [environment](#determining-the-current-environment) your application runs in. |
-| `App.Debug` | `APP_DEBUG` | `false` | Whether error pages show [details](#debug-mode). |
-| `App.URL` | `APP_URL` | `http://localhost` | The URL your application is served at. |
-| `App.Key` | `APP_KEY` | none | The [encryption key](encryption.md#configuration). |
-| `Server.Host` | `SERVER_HOST` | `127.0.0.1` | The address the server listens on. |
-| `Server.Port` | `SERVER_PORT` | `8000` | The port the server listens on. |
-| `Database.URL` | `DATABASE_URL` | none | The [database](database.md#configuration) to connect to. |
-| `Database.WriteURL` | `DB_WRITE_URL` | `DATABASE_URL` | The database that writes and transactions use when the connection has [read replicas](database.md#read-and-write-connections). |
-| `Database.ReadHosts` | `DB_READ_HOSTS` | none | The [read replicas](database.md#read-and-write-connections), as hosts or full URLs separated by commas. |
-| `Database.Sticky` | `DB_STICKY` | `config.StickyAfterWrites` | Whether reads after a write use the primary [for the rest of the request](database.md#read-and-write-connections). Setting `DB_STICKY` to `false` sets it to `config.NeverSticky`. |
-| `Session.Driver` | `SESSION_DRIVER` | `cookie` | Where [session](session.md#configuration) data is kept. |
-| `Session.Lifetime` | `SESSION_LIFETIME` | `120` minutes | How long an idle session lasts. |
-| `Cache.Store` | `CACHE_STORE` | `memory` | Where the [cache](cache.md#configuration) keeps its values. |
-| `Cache.Connection` | `DB_CACHE_CONNECTION` | The default database | The [`database` cache store](cache.md#the-database-store)'s connection, one of [`cfg.Database.Connections`](database.md#using-more-than-one-database). |
-| `Cache.LockConnection` | `DB_CACHE_LOCK_CONNECTION` | `Cache.Connection` | The connection for the `database` cache store's [locks](cache.md#atomic-locks). |
-| `Filesystems.Default` | `FILESYSTEM_DISK` | `local` | The default [storage disk](filesystem.md#configuration). |
-| `Log.Level` | `LOG_LEVEL` | `info` | The lowest [log level](logging.md#log-levels) that Laravel writes. |
-| `Log.Channels` | `LOG_CHANNEL` | `stderr` | Where Laravel writes [log lines](logging.md#channels): `stderr`, `stdout`, `daily`, or a comma-separated list of them. |
-| `Mail.Mailer` | `MAIL_MAILER` | `log` | The [mailer](mail.md#mailers) that sends your email. |
-| `Queue.Default` | `QUEUE_CONNECTION` | `database` when `DATABASE_URL` is set, otherwise `sync` | The connection that Laravel pushes [jobs](queues.md#connections-and-queues) to. |
-| `Redis.Connections["default"]` | `REDIS_URL` | `redis://127.0.0.1:6379` | The [Redis connection](redis.md#configuration) that your code, sessions, and queues use. |
-| `Inertia.SSR` | `INERTIA_SSR` | `false` | Whether Inertia pages [render on the server](inertia.md#server-side-rendering) first. |
+| `App.Name` | `APP_NAME` | `Laravel` | アプリケーションの名前。 |
+| `App.Env` | `APP_ENV` | `production` | アプリケーションが実行される[環境](#determining-the-current-environment)。 |
+| `App.Debug` | `APP_DEBUG` | `false` | エラーページが[詳細](#debug-mode)を表示するかどうか。 |
+| `App.URL` | `APP_URL` | `http://localhost` | アプリケーションが提供されるURL。 |
+| `App.Key` | `APP_KEY` | なし | [暗号化キー](encryption.md#configuration)。 |
+| `Server.Host` | `SERVER_HOST` | `127.0.0.1` | サーバが待ち受けるアドレス。 |
+| `Server.Port` | `SERVER_PORT` | `8000` | サーバが待ち受けるポート。 |
+| `Database.URL` | `DATABASE_URL` | なし | 接続する[データベース](database.md#configuration)。 |
+| `Database.WriteURL` | `DB_WRITE_URL` | `DATABASE_URL` | 接続に[リードレプリカ](database.md#read-and-write-connections)がある場合に、書き込みとトランザクションが使用するデータベース。 |
+| `Database.ReadHosts` | `DB_READ_HOSTS` | なし | [リードレプリカ](database.md#read-and-write-connections)。カンマ区切りのホストまたは完全なURL。 |
+| `Database.Sticky` | `DB_STICKY` | `config.StickyAfterWrites` | 書き込み後の読み取りが[リクエストの残りの間](database.md#read-and-write-connections)プライマリを使用するかどうか。`DB_STICKY`を`false`に設定すると`config.NeverSticky`になります。 |
+| `Session.Driver` | `SESSION_DRIVER` | `cookie` | [セッション](session.md#configuration)データが保存される場所。 |
+| `Session.Lifetime` | `SESSION_LIFETIME` | `120` 分 | アイドルセッションの持続時間。 |
+| `Cache.Store` | `CACHE_STORE` | `memory` | [キャッシュ](cache.md#configuration)が値を保持する場所。 |
+| `Cache.Connection` | `DB_CACHE_CONNECTION` | デフォルトのデータベース | [`database`キャッシュストア](cache.md#the-database-store)の接続。[`cfg.Database.Connections`](database.md#using-more-than-one-database)のいずれか。 |
+| `Cache.LockConnection` | `DB_CACHE_LOCK_CONNECTION` | `Cache.Connection` | `database`キャッシュストアの[ロック](cache.md#atomic-locks)の接続。 |
+| `Filesystems.Default` | `FILESYSTEM_DISK` | `local` | デフォルトの[ストレージディスク](filesystem.md#configuration)。 |
+| `Log.Level` | `LOG_LEVEL` | `info` | Laravelが書き込む最小の[ログレベル](logging.md#log-levels)。 |
+| `Log.Channels` | `LOG_CHANNEL` | `stderr` | Laravelが[ログ行](logging.md#channels)を書き込む場所: `stderr`、`stdout`、`daily`、またはそれらのカンマ区切りリスト。 |
+| `Mail.Mailer` | `MAIL_MAILER` | `log` | メールを送信する[メーラ](mail.md#mailers)。 |
+| `Queue.Default` | `QUEUE_CONNECTION` | `DATABASE_URL`が設定されている場合は`database`、それ以外は`sync` | Laravelが[ジョブ](queues.md#connections-and-queues)をプッシュする接続。 |
+| `Redis.Connections["default"]` | `REDIS_URL` | `redis://127.0.0.1:6379` | コード、セッション、キューが使用する[Redis接続](redis.md#configuration)。 |
+| `Inertia.SSR` | `INERTIA_SSR` | `false` | Inertiaページが最初に[サーバでレンダ](inertia.md#server-side-rendering)するかどうか。 |
 
-The `config` package's documentation lists every field with the variable it reads, and each feature's guide covers its own settings.
+`config`パッケージのドキュメントには、読み取る変数とともにすべてのフィールドが記載されており、各機能のガイドが独自の設定を扱っています。
 
 <a name="changing-laravels-configuration"></a>
-## Changing Laravel's configuration
+## Laravelの設定を変更する
 
-Environment variables cover most settings, but some need code, like a second database connection or a storage disk of your own. For those, give your options a `Configure` function in `bootstrap/app.go`. Laravel calls the function with the configuration it built from your environment, and the function changes only the fields it needs.
+環境変数はほとんどの設定をカバーしますが、2つ目のデータベース接続や独自のストレージディスクなど、コードが必要な設定もあります。その場合は`bootstrap/app.go`のオプションに`Configure`関数を指定します。Laravelは環境から構築した設定でその関数を呼び出し、関数は必要なフィールドだけを変更します。
 
-For example, to add a second database connection for a reporting database, add the connection to `cfg.Database.Connections`:
+たとえば、レポート用データベースの2つ目の接続を追加するには、`cfg.Database.Connections`に接続を追加します。
 
 ```go
 // bootstrap/app.go
@@ -117,7 +117,7 @@ import (
 func Options() laravel.Options {
 	return laravel.Options{
 		Configure: configure,
-		// ...
+		// …
 	}
 }
 
@@ -128,14 +128,14 @@ func configure(cfg *config.Config, env *config.Env) {
 }
 ```
 
-By the time `configure` runs, `cfg` already holds your default connection from `DATABASE_URL`, along with every other setting your environment sets. The [database guide](database.md#using-more-than-one-database) covers connections in detail.
+`configure`が実行される時点で、`cfg`にはすでに`DATABASE_URL`からのデフォルト接続と、環境が設定するその他すべての設定が含まれています。[データベースガイド](database.md#using-more-than-one-database)が接続を詳しく説明しています。
 
-Laravel runs `configure` in your tests too, on the [test configuration](#configuration-in-tests), so your tests have the same connections and disks as your application.
+Laravelはテストでも[テスト設定](#configuration-in-tests)に対して`configure`を実行するので、テストはアプリケーションと同じ接続とディスクを持ちます。
 
 <a name="reading-environment-variables"></a>
-### Reading environment variables
+### 環境変数の読み取り
 
-The `configure` function reads variables through its `env` argument. If a variable is missing or empty (`SESSION_DOMAIN=`), `String` returns `""`, `Int` returns `0`, and `Bool` returns `false`:
+`configure`関数は`env`引数を通じて変数を読み取ります。変数が存在しないか空（`SESSION_DOMAIN=`）の場合、`String`は`""`を返し、`Int`は`0`を返し、`Bool`は`false`を返します。
 
 ```go
 domain := env.String("SESSION_DOMAIN")
@@ -143,7 +143,7 @@ retries := env.Int("IMPORT_RETRIES")
 debug := env.Bool("APP_DEBUG")
 ```
 
-You may pass a different default as the second argument:
+2番目の引数として別のデフォルトを渡せます。
 
 ```go
 name := env.String("APP_NAME", "Laravel")
@@ -151,20 +151,20 @@ lifetime := env.Int("SESSION_LIFETIME", 120)
 secure := env.Bool("SESSION_SECURE_COOKIE", true)
 ```
 
-Use `Require` for a variable your application can't start without. If it's missing, Laravel reports it alongside any other invalid variables at startup. To read a comma-separated value as a slice of strings, use `List`:
+アプリケーションの起動に必須の変数には`Require`を使用します。変数が存在しない場合、Laravelは起動時に他の無効な変数とともにそれを報告します。カンマ区切り値を文字列のスライスとして読み取るには`List`を使用します。
 
 ```go
 key := env.Require("STRIPE_KEY")
 roles := env.List("ADMIN_ROLES") // ADMIN_ROLES=admin,editor gives ["admin", "editor"]
 ```
 
-For a setting with a type of its own, such as a length of time, `env.Value` takes a function that parses the variable's text:
+独自の型を持つ設定（時間の長さなど）では、`env.Value`は変数のテキストを解析する関数を受け取ります。
 
 ```go
 timeout := env.Value("REPORTING_TIMEOUT", 10*time.Second, time.ParseDuration)
 ```
 
-When a variable has a value that doesn't make sense (like `APP_DEBUG=maybe`), your application refuses to start and lists every problem, including those in the variables your own code reads:
+変数に意味のない値（`APP_DEBUG=maybe`など）がある場合、アプリケーションは起動を拒否し、独自コードが読み取る変数内の問題も含め、すべての問題を列挙します。
 
 ```text
 config: APP_DEBUG is set to "maybe", which isn't true or false
@@ -172,9 +172,9 @@ config: SERVER_PORT is set to "http", which isn't a port from 1 to 65535
 ```
 
 <a name="accessing-configuration-values"></a>
-### Accessing configuration values
+### 設定値へのアクセス
 
-You may read your configuration anywhere in your application (handlers, middleware, jobs, or commands) by calling `config.From` with the [context](context.md) your code receives. Each part of the framework has its own section (`App`, `Session`, `Mail`, and so on), and each setting is a field on it. In a handler, pass the request:
+アプリケーションのどこでも（ハンドラ、ミドルウェア、ジョブ、コマンド）、コードが受け取る[コンテキスト](context.md)を`config.From`に渡して設定を読み取れます。フレームワークの各部分には独自のセクション（`App`、`Session`、`Mail`など）があり、各設定はそのフィールドです。ハンドラではリクエストを渡します。
 
 ```go
 package welcome
@@ -189,9 +189,9 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-Settings you add for your own application, like your Stripe key, live on your application's services instead, as [your own settings](#your-own-settings) describes.
+独自のアプリケーション用に追加する設定（Stripeキーなど）は、[独自の設定](#your-own-settings)で説明するように、代わりにアプリケーションのサービスにあります。
 
-The functions that register your [routes](routing.md) and [customize your middleware](middleware.md#customizing-the-defaults) are the exception. They run while Laravel builds your application, before any request arrives, so they have no context to pass to `config.From`. Instead, they receive the configuration as their second argument. The configuration is complete by then, so a routes function may use it to decide what to register, for example a route you only want on your machine:
+[ルート](routing.md)を登録する関数や[ミドルウェアをカスタマイズする](middleware.md#customizing-the-defaults)関数は例外です。それらはリクエストが到着する前にLaravelがアプリケーションを構築する間に実行されるため、`config.From`に渡すコンテキストがありません。代わりに、第2引数として設定を受け取ります。その時点で設定は完成しているので、ルート関数は登録内容を決めるためにそれを使えます。たとえば、マシンでのみ必要なルートなどです。
 
 ```go
 // routes/web.go
@@ -204,14 +204,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 }
 ```
 
-Every request shares the same `config.Config`, so treat it as read-only once your application is built. A handler that changed a field would change the setting for every other request too.
+すべてのリクエストは同じ`config.Config`を共有するため、アプリケーションが構築された後は読み取り専用として扱ってください。フィールドを変更するハンドラは、他のすべてのリクエストの設定も変更してしまいます。
 
 <a name="your-own-settings"></a>
-## Your own settings
+## 独自の設定
 
-When your application calls a third-party service like Stripe, it needs the service's key, and perhaps settings of its own, such as how long to wait for a response. Read those settings from the same environment Laravel reads, so they come from `.env` on your machine and from the process's environment on your servers.
+Stripeなどのサードパーティサービスを呼び出す場合、アプリケーションにはサービスのキーが必要であり、レスポンスを待つ時間のような独自の設定も必要になることがあります。それらの設定はLaravelが読み取る同じ環境から読み取るようにすると、マシンでは`.env`から、サーバではプロセスの環境から取得できます。
 
-Laravel passes that environment to `services.New`, the function in `services/services.go` that builds your application's [services](services.md). Read each setting where you build the service that uses it. For a few settings without a dedicated client, you may define a small struct directly in `services/services.go`, add a field to `Services`, and set it from the environment:
+Laravelはその環境を、アプリケーションの[サービス](services.md)を構築する`services/services.go`の関数である`services.New`に渡します。各設定は、それを使用するサービスを構築する場所で読み取ります。専用のクライアントがない少数の設定については、`services/services.go`に小さな構造体を直接定義し、`Services`にフィールドを追加して環境から設定できます。
 
 ```go
 // services/services.go
@@ -230,9 +230,9 @@ type Services struct {
 }
 
 type Stripe struct {
-	// Key is Stripe's secret key.
+	// KeyはStripeのシークレットキー
 	Key string
-	// Timeout is how long to wait for Stripe before giving up.
+	// Timeoutは諦める前にStripeを待つ時間
 	Timeout time.Duration
 }
 
@@ -250,11 +250,11 @@ func From(ctx context.Context) *Services {
 }
 ```
 
-New applications already have the `From` function, which returns your services from a context. The `env` argument has the same [methods](#reading-environment-variables) as `configure`'s. If a variable holds a value they can't read, for example `STRIPE_TIMEOUT=soon`, your application refuses to start and lists the problem. Once an integration grows into a full client of its own, move it to its own package and wire it in `services.New`, as the services guide's section on [organizing services as your application grows](services.md#organizing-services-as-your-application-grows) describes.
+新規アプリケーションにはすでに`From`関数があり、コンテキストからサービスを返します。`env`引数には`configure`のそれと同じ[メソッド](#reading-environment-variables)があります。変数に読み取れない値（`STRIPE_TIMEOUT=soon`など）が含まれている場合、アプリケーションは起動を拒否し、問題を列挙します。インテグレーションが独自の完全なクライアントに成長したら、独自のパッケージに移動し、[アプリケーションの成長に伴うサービスの整理](services.md#organizing-services-as-your-application-grows)に関するサービスガイドのセクションで説明するように`services.New`で接続します。
 
-The `Timeout` field shows how to read a length of time. Environment variables hold plain text, so `time.Second` says that `STRIPE_TIMEOUT=30` means 30 seconds. Without the variable, the timeout is 10 seconds. The field always holds a `time.Duration` that you may pass straight to the [HTTP client](http-client.md), as the handler below does.
+`Timeout`フィールドは時間の長さを読み取る方法を示します。環境変数はプレーンテキストなので、`time.Second`は`STRIPE_TIMEOUT=30`が30秒を意味すると述べています。変数がない場合、タイムアウトは10秒です。このフィールドは常に`time.Duration`を保持し、下のハンドラが行うように[HTTPクライアント](http-client.md)に直接渡せます。
 
-To use your settings in a handler, pass the request to `services.From`:
+ハンドラで設定を使用するには、リクエストを`services.From`に渡します。
 
 ```go
 package payments
@@ -284,27 +284,27 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-Elsewhere, like in a [job](queues.md#services-in-jobs) or a command, pass the `ctx` your code receives:
+その他の場所（[ジョブ](queues.md#services-in-jobs)やコマンドなど）では、コードが受け取る`ctx`を渡します。
 
 ```go
 key := services.From(ctx).Stripe.Key
 ```
 
 > [!NOTE]
-> Read a secret such as `STRIPE_KEY` with `env.String("STRIPE_KEY")` and return an error naming the variable when the code that needs it finds it empty. Laravel builds your services for every command, so failing in `services.New` would prevent `key:generate` from running on a fresh clone with no `.env` file yet.
+> `STRIPE_KEY`のようなシークレットは`env.String("STRIPE_KEY")`で読み取り、それが必要なコードが空を見つけたときは、変数名を明示したエラーを返してください。Laravelはすべてのコマンドのためにサービスを構築するため、`services.New`で失敗すると、まだ`.env`ファイルがない新しいクローンで`key:generate`を実行できなくなります。
 
 <a name="debug-mode"></a>
-## Debug mode
+## デバッグモード
 
-`APP_DEBUG` controls how much the user sees when something goes wrong. With debug mode on, a server error's [error page](errors.md#debug-mode) shows the error's message and type, and a panic's stack. With debug mode off, the page says only "Server Error". Debug mode also picks up changes to your views without a restart. Your application's `.env.example` turns debug mode on for local development.
+`APP_DEBUG`は問題が発生したときにユーザーがどれだけ見えるかを制御します。デバッグモードがオンの場合、サーバエラーの[エラーページ](errors.md#debug-mode)はエラーのメッセージと型を表示し、パニックの場合はスタックを表示します。デバッグモードがオフの場合、ページは「Server Error」とだけ表示します。デバッグモードは再起動なしでビューの変更も反映します。アプリケーションの`.env.example`はローカル開発のためにデバッグモードをオンにします。
 
 > [!WARNING]
-> Always set `APP_DEBUG` to `false` in production. Debug pages can show your users sensitive details about your application.
+> 本番環境では必ず`APP_DEBUG`を`false`に設定してください。デバッグページはアプリケーションに関する機密情報をユーザーに表示する可能性があります。
 
 <a name="the-base-path"></a>
-## The base path
+## ベースパス
 
-Your application keeps its files in the `public` and `storage` directories. To build a path to a file in one of them, use the `App` section's `StoragePath` and `PublicPath` methods, which join their arguments onto the directory:
+アプリケーションはファイルを`public`と`storage`ディレクトリに保持します。そのいずれかのディレクトリ内のファイルへのパスを構築するには、`App`セクションの`StoragePath`と`PublicPath`メソッドを使用します。これらは引数をディレクトリに連結します。
 
 ```go
 app := config.From(ctx).App
@@ -313,22 +313,22 @@ invoice := app.StoragePath("app", "invoices", "1234.pdf")
 logo := app.PublicPath("images", "logo.svg")
 ```
 
-Laravel looks for these directories in your application's base path, and resolves the relative paths you give to [`web.File` and `web.Download`](responses.md#files) against it too. While you develop, the base path is the directory that holds your `go.mod` file, whichever directory you run `laravel` or `go test` from. A deployed binary has no `go.mod` file beside it, so its base path is the directory you start it from.
+Laravelはこれらのディレクトリをアプリケーションのベースパスから探し、[`web.File`と`web.Download`](responses.md#files)に渡す相対パスもそこから解決します。開発中、ベースパスは`go.mod`ファイルを含むディレクトリで、`laravel`や`go test`をどのディレクトリから実行しても同じです。デプロイされたバイナリの隣には`go.mod`ファイルがないため、そのベースパスはバイナリを起動したディレクトリです。
 
-If a process manager starts your binary from somewhere else, set `APP_BASE_PATH` to the directory that holds `public` and `storage`:
+プロセスマネージャがバイナリを別の場所から起動する場合は、`APP_BASE_PATH`を`public`と`storage`を含むディレクトリに設定します。
 
 ```ini
 APP_BASE_PATH=/var/www/app
 ```
 
-You may set `APP_BASE_PATH` in your server's environment or in your `.env` file. Laravel still reads `.env` from the directory that holds `go.mod`, or from the directory you start a deployed binary in, rather than from the base path.
+`APP_BASE_PATH`はサーバの環境または`.env`ファイルで設定できます。Laravelは`.env`を、ベースパスではなく`go.mod`を含むディレクトリ、またはデプロイされたバイナリを起動したディレクトリから読み取ります。
 
 <a name="configuration-in-tests"></a>
-## Configuration in tests
+## テストでの設定
 
-Each test gets a configuration of its own, so changing a setting in one test never affects another. Tests read your `.env` file (or `.env.testing` when present) and apply the overrides in `tests/tests.go`. The [testing guide](testing.md#configuring-your-tests) lists the overrides new applications start with.
+各テストは独自の設定を取得するため、あるテストで設定を変更しても別のテストに影響しません。テストは`.env`ファイル（存在する場合は`.env.testing`）を読み取り、`tests/tests.go`のオーバーライドを適用します。[テストガイド](testing.md#configuring-your-tests)には、新規アプリケーションが最初から持つオーバーライドが記載されています。
 
-To change a variable for one test, pass `laraveltest.Env` to `tests.New`. It applies to both Laravel's settings and your [own settings](#your-own-settings). For example, this test checks that the welcome page shows the application's name:
+1つのテスト用に変数を変更するには、`laraveltest.Env`を`tests.New`に渡します。これはLaravelの設定と[独自の設定](#your-own-settings)の両方に適用されます。たとえば、次のテストはウェルカムページがアプリケーション名を表示することを確認します。
 
 ```go
 package feature_test
@@ -350,4 +350,4 @@ func TestTheWelcomePageShowsTheApplicationName(t *testing.T) {
 }
 ```
 
-`laraveltest.Env` changes only the variables you name. Every other setting keeps its value from `.env` and `tests/tests.go`.
+`laraveltest.Env`は指定した変数だけを変更します。他のすべての設定は`.env`と`tests/tests.go`の値を維持します。

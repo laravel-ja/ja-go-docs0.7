@@ -1,27 +1,27 @@
-# Authorization
+# 認可
 
-- [Introduction](#introduction)
-- [Writing policies](#writing-policies)
-    - [Policy responses](#denying-with-a-message)
-    - [Abilities without a record](#abilities-without-a-record)
-    - [Guests](#guests)
-    - [Allowing administrators everything](#allowing-administrators-everything)
-    - [Abilities that query the database](#abilities-that-query-the-database)
-- [Checking abilities](#checking-abilities)
-    - [Passing more arguments](#passing-more-arguments)
-    - [Authorizing a form](#authorizing-a-form)
-    - [Checking types other than users](#checking-types-other-than-users)
-- [Sharing abilities with the frontend](#sharing-abilities-with-the-frontend)
-    - [In views](#sharing-abilities-in-views)
-    - [With Inertia](#sharing-abilities-with-inertia)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [ポリシーの作成](#writing-policies)
+    - [ポリシーのレスポンス](#denying-with-a-message)
+    - [レコードのないアビリティ](#abilities-without-a-record)
+    - [ゲスト](#guests)
+    - [管理者にすべてを許可する](#allowing-administrators-everything)
+    - [データベースにクエリするアビリティ](#abilities-that-query-the-database)
+- [アビリティのチェック](#checking-abilities)
+    - [追加の引数を渡す](#passing-more-arguments)
+    - [フォームの認可](#authorizing-a-form)
+    - [ユーザー以外の型をチェックする](#checking-types-other-than-users)
+- [フロントエンドとアビリティを共有する](#sharing-abilities-with-the-frontend)
+    - [ビューでの共有](#sharing-abilities-in-views)
+    - [Inertiaでの共有](#sharing-abilities-with-inertia)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-While [authentication](authentication.md) identifies who the current user is, authorization determines which actions they are permitted to perform. For example, in a blog application, any user may read a published post, while only its author may edit or delete it.
+[認証](authentication.md)が現在のユーザーを特定するのに対し、認可はそのユーザーが実行を許可されているアクションを決定します。たとえばブログアプリケーションでは、どのユーザーも公開済みの投稿を読めますが、編集や削除ができるのはその投稿者だけです。
 
-Laravel organizes authorization rules into policies. A policy is a set of functions, one for each ability (updating or deleting a post, for example), and each function returns an `auth.Ability` that decides for a given user. Because you call the policy function itself when you check an ability, a misspelled name or a record of the wrong type is caught when your application compiles:
+Laravelは認可ルールをポリシーに整理します。ポリシーはアビリティごとに1つの関数の集まりで（たとえば投稿の更新や削除など）、各関数は与えられたユーザーに対して判定する`auth.Ability`を返します。アビリティをチェックするときにポリシー関数自体を呼び出すので、綴りを間違えた名前や誤った型のレコードは、アプリケーションのコンパイル時に検出されます。
 
 ```go
 if err := auth.Authorize(r, policies.UpdatePost(&post)); err != nil {
@@ -30,11 +30,11 @@ if err := auth.Authorize(r, policies.UpdatePost(&post)); err != nil {
 ```
 
 <a name="writing-policies"></a>
-## Writing policies
+## ポリシーの作成
 
-Put your policies in a `policies` package, and give each model a file of its own. Each function takes the records the decision needs and returns an `auth.Ability`. The ability is a function that receives the context and the logged-in user and returns `nil` to allow the action, or a denial to refuse it.
+ポリシーは`policies`パッケージに置き、各モデルに専用のファイルを用意します。各関数は判定に必要なレコードを受け取り、`auth.Ability`を返します。アビリティはコンテキストとログイン済みユーザーを受け取り、アクションを許可する場合に`nil`を、拒否する場合に拒否を返す関数です。
 
-For example, suppose each `Post` model stores the `UserID` of its author. This policy, in `policies/post.go`, allows only the author to update or delete a post:
+たとえば、各`Post`モデルが投稿者の`UserID`を保存しているとします。`policies/post.go`にあるこのポリシーは、投稿者だけに投稿の更新または削除を許可します。
 
 ```go
 package policies
@@ -60,11 +60,11 @@ func DeletePost(post *models.Post) auth.Ability[models.User] {
 }
 ```
 
-`auth.Allow` returns `nil` when its argument is true, and otherwise a denial. There's nothing to register: you import the `policies` package wherever you check an ability.
+`auth.Allow`は引数がtrueのときに`nil`を返し、それ以外は拒否を返します。登録するものは何もありません。アビリティをチェックする場所で`policies`パッケージをインポートします。
 
-Name each function after the action it allows and the model it's about. The usual names are `ViewAnyPost`, `ViewPost`, `CreatePost`, `UpdatePost`, `DeletePost`, `RestorePost`, and `ForceDeletePost`, but you may add any ability your application needs.
+各関数には、それが許可するアクションと対象のモデルにちなんだ名前を付けます。一般的な名前は`ViewAnyPost`、`ViewPost`、`CreatePost`、`UpdatePost`、`DeletePost`、`RestorePost`、`ForceDeletePost`ですが、アプリケーションに必要なアビリティは自由に追加できます。
 
-Because a policy is a set of ordinary functions, abilities that make the same check may share an unexported helper in the same file:
+ポリシーは通常の関数の集まりなので、同じチェックを行うアビリティは同じファイル内の非公開のヘルパを共有できます。
 
 ```go
 func UpdatePost(post *models.Post) auth.Ability[models.User] {
@@ -85,9 +85,9 @@ func ownsPost(user *models.User, post *models.Post) bool {
 ```
 
 <a name="denying-with-a-message"></a>
-### Policy responses
+### ポリシーのレスポンス
 
-When `auth.Allow` denies an action, the user gets a `403` status and the default message "This action is unauthorized." To return a custom denial message instead, return `auth.Deny` with the message, or `nil` to allow the action:
+`auth.Allow`があるアクションを拒否すると、ユーザーは`403`ステータスとデフォルトメッセージ「This action is unauthorized.」を受け取ります。代わりに独自の拒否メッセージを返すには、メッセージを指定した`auth.Deny`を返します。アクションを許可する場合は`nil`を返します。
 
 ```go
 func UpdatePost(post *models.Post) auth.Ability[models.User] {
@@ -101,7 +101,7 @@ func UpdatePost(post *models.Post) auth.Ability[models.User] {
 }
 ```
 
-When you want to hide whether a record exists from unauthorized users (like another team's private project), return `auth.DenyAsNotFound()`, which responds with a `404` status instead of `403`:
+未許可のユーザーからレコードの存在を隠したい場合（たとえば、別のチームの非公開プロジェクトなど）は、`auth.DenyAsNotFound()`を返します。これは`403`ではなく`404`ステータスで応答します。
 
 ```go
 func ViewProject(project *models.Project) auth.Ability[models.User] {
@@ -115,16 +115,16 @@ func ViewProject(project *models.Project) auth.Ability[models.User] {
 }
 ```
 
-If you need a different HTTP status code altogether, call `auth.DenyWithStatus`, which responds with that status code and its standard text (like "Unauthorized" for a `401`):
+まったく別のHTTPステータスコードが必要な場合は、`auth.DenyWithStatus`を呼び出します。これはそのステータスコードと標準テキスト（`401`なら「Unauthorized」など）で応答します。
 
 ```go
 return auth.DenyWithStatus(401)
 ```
 
 <a name="abilities-without-a-record"></a>
-### Abilities without a record
+### レコードのないアビリティ
 
-Some abilities don't involve a record yet, like creating a post. Their functions take no arguments. This one lets users create posts once they've verified their email address:
+投稿の作成のように、まだレコードを伴わないアビリティもあります。それらの関数は引数を取りません。この例は、メールアドレスを確認済みのユーザーに投稿の作成を許可します。
 
 ```go
 func CreatePost() auth.Ability[models.User] {
@@ -134,7 +134,7 @@ func CreatePost() auth.Ability[models.User] {
 }
 ```
 
-Abilities that don't involve a specific model, like viewing an admin dashboard, go in a file of their own (for example, `policies/admin.go`). For example, suppose your users have an `IsAdmin` field:
+管理ダッシュボードの表示のように、特定のモデルを伴わないアビリティは専用のファイル（たとえば`policies/admin.go`）に置きます。たとえば、ユーザーに`IsAdmin`フィールドがあるとします。
 
 ```go
 package policies
@@ -155,9 +155,9 @@ func ViewAdminDashboard() auth.Ability[models.User] {
 ```
 
 <a name="guests"></a>
-### Guests
+### ゲスト
 
-By default, Laravel denies guests an `auth.Ability` without running it, so the ability always receives a user. To decide for guests yourself, return an `auth.GuestAbility` instead, which receives `nil` for a visitor who isn't logged in. For example, suppose posts have a `Published` field, so anyone may view a published post while only its author may view a draft:
+デフォルトでは、Laravelは`auth.Ability`を実行せずにゲストを拒否するので、アビリティは常にユーザーを受け取ります。ゲストについて自分で判定するには、代わりに`auth.GuestAbility`を返します。これはログインしていない訪問者に対して`nil`を受け取ります。たとえば、投稿に`Published`フィールドがあるとすると、誰でも公開済みの投稿を閲覧できますが、下書きを閲覧できるのはその投稿者だけです。
 
 ```go
 func ViewPost(post *models.Post) auth.GuestAbility[models.User] {
@@ -168,9 +168,9 @@ func ViewPost(post *models.Post) auth.GuestAbility[models.User] {
 ```
 
 <a name="allowing-administrators-everything"></a>
-### Allowing administrators everything
+### 管理者にすべてを許可する
 
-Sometimes you may have administrators who are permitted to perform every action a policy covers. Rather than check `IsAdmin` in every ability, write a function in the same file that wraps an ability with the check, and wrap each ability that administrators may always perform:
+ポリシーが対象とするすべてのアクションの実行を許可された管理者がいる場合があります。すべてのアビリティで`IsAdmin`をチェックするのではなく、同じファイルにアビリティをそのチェックでラップする関数を書き、管理者が常に実行できる各アビリティをラップします。
 
 ```go
 func orAdmin(ability auth.Ability[models.User]) auth.Ability[models.User] {
@@ -190,15 +190,15 @@ func UpdatePost(post *models.Post) auth.Ability[models.User] {
 }
 ```
 
-The wrapper runs before the ability it wraps, and decides in one of three ways:
+ラッパはラップするアビリティの前に実行され、次の3つのいずれかの方法で判定します。
 
-- Returning `nil` immediately grants permission without running the wrapped ability.
-- Returning a denial (like `auth.Deny("Your account is suspended.")` for a suspended user) immediately denies permission.
-- Calling the wrapped ability lets it decide for itself.
+- `nil`を返すと、ラップされたアビリティを実行せずに即座に許可します。
+- 拒否（停止されたユーザーに対して`auth.Deny("Your account is suspended.")`を返すなど）を返すと、即座に拒否します。
+- ラップされたアビリティを呼び出すと、そのアビリティ自身が判定します。
 
-Because Laravel denies guests before an `auth.Ability` runs, `orAdmin` never receives a `nil` user. An `auth.GuestAbility` needs a wrapper of its own that checks for `nil` first.
+Laravelは`auth.Ability`が実行される前にゲストを拒否するので、`orAdmin`が`nil`のユーザーを受け取ることはありません。`auth.GuestAbility`には、最初に`nil`をチェックする専用のラッパが必要です。
 
-If administrators may do everything except a few actions, such as permanently deleting posts, leave `orAdmin` off those abilities:
+管理者が、投稿の完全削除のようないくつかのアクションを除いてすべてを実行できる場合は、それらのアビリティに`orAdmin`を付けません。
 
 ```go
 func ForceDeletePost(post *models.Post) auth.Ability[models.User] {
@@ -209,9 +209,9 @@ func ForceDeletePost(post *models.Post) auth.Ability[models.User] {
 ```
 
 <a name="abilities-that-query-the-database"></a>
-### Abilities that query the database
+### データベースにクエリするアビリティ
 
-Because every ability receives the request's `context.Context`, a policy may query the database, read the clock, or call your application's services without changing its constructor signature. For example, this policy allows authors to delete a post only while it has no comments:
+すべてのアビリティがリクエストの`context.Context`を受け取るので、ポリシーはコンストラクタのシグネチャを変えずに、データベースにクエリしたり、時計を読んだり、アプリケーションのサービスを呼び出したりできます。たとえば、このポリシーは、コメントがない間だけ投稿者に投稿の削除を許可します。
 
 ```go
 package policies
@@ -245,14 +245,14 @@ func DeletePost(post *models.Post) auth.Ability[models.User] {
 }
 ```
 
-Callers check it the same way as any other policy, with `auth.Authorize(r, policies.DeletePost(&post))`. If the ability returns an error that isn't a denial, like a failed database query, Laravel fails the request with a `500` server error rather than treating it as an authorization denial.
+呼び出し元は他のポリシーと同じように`auth.Authorize(r, policies.DeletePost(&post))`でチェックします。アビリティが拒否ではないエラー（データベースクエリの失敗など）を返した場合、Laravelはそれを認可の拒否として扱わず、`500`サーバエラーでリクエストを失敗させます。
 
 <a name="checking-abilities"></a>
-## Checking abilities
+## アビリティのチェック
 
-Once your policy is written, check its abilities in your handlers with `auth.Authorize` or `auth.Can`, passing the request and the ability your policy function returns.
+ポリシーを書いたら、ハンドラで`auth.Authorize`または`auth.Can`を使ってそのアビリティをチェックし、リクエストとポリシー関数が返すアビリティを渡します。
 
-In this example, the handlers find the post with [`model.FromRoute`](models.md#finding-a-model-from-a-route). Only a user who may update the post sees its edit page, and the post's page tells the frontend whether to show a **Delete** button:
+この例では、ハンドラが[`model.FromRoute`](models.md#finding-a-model-from-a-route)で投稿を見つけます。投稿を更新できるユーザーだけが編集ページを閲覧し、投稿のページはフロントエンドに**Delete**ボタンを表示するかどうかを伝えます。
 
 ```go
 package posts
@@ -295,9 +295,9 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-`auth.Authorize` returns `nil` when the user may act and the denial otherwise, so passing its error to `web.Fail` responds with the [denial's status and message](#denying-with-a-message). `auth.Can` returns a `bool` so you can branch on it yourself, and returns an error only for an unexpected failure (like a failed query), never for a denial.
+`auth.Authorize`はユーザーがアクションを実行できるときに`nil`を、それ以外は拒否を返すので、そのエラーを`web.Fail`に渡すと[拒否のステータスとメッセージ](#denying-with-a-message)で応答します。`auth.Can`は`bool`を返すので自分で分岐でき、予期しない失敗（クエリの失敗など）に対してのみエラーを返し、拒否に対してエラーを返すことはありません。
 
-For abilities that don't take a record, like `CreatePost`, call the policy function without arguments:
+`CreatePost`のようにレコードを取らないアビリティでは、ポリシー関数を引数なしで呼び出します。
 
 ```go
 func Create(r *web.Request) *web.Response {
@@ -309,12 +309,12 @@ func Create(r *web.Request) *web.Response {
 }
 ```
 
-Both functions read the user from the context, as [`auth.User`](authentication.md#retrieving-the-logged-in-user) does, so they work the same on routes that guests may visit. A guest gets a `403` from `auth.Authorize` and `false` from `auth.Can`, unless the ability is a [`GuestAbility`](#guests). A function your handler calls may also check an ability with the `ctx` it receives: `auth.Authorize(ctx, policies.UpdatePost(&post))`.
+どちらの関数も、[`auth.User`](authentication.md#retrieving-the-logged-in-user)と同様にコンテキストからユーザーを読み取るので、ゲストが訪問できるルートでも同じように動作します。ゲストは、アビリティが[`GuestAbility`](#guests)でない限り、`auth.Authorize`から`403`を、`auth.Can`から`false`を受け取ります。ハンドラが呼ぶ関数も、受け取った`ctx`でアビリティをチェックできます：`auth.Authorize(ctx, policies.UpdatePost(&post))`。
 
 <a name="passing-more-arguments"></a>
-### Passing more arguments
+### 追加の引数を渡す
 
-A policy function may take as many records as a decision needs. For example, suppose an author may move a post into a `Category` only if that category is unlocked:
+ポリシー関数は判定に必要なだけレコードを受け取れます。たとえば、投稿者がカテゴリがロックされていない場合に限り、投稿をその`Category`に移動できるとします。
 
 ```go
 func MovePost(post *models.Post, category *models.Category) auth.Ability[models.User] {
@@ -324,7 +324,7 @@ func MovePost(post *models.Post, category *models.Category) auth.Ability[models.
 }
 ```
 
-Pass the records in the function's order when you check the ability:
+アビリティをチェックするときは、関数の引数の順序でレコードを渡します。
 
 ```go
 if err := auth.Authorize(r, policies.MovePost(&post, &category)); err != nil {
@@ -333,9 +333,9 @@ if err := auth.Authorize(r, policies.MovePost(&post, &category)); err != nil {
 ```
 
 <a name="authorizing-a-form"></a>
-### Authorizing a form
+### フォームの認可
 
-A [form type](validation.md#authorizing-the-request) can authorize the incoming request itself, so every handler that validates the form checks the same ability and doesn't need to call `auth.Authorize`. Give the form type an `Authorize` method. When the ability needs a model, such as the post on a `/posts/{post}` route, find the model from the route and return `auth.Authorize`'s result:
+[フォーム型](validation.md#authorizing-the-request)は受信リクエスト自体を認可できるので、そのフォームを検証するすべてのハンドラが同じアビリティをチェックし、`auth.Authorize`を呼び出す必要がありません。フォーム型に`Authorize`メソッドを与えます。アビリティが`/posts/{post}`ルートの投稿のようにモデルを必要とする場合は、ルートからモデルを見つけ、`auth.Authorize`の結果を返します。
 
 ```go
 package posts
@@ -374,18 +374,18 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Only users who may update the post get here, with a valid form.Title...
+	// 投稿を更新できるユーザーだけが、有効なform.Titleを伴ってここに到達する
 
 	return web.Redirect("/posts/" + r.PathValue("post"))
 }
 ```
 
-`r.Validate` calls `Authorize` for the current user before it validates the input. A user who may not update the post gets the denial's response, not validation errors.
+`r.Validate`は入力を検証する前に、現在のユーザーに対して`Authorize`を呼び出します。投稿を更新できないユーザーは、検証エラーではなく拒否のレスポンスを受け取ります。
 
 <a name="checking-types-other-than-users"></a>
-### Checking types other than users
+### ユーザー以外の型をチェックする
 
-An ability may decide for a type other than your user, like a team whose plan limits how many projects it has. Write the ability with the type in place of the user:
+アビリティは、ユーザー以外の型（たとえば、プランがプロジェクト数を制限しているチームなど）に対して判定できます。アビリティではユーザーの代わりにその型を使います。
 
 ```go
 func CreateProject() auth.Ability[models.Team] {
@@ -395,7 +395,7 @@ func CreateProject() auth.Ability[models.Team] {
 }
 ```
 
-`auth.Authorize` and `auth.Can` only check the logged-in user, so to check the team, pass it to `auth.AuthorizeFor`. It returns the ability's denial, which responds with a `403` and its message, and handles a `nil` subject as a guest. Here is a handler for the route `/teams/{team}/projects`:
+`auth.Authorize`と`auth.Can`はログイン済みユーザーしかチェックしないので、チームをチェックするには`auth.AuthorizeFor`に渡します。これはアビリティの拒否を返し、`403`とそのメッセージで応答し、`nil`の対象をゲストとして扱います。`/teams/{team}/projects`ルートのハンドラは次のとおりです。
 
 ```go
 func Store(r *web.Request) *web.Response {
@@ -408,13 +408,13 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// ...
+	// …
 }
 ```
 
-Call `auth.Allows(r, &team, policies.CreateProject())` if you'd rather get a `bool`. Both also check a user other than the logged-in one, for example each member of a team.
+`bool`を取得したい場合は`auth.Allows(r, &team, policies.CreateProject())`を呼び出します。どちらも、チームの各メンバーのような、ログイン済み以外のユーザーもチェックできます。
 
-Code outside a handler checks the user it receives as an argument with `auth.AuthorizeFor` as well. The check then works in a job or a command as well as in a handler:
+ハンドラの外のコードも、引数として受け取るユーザーを`auth.AuthorizeFor`でチェックできます。そうすれば、そのチェックはハンドラだけでなくジョブやコマンドでも動作します。
 
 ```go
 func Publish(ctx context.Context, author *models.User, post *models.Post) error {
@@ -427,14 +427,14 @@ func Publish(ctx context.Context, author *models.User, post *models.Post) error 
 ```
 
 <a name="sharing-abilities-with-the-frontend"></a>
-## Sharing abilities with the frontend
+## フロントエンドとアビリティを共有する
 
-Your pages often need to know what the user may do, so they can hide an **Edit** button from someone who can't edit. Check the abilities on the server and pass the results to your views or Inertia pages.
+ページはユーザーが何をできるかを知る必要があることが多く、編集できない人から**Edit**ボタンを隠すために使います。サーバ側でアビリティをチェックし、その結果をビューやInertiaページに渡します。
 
 <a name="sharing-abilities-in-views"></a>
-### In views
+### ビューでの共有
 
-In a server-rendered [view](views.md), pass the ability to the `can` function where the button is. `cannot` does the opposite. A view can only call the functions you give it, so add your policy functions to `ViewFuncs` in `bootstrap/app.go`, as the templates guide's section on [users and abilities](templates.md#users-and-abilities) shows. Then branch on the ability in your template:
+サーバレンダリングの[ビュー](views.md)では、ボタンの場所でアビリティを`can`関数に渡します。`cannot`はその逆の動作をします。ビューは渡した関数しか呼べないので、テンプレートガイドの[ユーザーとアビリティ](templates.md#users-and-abilities)のセクションに示されているように、ポリシー関数を`bootstrap/app.go`の`ViewFuncs`に追加します。その後、テンプレートでアビリティに基づいて分岐します。
 
 ```html
 {{if can (updatePost .Post)}}
@@ -443,9 +443,9 @@ In a server-rendered [view](views.md), pass the ability to the `can` function wh
 ```
 
 <a name="sharing-abilities-with-inertia"></a>
-### With Inertia
+### Inertiaでの共有
 
-To show only the buttons a user may use, pass each ability's `Allowed` method as a [lazy Inertia prop](inertia.md#lazy-deferred-and-other-props). Inertia calls the method only when the page requests the prop, so a partial reload of `post` skips both checks:
+ユーザーが使えるボタンだけを表示するには、各アビリティの`Allowed`メソッドを[レイジーなInertiaプロパティ](inertia.md#lazy-deferred-and-other-props)として渡します。Inertiaはページがそのプロパティを要求したときだけメソッドを呼ぶので、`post`の部分リロードは両方のチェックをスキップします。
 
 ```go
 func Show(r *web.Request) *web.Response {
@@ -462,7 +462,7 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-For abilities that every page needs, such as whether the user may create posts, return them from the [`share`](inertia.md#shared-data) function of your Inertia middleware, in `bootstrap/app.go`. A key with dots adds to the shared `auth` prop, next to `auth.user`:
+すべてのページが必要とするアビリティ（ユーザーが投稿を作成できるかどうかなど）は、`bootstrap/app.go`のInertiaミドルウェアの[`share`](inertia.md#shared-data)関数から返します。ドット付きのキーは、`auth.user`の隣の共有`auth`プロパティに追加されます。
 
 ```go
 func share(r *web.Request) (inertia.Props, error) {
@@ -474,12 +474,12 @@ func share(r *web.Request) (inertia.Props, error) {
 }
 ```
 
-A hidden button doesn't protect an endpoint, so the handler for the action must still call `auth.Authorize`.
+隠されたボタンはエンドポイントを保護しないので、そのアクションのハンドラは依然として`auth.Authorize`を呼び出す必要があります。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-To test a handler's authorization, send requests as different users with [`ActingAs`](authentication.md#testing), and check each response. This test expects the `UpdatePost` ability from [policy responses](#denying-with-a-message):
+ハンドラの認可をテストするには、[`ActingAs`](authentication.md#testing)で別のユーザーとしてリクエストを送信し、各レスポンスをチェックします。このテストは[ポリシーのレスポンス](#denying-with-a-message)にある`UpdatePost`アビリティを期待します。
 
 ```go
 package feature_test
@@ -516,4 +516,4 @@ func TestOnlyTheAuthorMayUpdateAPost(t *testing.T) {
 }
 ```
 
-An ability is an ordinary function, so a unit test may also call it directly with records you build in the test (`policies.UpdatePost(&post)(t.Context(), &user)`). A wrapper like `orAdmin` runs in a direct call too.
+アビリティは通常の関数なので、単体テストでテスト内に構築したレコードを使って直接呼び出すこともできます（`policies.UpdatePost(&post)(t.Context(), &user)`）。`orAdmin`のようなラッパも直接呼び出しで実行されます。

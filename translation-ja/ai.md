@@ -1,7 +1,7 @@
 # AI SDK
 
-- [Introduction](#introduction)
-- [Configuration](#configuration)
+- [はじめに](#introduction)
+- [設定](#configuration)
     - [Laravel Cloud](#laravel-cloud)
     - [Anthropic](#anthropic)
     - [OpenAI](#openai)
@@ -10,95 +10,95 @@
     - [xAI](#xai)
     - [TypeSafe](#typesafe)
     - [Ollama](#ollama)
-    - [Default models](#default-models)
-    - [Providers and failover](#providers-and-failover)
-    - [Runtime providers and user keys](#runtime-providers-and-user-keys)
-    - [Custom providers](#custom-providers)
-- [Prompts](#prompts)
-    - [Prompt options](#prompt-options)
-    - [Attachments](#attachments)
-- [Agents](#agents)
-    - [Defining agents](#defining-agents)
-    - [Invoking agents](#invoking-agents)
-        - [Inspecting the response](#inspecting-the-response)
-        - [Token usage and steps](#token-usage-and-steps)
-        - [Returning responses from handlers](#returning-responses-from-handlers)
-    - [Prompt caching](#prompt-caching)
-- [Streaming](#streaming)
-    - [HTTP streams](#http-streams)
-    - [Consuming streams in Go](#consuming-streams-in-go)
-    - [Broadcasting streams](#broadcasting-streams)
-- [Storing conversations](#storing-conversations)
-    - [Managing conversations](#managing-conversations)
-    - [Attachments in stored conversations](#attachments-in-stored-conversations)
-    - [Limiting loaded messages](#limiting-loaded-messages)
-    - [Pruning old conversations](#pruning-old-conversations)
-    - [Attaching metadata](#attaching-metadata)
-    - [Database tables](#database-tables)
-- [Structured output](#structured-output)
-    - [Ad-hoc structured output](#ad-hoc-structured-output)
-    - [Enums and field descriptions](#enums-and-field-descriptions)
-    - [Validating model output](#validating-model-output)
-- [Tools](#tools)
-    - [Defining tools](#defining-tools)
-        - [Accessing services and the database](#accessing-services-and-the-database)
-        - [Tool context](#tool-context)
-    - [Concurrency and errors](#concurrency-and-errors)
-    - [Sub-agents](#sub-agents)
-    - [Dynamic and provider tools](#dynamic-and-provider-tools)
-        - [Dynamic tools](#dynamic-tools)
-        - [Provider tools](#provider-tools)
-    - [Tool choice and repair](#tool-choice-and-repair)
-- [Controlling the step loop](#controlling-the-step-loop)
-    - [Preparing steps and stop conditions](#preparing-steps-and-stop-conditions)
-    - [Pruning messages](#pruning-messages)
-    - [Step middleware](#step-middleware)
-- [Tool approvals](#tool-approvals)
-    - [Requiring approval](#requiring-approval)
-    - [Inspecting and resuming approvals](#inspecting-and-resuming-approvals)
-    - [Complete approval flow](#complete-approval-flow)
-    - [Combining approvals with workflows](#combining-approvals-with-workflows)
-- [Images](#images)
-    - [Generating and editing images](#generating-and-editing-images)
-    - [Storing images](#storing-images)
-- [Audio](#audio)
-    - [Generating speech](#generating-speech)
-    - [Storing audio](#storing-audio)
-- [Transcriptions](#transcriptions)
-    - [Transcribing audio](#transcribing-audio)
-    - [Speaker diarization](#speaker-diarization)
-- [Embeddings](#embeddings)
-    - [Generating embeddings](#generating-embeddings)
-    - [Multimodal embeddings](#multimodal-embeddings)
-    - [Querying embeddings](#querying-embeddings)
-    - [Similarity search tool](#similarity-search-tool)
-    - [Caching embeddings](#caching-embeddings)
-    - [Batching and streaming](#batching-and-streaming)
-- [Classification](#classification)
-    - [Yes / no decisions](#yes-no-decisions)
-    - [Choosing an option](#choosing-an-option)
-    - [Rating on a scale](#rating-on-a-scale)
-    - [Asking multiple questions](#asking-multiple-questions)
-    - [Typed classification structs](#typed-classification-structs)
-    - [Multimodal and structured inputs](#multimodal-and-structured-inputs)
-    - [Classification providers and failover](#classification-providers-and-failover)
-- [Events and tracing](#events-and-tracing)
-- [Testing](#testing)
-    - [Testing agents](#testing-agents)
-        - [Scripting multi-step tool runs](#scripting-multi-step-tool-runs)
-        - [Faking specific agents and providers](#faking-specific-agents-and-providers)
-    - [Testing images](#testing-images)
-    - [Testing audio](#testing-audio)
-    - [Testing transcriptions](#testing-transcriptions)
-    - [Testing embeddings](#testing-embeddings)
-    - [Testing classification](#testing-classification)
+    - [デフォルトモデル](#default-models)
+    - [プロバイダとフェイルオーバ](#providers-and-failover)
+    - [実行時のプロバイダとユーザーキー](#runtime-providers-and-user-keys)
+    - [カスタムプロバイダ](#custom-providers)
+- [プロンプト](#prompts)
+    - [プロンプトオプション](#prompt-options)
+    - [添付ファイル](#attachments)
+- [エージェント](#agents)
+    - [エージェントの定義](#defining-agents)
+    - [エージェントの呼び出し](#invoking-agents)
+        - [レスポンスの検査](#inspecting-the-response)
+        - [トークン使用量とステップ](#token-usage-and-steps)
+        - [ハンドラからのレスポンス返却](#returning-responses-from-handlers)
+    - [プロンプトキャッシュ](#prompt-caching)
+- [ストリーミング](#streaming)
+    - [HTTPストリーム](#http-streams)
+    - [Goでのストリーム消費](#consuming-streams-in-go)
+    - [ストリームのブロードキャスト](#broadcasting-streams)
+- [会話の保存](#storing-conversations)
+    - [会話の管理](#managing-conversations)
+    - [保存された会話の添付ファイル](#attachments-in-stored-conversations)
+    - [読み込むメッセージの制限](#limiting-loaded-messages)
+    - [古い会話の剪定](#pruning-old-conversations)
+    - [メタデータの付与](#attaching-metadata)
+    - [データベーステーブル](#database-tables)
+- [構造化出力](#structured-output)
+    - [アドホックな構造化出力](#ad-hoc-structured-output)
+    - [Enumとフィールドの説明](#enums-and-field-descriptions)
+    - [モデル出力の検証](#validating-model-output)
+- [ツール](#tools)
+    - [ツールの定義](#defining-tools)
+        - [サービスとデータベースへのアクセス](#accessing-services-and-the-database)
+        - [ツールコンテキスト](#tool-context)
+    - [並行性とエラー](#concurrency-and-errors)
+    - [サブエージェント](#sub-agents)
+    - [動的ツールとプロバイダツール](#dynamic-and-provider-tools)
+        - [動的ツール](#dynamic-tools)
+        - [プロバイダツール](#provider-tools)
+    - [ツールの選択と修復](#tool-choice-and-repair)
+- [ステップループの制御](#controlling-the-step-loop)
+    - [ステップの準備と停止条件](#preparing-steps-and-stop-conditions)
+    - [メッセージの削減](#pruning-messages)
+    - [ステップミドルウェア](#step-middleware)
+- [ツールの承認](#tool-approvals)
+    - [承認の要求](#requiring-approval)
+    - [承認の検査と再開](#inspecting-and-resuming-approvals)
+    - [完全な承認フロー](#complete-approval-flow)
+    - [承認とワークフローの組み合わせ](#combining-approvals-with-workflows)
+- [画像](#images)
+    - [画像の生成と編集](#generating-and-editing-images)
+    - [画像の保存](#storing-images)
+- [音声](#audio)
+    - [音声の生成](#generating-speech)
+    - [音声の保存](#storing-audio)
+- [文字起こし](#transcriptions)
+    - [音声の文字起こし](#transcribing-audio)
+    - [話者分離](#speaker-diarization)
+- [埋め込み](#embeddings)
+    - [埋め込みの生成](#generating-embeddings)
+    - [マルチモーダル埋め込み](#multimodal-embeddings)
+    - [埋め込みのクエリ](#querying-embeddings)
+    - [類似検索ツール](#similarity-search-tool)
+    - [埋め込みのキャッシュ](#caching-embeddings)
+    - [バッチ処理とストリーミング](#batching-and-streaming)
+- [分類](#classification)
+    - [はい / いいえの判定](#yes-no-decisions)
+    - [選択肢の選択](#choosing-an-option)
+    - [スケールでの評価](#rating-on-a-scale)
+    - [複数の質問](#asking-multiple-questions)
+    - [型付き分類構造体](#typed-classification-structs)
+    - [マルチモーダル入力と構造化入力](#multimodal-and-structured-inputs)
+    - [分類プロバイダとフェイルオーバ](#classification-providers-and-failover)
+- [イベントとトレース](#events-and-tracing)
+- [テスト](#testing)
+    - [エージェントのテスト](#testing-agents)
+        - [複数ステップのツール実行のスクリプト化](#scripting-multi-step-tool-runs)
+        - [特定のエージェントとプロバイダのフェイク](#faking-specific-agents-and-providers)
+    - [画像のテスト](#testing-images)
+    - [音声のテスト](#testing-audio)
+    - [文字起こしのテスト](#testing-transcriptions)
+    - [埋め込みのテスト](#testing-embeddings)
+    - [分類のテスト](#testing-classification)
 
 <a name="introduction"></a>
-## Introduction
+## はじめに
 
-The `go.laravel.com/ai` package provides a unified, expressive API for interacting with AI providers such as OpenAI, Anthropic, Google Gemini, ElevenLabs, xAI, TypeSafe, Ollama, and Laravel Cloud. With the AI SDK, you can build multi-step agents with tools and structured output, stream responses to browsers, generate and edit images, synthesize and transcribe audio, create vector embeddings, and classify content through one consistent interface.
+`go.laravel.com/ai`パッケージは、OpenAI、Anthropic、Google Gemini、ElevenLabs、xAI、TypeSafe、Ollama、Laravel CloudなどのAIプロバイダとやり取りするための、統一された表現力豊かなAPIを提供します。AI SDKを使えば、ツールと構造化出力を備えた複数ステップのエージェントを構築し、レスポンスをブラウザへストリーミングし、画像を生成・編集し、音声を合成・文字起こしし、ベクトル埋め込みを作成し、一貫したインターフェイスでコンテンツを分類できます。
 
-For a quick one-off request, call `ai.Prompt` with a prompt string and run it against a `context.Context` (such as a `*web.Request`, job context, or command context):
+ちょっとした単発のリクエストには、プロンプト文字列を指定して`ai.Prompt`を呼び出し、`context.Context`（`*web.Request`、ジョブのコンテキスト、コマンドのコンテキストなど）に対して実行します。
 
 ```go
 res, err := ai
@@ -109,16 +109,16 @@ if err != nil {
 	return err
 }
 
-// res.Text                -> the model's reply
-// res.Usage.TotalTokens() -> total tokens used
+// res.Text                -> モデルの返答
+// res.Usage.TotalTokens() -> 使用したトークンの合計
 ```
 
-When an AI feature grows beyond a single prompt, define a reusable agent value with `ai.Agent`, attach tools, require structured output with `.Output[T]()`, stream tokens directly to browsers, or persist multi-turn conversations in your database. Reusable agents and tools typically live in an `agents/` package alongside your `handlers/` and `models/` packages.
+AI機能が単一のプロンプトを超えて成長したら、`ai.Agent`で再利用可能なエージェント値を定義し、ツールをアタッチし、`.Output[T]()`で構造化出力を要求し、トークンをブラウザへ直接ストリーミングし、複数ターンの会話をデータベースに永続化できます。再利用可能なエージェントとツールは通常、`handlers/`や`models/`パッケージと並ぶ`agents/`パッケージに置きます。
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-Laravel configures the built-in AI providers from environment variables when your application boots. Set `AI_PROVIDER` to choose the default text provider (`laravel-cloud`, `anthropic`, `openai`, `gemini`, `xai`, `ollama`, or a custom name you register in configuration). You may also choose separate default providers for embeddings (`AI_EMBEDDINGS_PROVIDER`), classification (`AI_CLASSIFICATION_PROVIDER`), image generation (`AI_IMAGES_PROVIDER`), audio generation (`AI_AUDIO_PROVIDER`), and transcription (`AI_TRANSCRIPTION_PROVIDER`):
+Laravelはアプリケーションの起動時に、環境変数から組み込みのAIプロバイダを設定します。`AI_PROVIDER`を設定して、デフォルトのテキストプロバイダ（`laravel-cloud`、`anthropic`、`openai`、`gemini`、`xai`、`ollama`、または設定に登録したカスタム名）を選択します。埋め込み（`AI_EMBEDDINGS_PROVIDER`）、分類（`AI_CLASSIFICATION_PROVIDER`）、画像生成（`AI_IMAGES_PROVIDER`）、音声生成（`AI_AUDIO_PROVIDER`）、文字起こし（`AI_TRANSCRIPTION_PROVIDER`）には、それぞれ別のデフォルトプロバイダを選択することもできます。
 
 ```env
 AI_PROVIDER=laravel-cloud
@@ -129,34 +129,34 @@ AI_AUDIO_PROVIDER=openai
 AI_TRANSCRIPTION_PROVIDER=openai
 ```
 
-If `AI_PROVIDER` is unset, Laravel defaults to `laravel-cloud` for text, embeddings, and classification, `gemini` for images (`AI_IMAGES_PROVIDER`), and `openai` for audio and transcriptions. Every provider's configuration is also available in Go on `config.AI` inside `config.Config`.
+`AI_PROVIDER`が未設定の場合、Laravelはテキスト、埋め込み、分類で`laravel-cloud`、画像（`AI_IMAGES_PROVIDER`）で`gemini`、音声と文字起こしで`openai`をデフォルトとします。各プロバイダの設定は、Goでは`config.Config`内の`config.AI`でも利用できます。
 
 <a name="laravel-cloud"></a>
 ### Laravel Cloud
 
-The [Laravel Cloud Model Gateway](https://laravel.com/cloud/docs/model-gateway) lets your application call models across providers through a single managed gateway on [Laravel Cloud](https://laravel.com/cloud):
+[Laravel Cloud Model Gateway](https://laravel.com/cloud/docs/model-gateway)を使うと、[Laravel Cloud](https://laravel.com/cloud)上の単一のマネージドゲートウェイを通じて、アプリケーションからプロバイダをまたいでモデルを呼び出せます。
 
-- **One API key across providers.** Access models from Anthropic, OpenAI, Google, Amazon, and Cloudflare without managing separate accounts, keys, or billing cycles.
-- **Unified balance and spending caps.** Draw from a single credit balance and set per-key monthly spending limits to prevent runaway AI or agent costs.
-- **Automatic environment wiring.** Attaching the Model Gateway resource to an environment on Laravel Cloud injects `LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY` automatically, with usage tracking in the Cloud dashboard.
+- **プロバイダをまたぐ1つのAPIキー。** Anthropic、OpenAI、Google、Amazon、Cloudflareのモデルに、個別のアカウント、キー、請求サイクルを管理せずにアクセスできます。
+- **統合された残高と支出上限。** 単一のクレジット残高から利用し、キーごとに月間の支出上限を設定して、AIやエージェントのコストが暴走するのを防ぎます。
+- **環境の自動接続。** Laravel CloudでModel Gatewayリソースを環境にアタッチすると、`LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY`が自動的に注入され、Cloudダッシュボードで使用状況を追跡できます。
 
-Because `laravel-cloud` is the default provider for text, embeddings, and classification, local development only needs a gateway key. Mint one from the Cloud dashboard or with the Cloud CLI and add it to `.env`:
+`laravel-cloud`はテキスト、埋め込み、分類のデフォルトプロバイダであるため、ローカル開発ではゲートウェイキーだけが必要です。CloudダッシュボードまたはCloud CLIでキーを発行し、`.env`に追加します。
 
 ```env
 LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY=your-gateway-key
 ```
 
-Model IDs use a `provider/model` format, such as `anthropic/claude-sonnet-5-5` or `openai/gpt-6.2-sol`. Laravel routes Claude models through the gateway's Anthropic Messages endpoint and other text models through stateless Open Responses automatically.
+モデルIDは`provider/model`形式を使用し、`anthropic/claude-sonnet-5-5`や`openai/gpt-6.2-sol`などがあります。LaravelはClaudeモデルをゲートウェイのAnthropic Messagesエンドポイントへ、その他のテキストモデルをステートレスなOpen Responsesへ自動的にルーティングします。
 
-Requests go to `https://gateway.laravel.cloud` by default (`LARAVEL_CLOUD_MODEL_GATEWAY_URL`). You may override the default and tier models with `LARAVEL_CLOUD_MODEL`, `LARAVEL_CLOUD_CHEAPEST_MODEL`, `LARAVEL_CLOUD_SMARTEST_MODEL`, `LARAVEL_CLOUD_EMBEDDING_MODEL` (defaults to `amazon/nova-2-multimodal-embeddings`), `LARAVEL_CLOUD_EMBEDDING_DIMENSIONS`, and `LARAVEL_CLOUD_CLASSIFICATION_MODEL` (defaults to `cloudflare/clef-2`).
+リクエストはデフォルトで`https://gateway.laravel.cloud`（`LARAVEL_CLOUD_MODEL_GATEWAY_URL`）へ送信されます。デフォルトモデルとティアモデルは、`LARAVEL_CLOUD_MODEL`、`LARAVEL_CLOUD_CHEAPEST_MODEL`、`LARAVEL_CLOUD_SMARTEST_MODEL`、`LARAVEL_CLOUD_EMBEDDING_MODEL`（デフォルトは`amazon/nova-2-multimodal-embeddings`）、`LARAVEL_CLOUD_EMBEDDING_DIMENSIONS`、`LARAVEL_CLOUD_CLASSIFICATION_MODEL`（デフォルトは`cloudflare/clef-2`）で上書きできます。
 
 > [!NOTE]
-> The Laravel Cloud Model Gateway does not fetch remote file URLs. Attach inline bytes, local files, storage paths, or uploads instead of `ai.FromURL`.
+> Laravel Cloud Model GatewayはリモートのファイルURLを取得しません。`ai.FromURL`の代わりに、インラインのバイト列、ローカルファイル、ストレージパス、またはアップロードを添付してください。
 
 <a name="anthropic"></a>
 ### Anthropic
 
-To use Anthropic's Messages API, set `ANTHROPIC_API_KEY` and switch `AI_PROVIDER` to `anthropic` in your `.env` file:
+AnthropicのMessages APIを使用するには、`ANTHROPIC_API_KEY`を設定し、`.env`ファイルで`AI_PROVIDER`を`anthropic`に切り替えます。
 
 ```env
 AI_PROVIDER=anthropic
@@ -164,12 +164,12 @@ ANTHROPIC_API_KEY=sk-ant-...
 ANTHROPIC_MODEL=claude-sonnet-5-5
 ```
 
-Optional overrides include `ANTHROPIC_URL` (defaults to `https://api.anthropic.com`), `ANTHROPIC_VERSION` (defaults to `2023-06-01`), `ANTHROPIC_CHEAPEST_MODEL`, and `ANTHROPIC_SMARTEST_MODEL`.
+オプションの上書きには`ANTHROPIC_URL`（デフォルトは`https://api.anthropic.com`）、`ANTHROPIC_VERSION`（デフォルトは`2023-06-01`）、`ANTHROPIC_CHEAPEST_MODEL`、`ANTHROPIC_SMARTEST_MODEL`があります。
 
 <a name="openai"></a>
 ### OpenAI
 
-Set `OPENAI_API_KEY` to call OpenAI's Responses, Embeddings, Images, Audio, and Transcriptions APIs:
+OpenAIのResponses、Embeddings、Images、Audio、Transcriptions APIを呼び出すには、`OPENAI_API_KEY`を設定します。
 
 ```env
 AI_PROVIDER=openai
@@ -177,12 +177,12 @@ OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-6.2-sol
 ```
 
-Optional overrides include `OPENAI_URL` (defaults to `https://api.openai.com/v1`), `OPENAI_ORGANIZATION`, `OPENAI_PROJECT`, `OPENAI_CHEAPEST_MODEL`, `OPENAI_SMARTEST_MODEL`, `OPENAI_EMBEDDING_MODEL` (defaults to `text-embedding-3-small`), `OPENAI_EMBEDDING_DIMENSIONS`, `OPENAI_IMAGE_MODEL`, `OPENAI_AUDIO_MODEL`, and `OPENAI_TRANSCRIPTION_MODEL`.
+オプションの上書きには`OPENAI_URL`（デフォルトは`https://api.openai.com/v1`）、`OPENAI_ORGANIZATION`、`OPENAI_PROJECT`、`OPENAI_CHEAPEST_MODEL`、`OPENAI_SMARTEST_MODEL`、`OPENAI_EMBEDDING_MODEL`（デフォルトは`text-embedding-3-small`）、`OPENAI_EMBEDDING_DIMENSIONS`、`OPENAI_IMAGE_MODEL`、`OPENAI_AUDIO_MODEL`、`OPENAI_TRANSCRIPTION_MODEL`があります。
 
 <a name="gemini"></a>
 ### Gemini
 
-Set `GEMINI_API_KEY` to call Google's Gemini APIs for text, embeddings, classification, images, speech, and transcription:
+テキスト、埋め込み、分類、画像、音声、文字起こしのためにGoogleのGemini APIを呼び出すには、`GEMINI_API_KEY`を設定します。
 
 ```env
 AI_PROVIDER=gemini
@@ -190,12 +190,12 @@ GEMINI_API_KEY=...
 GEMINI_MODEL=gemini-4-hydrogen
 ```
 
-Optional overrides include `GEMINI_URL` (defaults to `https://generativelanguage.googleapis.com`), `GEMINI_CHEAPEST_MODEL`, `GEMINI_SMARTEST_MODEL`, `GEMINI_EMBEDDING_MODEL` (defaults to `gemini-embedding-2`), `GEMINI_EMBEDDING_DIMENSIONS`, `GEMINI_CLASSIFICATION_MODEL` (defaults to `gemini-decision-2`), `GEMINI_IMAGE_MODEL`, `GEMINI_AUDIO_MODEL`, and `GEMINI_TRANSCRIPTION_MODEL`.
+オプションの上書きには`GEMINI_URL`（デフォルトは`https://generativelanguage.googleapis.com`）、`GEMINI_CHEAPEST_MODEL`、`GEMINI_SMARTEST_MODEL`、`GEMINI_EMBEDDING_MODEL`（デフォルトは`gemini-embedding-2`）、`GEMINI_EMBEDDING_DIMENSIONS`、`GEMINI_CLASSIFICATION_MODEL`（デフォルトは`gemini-decision-2`）、`GEMINI_IMAGE_MODEL`、`GEMINI_AUDIO_MODEL`、`GEMINI_TRANSCRIPTION_MODEL`があります。
 
 <a name="elevenlabs"></a>
 ### ElevenLabs
 
-To configure ElevenLabs for speech generation or transcription, set `ELEVENLABS_API_KEY` and point `AI_AUDIO_PROVIDER` or `AI_TRANSCRIPTION_PROVIDER` at `eleven`:
+発話生成や文字起こしのためにElevenLabsを設定するには、`ELEVENLABS_API_KEY`を設定し、`AI_AUDIO_PROVIDER`または`AI_TRANSCRIPTION_PROVIDER`を`eleven`に向けます。
 
 ```env
 AI_AUDIO_PROVIDER=eleven
@@ -203,14 +203,14 @@ AI_TRANSCRIPTION_PROVIDER=eleven
 ELEVENLABS_API_KEY=your-api-key
 ```
 
-Laravel's default ElevenLabs voices require a paid plan. If you're on the free plan, pass the ID of a voice your account can use to `.Voice(...)`.
+LaravelのデフォルトのElevenLabs音声は有料プランが必要です。無料プランを使用している場合は、アカウントで使用できる音声のIDを`.Voice(...)`に渡してください。
 
-You may override the default models with `ELEVENLABS_AUDIO_MODEL` (defaults to `eleven_multilingual_v2`) and `ELEVENLABS_TRANSCRIPTION_MODEL` (defaults to `scribe_v2`), or set `ELEVENLABS_URL` to target a custom base URL. ElevenLabs supports audio generation and transcription only.
+デフォルトモデルは`ELEVENLABS_AUDIO_MODEL`（デフォルトは`eleven_multilingual_v2`）と`ELEVENLABS_TRANSCRIPTION_MODEL`（デフォルトは`scribe_v2`）で上書きでき、`ELEVENLABS_URL`でカスタムのベースURLを指定できます。ElevenLabsは音声生成と文字起こしのみをサポートします。
 
 <a name="xai"></a>
 ### xAI
 
-To generate text or images with xAI's Grok models, set `XAI_API_KEY` and point `AI_PROVIDER` or `AI_IMAGES_PROVIDER` at `xai`:
+xAIのGrokモデルでテキストや画像を生成するには、`XAI_API_KEY`を設定し、`AI_PROVIDER`または`AI_IMAGES_PROVIDER`を`xai`に向けます。
 
 ```env
 AI_PROVIDER=xai
@@ -218,12 +218,12 @@ AI_IMAGES_PROVIDER=xai
 XAI_API_KEY=xai-...
 ```
 
-Optional overrides include `XAI_URL` (defaults to `https://api.x.ai/v1`), `XAI_MODEL`, `XAI_CHEAPEST_MODEL`, `XAI_SMARTEST_MODEL`, and `XAI_IMAGE_MODEL` (defaults to `grok-imagine-image-2.0`).
+オプションの上書きには`XAI_URL`（デフォルトは`https://api.x.ai/v1`）、`XAI_MODEL`、`XAI_CHEAPEST_MODEL`、`XAI_SMARTEST_MODEL`、`XAI_IMAGE_MODEL`（デフォルトは`grok-imagine-image-2.0`）があります。
 
 <a name="typesafe"></a>
 ### TypeSafe
 
-To call TypeSafe's Jev classification models directly, set `TYPESAFE_API_KEY` and switch `AI_CLASSIFICATION_PROVIDER` to `typesafe`:
+TypeSafeのJev分類モデルを直接呼び出すには、`TYPESAFE_API_KEY`を設定し、`AI_CLASSIFICATION_PROVIDER`を`typesafe`に切り替えます。
 
 ```env
 AI_CLASSIFICATION_PROVIDER=typesafe
@@ -231,12 +231,12 @@ TYPESAFE_API_KEY=your-api-key
 TYPESAFE_CLASSIFICATION_MODEL=jev-1.14.0
 ```
 
-You may set `TYPESAFE_URL` to target a custom base URL. TypeSafe is a classification provider and does not support text generation or embeddings.
+`TYPESAFE_URL`でカスタムのベースURLを指定できます。TypeSafeは分類プロバイダであり、テキスト生成や埋め込みはサポートしません。
 
 <a name="ollama"></a>
 ### Ollama
 
-Point `AI_PROVIDER=ollama` at a local Ollama server to run models on your own machine without an API key:
+`AI_PROVIDER=ollama`をローカルのOllamaサーバに向けると、APIキーなしで自分のマシン上でモデルを実行できます。
 
 ```env
 AI_PROVIDER=ollama
@@ -245,16 +245,16 @@ OLLAMA_MODEL=llama3.2
 OLLAMA_EMBEDDING_MODEL=nomic-embed-text
 ```
 
-You may also configure `OLLAMA_API_KEY`, `OLLAMA_CHEAPEST_MODEL`, and `OLLAMA_SMARTEST_MODEL`.
+`OLLAMA_API_KEY`、`OLLAMA_CHEAPEST_MODEL`、`OLLAMA_SMARTEST_MODEL`も設定できます。
 
 <a name="default-models"></a>
-### Default models
+### デフォルトモデル
 
-Rather than hardcoding model identifiers across your codebase, pass one of three portable model tiers to `.Model(...)`: `ai.Cheapest`, `ai.Balanced`, or `ai.Smartest`. When you omit `.Model(...)`, Laravel uses the provider's balanced default.
+モデル識別子をコードベース全体にハードコードするのではなく、3つの移植可能なモデルティアのいずれかを`.Model(...)`に渡します。`ai.Cheapest`、`ai.Balanced`、`ai.Smartest`です。`.Model(...)`を省略すると、Laravelはプロバイダのバランスのデフォルトを使用します。
 
 <div style="overflow-x: auto; white-space: nowrap;">
 
-| Provider | Cheapest | Balanced | Smartest |
+| プロバイダ | 最安 | バランス | 最賢 |
 | --- | --- | --- | --- |
 | Laravel Cloud | `anthropic/claude-haiku-5-5` | `anthropic/claude-sonnet-5-5` | `anthropic/claude-fable-5-2` |
 | Anthropic | `claude-haiku-5-5` | `claude-sonnet-5-5` | `claude-fable-5-2` |
@@ -265,11 +265,11 @@ Rather than hardcoding model identifiers across your codebase, pass one of three
 
 </div>
 
-Providers that support [images](#images), [audio](#audio), or [transcriptions](#transcriptions) define default media models:
+[画像](#images)、[音声](#audio)、[文字起こし](#transcriptions)をサポートするプロバイダは、デフォルトのメディアモデルを定義します。
 
 <div style="overflow-x: auto; white-space: nowrap;">
 
-| Provider | Images | Audio | Transcriptions |
+| プロバイダ | 画像 | 音声 | 文字起こし |
 | --- | --- | --- | --- |
 | OpenAI | `gpt-image-2.6-flare` | `gpt-4o-mini-tts` | `gpt-transcribe` |
 | Gemini | `gemini-nano-banana-3` | `gemini-3.8-flash-lite-tts` | `gemini-3.5-transcribe` |
@@ -278,11 +278,11 @@ Providers that support [images](#images), [audio](#audio), or [transcriptions](#
 
 </div>
 
-Providers that support [embeddings](#embeddings) define a default embedding model:
+[埋め込み](#embeddings)をサポートするプロバイダは、デフォルトの埋め込みモデルを定義します。
 
 <div style="overflow-x: auto; white-space: nowrap;">
 
-| Provider | Model |
+| プロバイダ | モデル |
 | --- | --- |
 | Laravel Cloud | `amazon/nova-2-multimodal-embeddings` |
 | OpenAI | `text-embedding-3-small` |
@@ -291,11 +291,11 @@ Providers that support [embeddings](#embeddings) define a default embedding mode
 
 </div>
 
-Providers that support [classification](#classification) define a default decision model:
+[分類](#classification)をサポートするプロバイダは、デフォルトの判定モデルを定義します。
 
 <div style="overflow-x: auto; white-space: nowrap;">
 
-| Provider | Model |
+| プロバイダ | モデル |
 | --- | --- |
 | Laravel Cloud | `cloudflare/clef-2` |
 | TypeSafe | `jev-1.14.0` |
@@ -303,7 +303,7 @@ Providers that support [classification](#classification) define a default decisi
 
 </div>
 
-When you need a concrete model identifier instead of a tier, pass `ai.ModelID`:
+ティアの代わりに具体的なモデル識別子が必要な場合は、`ai.ModelID`を渡します。
 
 ```go
 res, err := ai.Prompt("Draft a changelog entry.").
@@ -313,9 +313,9 @@ res, err := ai.Prompt("Draft a changelog entry.").
 ```
 
 <a name="providers-and-failover"></a>
-### Providers and failover
+### プロバイダとフェイルオーバ
 
-Pass `ai.Provider(name)` to override the default provider for a single prompt or agent. When uptime matters, call `.Failover(...)` with an ordered list of providers:
+単一のプロンプトまたはエージェントでデフォルトプロバイダを上書きするには、`ai.Provider(name)`を渡します。稼働率が重要な場合は、プロバイダの順序付きリストを`.Failover(...)`に渡します。
 
 ```go
 res, err := ai.Prompt("Summarize the incident timeline.").
@@ -327,15 +327,15 @@ res, err := ai.Prompt("Summarize the incident timeline.").
 	Run(r)
 ```
 
-Laravel tries each provider in order when an attempt fails with a rate limit (`*ai.RateLimitedError`), overload (`*ai.OverloadedError`), exhausted credits (`*ai.InsufficientCreditsError`), timeout, or `5xx` server error. Client errors (`4xx` validation or bad credentials) fail immediately without trying fallback providers.
+Laravelは、試行がレート制限（`*ai.RateLimitedError`）、過負荷（`*ai.OverloadedError`）、クレジット枯渇（`*ai.InsufficientCreditsError`）、タイムアウト、または`5xx`サーバエラーで失敗した場合、プロバイダを順番に試行します。クライアントエラー（`4xx`の検証エラーや不正な認証情報）は、フォールバックプロバイダを試さず即座に失敗します。
 
 > [!NOTE]
-> Once any local tool has executed during a multi-step turn, or once a stream has emitted chunks to the client, Laravel stops failing over to a different provider so side effects and partial output stay consistent.
+> 複数ステップのターン中にローカルツールが1つでも実行された後、またはストリームがクライアントへチャンクを出力した後は、副作用と部分的な出力の一貫性を保つため、Laravelは別のプロバイダへのフェイルオーバを停止します。
 
 <a name="runtime-providers-and-user-keys"></a>
-### Runtime providers and user keys
+### 実行時のプロバイダとユーザーキー
 
-If your application lets tenants bring their own API keys (BYOK) or routes requests to per-user endpoints, build a provider target at runtime instead of reading from environment variables:
+アプリケーションがテナントに独自のAPIキーを持ち込ませる（BYOK）場合や、リクエストをユーザーごとのエンドポイントへルーティングする場合は、環境変数から読み込む代わりに実行時にプロバイダターゲットを構築します。
 
 ```go
 res, err := ai.Prompt("Analyze these quarterly numbers.").
@@ -343,7 +343,7 @@ res, err := ai.Prompt("Analyze these quarterly numbers.").
 	Run(r)
 ```
 
-Laravel provides runtime constructors for every built-in provider:
+Laravelはすべての組み込みプロバイダに対して実行時コンストラクタを提供します。
 
 ```go
 ai.Anthropic(apiKey)
@@ -357,12 +357,12 @@ ai.Ollama("http://gpu.internal:11434/v1")
 ai.OpenAICompatible("https://api.groq.com/openai/v1", groqKey)
 ```
 
-Each runtime target supports `.WithModel(model)`, `.BaseURL(url)`, `.Header(key, value)`, and `.Option(key, value)`, and you can mix runtime targets inside `ai.Failover(...)`.
+各実行時ターゲットは`.WithModel(model)`、`.BaseURL(url)`、`.Header(key, value)`、`.Option(key, value)`をサポートし、`ai.Failover(...)`内で実行時ターゲットを混在させられます。
 
 <a name="custom-providers"></a>
-### Custom providers
+### カスタムプロバイダ
 
-To integrate a proprietary gateway or a model vendor that is not built in, implement `ai.TextProvider` and register it in `laravel.Options.AIProviders` (or from a package through `Registrar.AIProvider`):
+独自のゲートウェイや組み込まれていないモデルベンダーを統合するには、`ai.TextProvider`を実装して`laravel.Options.AIProviders`に登録します（またはパッケージから`Registrar.AIProvider`で登録します）。
 
 ```go
 // bootstrap/app.go
@@ -373,14 +373,14 @@ laravel.Options{
 }
 ```
 
-Once registered, select it with `AI_PROVIDER=bedrock` or `ai.Provider("bedrock")`. If your provider needs per-request runtime configuration, register a factory in `Options.AIDrivers` (or `Registrar.AIDriver`) and select it with `ai.Driver("bedrock", map[string]any{"region": tenant.Region})`.
+登録後は、`AI_PROVIDER=bedrock`または`ai.Provider("bedrock")`で選択します。プロバイダがリクエストごとの実行時設定を必要とする場合は、`Options.AIDrivers`（または`Registrar.AIDriver`）にファクトリを登録し、`ai.Driver("bedrock", map[string]any{"region": tenant.Region})`で選択します。
 
-For one-off inline providers, wrap any `ai.TextProvider` with `ai.Custom(provider)`, or wrap any `ai.EmbeddingProvider`, `ai.ClassificationProvider`, `ai.ImageProvider`, `ai.AudioProvider`, or `ai.TranscriptionProvider` with `ai.CustomService(name, provider)`.
+単発のインラインプロバイダには、任意の`ai.TextProvider`を`ai.Custom(provider)`でラップするか、任意の`ai.EmbeddingProvider`、`ai.ClassificationProvider`、`ai.ImageProvider`、`ai.AudioProvider`、`ai.TranscriptionProvider`を`ai.CustomService(name, provider)`でラップします。
 
 <a name="prompts"></a>
-## Prompts
+## プロンプト
 
-For standalone tasks that do not need a reusable agent definition, build a request with `ai.Prompt` and finish it with `.Run(ctx)` or `.Stream(ctx)`:
+再利用可能なエージェント定義を必要としない単独のタスクでは、`ai.Prompt`でリクエストを組み立て、`.Run(ctx)`または`.Stream(ctx)`で完了させます。
 
 ```go
 res, err := ai.Prompt("Rewrite this paragraph in plain English: " + draft).
@@ -388,12 +388,12 @@ res, err := ai.Prompt("Rewrite this paragraph in plain English: " + draft).
 	Run(r)
 ```
 
-Every builder method on `ai.Pending[T]` returns a new immutable copy, so you can share a configured base prompt across calls without mutating it.
+`ai.Pending[T]`のすべてのビルダメソッドは新しい変更不可のコピーを返すため、設定済みのベースプロンプトを変更せずに複数の呼び出し間で共有できます。
 
 <a name="prompt-options"></a>
-### Prompt options
+### プロンプトオプション
 
-Tune sampling, budgets, reasoning effort, HTTP headers, timeouts, and provider-specific parameters directly on the prompt or agent:
+サンプリング、予算、推論の労力、HTTPヘッダ、タイムアウト、プロバイダ固有のパラメータを、プロンプトまたはエージェント上で直接調整します。
 
 ```go
 res, err := ai.Prompt("Design a partitioning strategy for this schema.").
@@ -408,9 +408,9 @@ res, err := ai.Prompt("Design a partitioning strategy for this schema.").
 	Run(r)
 ```
 
-You may also set `.Temperature(0.2)` and `.TopP(0.9)` for providers and models that support sampling controls. Models that forbid custom sampling parameters (such as Claude 5.x, GPT-6.x, and reasoning modes) automatically ignore those fields so shared agents and failover chains stay portable. On Gemini, thinking tokens count against `MaxOutputTokens`, so give reasoning prompts enough budget for both thinking and the final answer.
+サンプリング制御をサポートするプロバイダとモデルでは、`.Temperature(0.2)`と`.TopP(0.9)`も設定できます。カスタムのサンプリングパラメータを禁止するモデル（Claude 5.x、GPT-6.x、推論モードなど）はそれらのフィールドを自動的に無視するため、共有エージェントやフェイルオーバチェーンは移植可能なままです。Geminiでは思考トークンが`MaxOutputTokens`に計上されるため、推論プロンプトには思考と最終回答の両方に十分な予算を与えてください。
 
-To supply an explicit multi-turn message history without using the database conversation store, call `.Messages(...)` with `ai.SystemMessage`, `ai.UserMessage`, and `ai.AssistantMessage`:
+データベースの会話ストアを使わずに、明示的な複数ターンのメッセージ履歴を指定するには、`ai.SystemMessage`、`ai.UserMessage`、`ai.AssistantMessage`を付けて`.Messages(...)`を呼び出します。
 
 ```go
 res, err := ai.Prompt("What else should I pack?").
@@ -422,11 +422,11 @@ res, err := ai.Prompt("What else should I pack?").
 ```
 
 <a name="attachments"></a>
-### Attachments
+### 添付ファイル
 
-To send images, PDFs, audio clips, or other documents alongside a prompt, pass an attachment to `.Attach(...)`.
+画像、PDF、音声クリップ、その他のドキュメントをプロンプトと一緒に送信するには、`.Attach(...)`に添付ファイルを渡します。
 
-Use `ai.FromBytes` when you already have the file's contents in memory, or `ai.FromURL` to reference a remote image or document by URL:
+ファイルの内容がすでにメモリ内にある場合は`ai.FromBytes`を使用し、URLでリモートの画像やドキュメントを参照する場合は`ai.FromURL`を使用します。
 
 ```go
 res, err := ai.Prompt("Extract the invoice total from this PDF.").
@@ -438,7 +438,7 @@ description, err := ai.Prompt("Describe what is shown in this screenshot.").
 	Run(ctx)
 ```
 
-To attach a file from your default [storage disk](filesystem.md), a named storage disk, or a local path relative to your application's base path, use `ai.FromStorage`, `ai.FromDisk`, or `ai.FromPath`. Each infers the MIME type and filename from the path and reads the file lazily when the prompt runs:
+デフォルトの[ストレージディスク](filesystem.md)、名前付きストレージディスク、またはアプリケーションのベースパスからの相対ローカルパスにあるファイルを添付するには、`ai.FromStorage`、`ai.FromDisk`、`ai.FromPath`を使用します。いずれもパスからMIMEタイプとファイル名を推論し、プロンプトの実行時にファイルを遅延して読み込みます。
 
 ```go
 res, err := ai.Prompt("Summarize the line items on this invoice.").
@@ -449,7 +449,7 @@ report := ai.FromDisk("s3", "reports/q1.pdf")
 terms := ai.FromPath("resources/terms.pdf")
 ```
 
-To attach a `*web.Upload` from a multipart form request, wrap it with `ai.FromUpload`:
+マルチパートフォームリクエストから`*web.Upload`を添付するには、`ai.FromUpload`でラップします。
 
 ```go
 res, err := ai.Prompt("List every line item and the total.").
@@ -457,7 +457,7 @@ res, err := ai.Prompt("List every line item and the total.").
 	Run(r)
 ```
 
-When you need to customize the display filename or override the inferred MIME type on any attachment, chain `.Name(...)` and `.ContentType(...)`:
+添付ファイルの表示ファイル名をカスタマイズしたり、推論されたMIMEタイプを上書きしたりする場合は、`.Name(...)`と`.ContentType(...)`をチェーンします。
 
 ```go
 invoice := ai.FromStorage("exports/42.bin").
@@ -466,16 +466,16 @@ invoice := ai.FromStorage("exports/42.bin").
 ```
 
 <a name="agents"></a>
-## Agents
+## エージェント
 
-While one-off prompts are great for quick generations, most AI features outgrow a single prompt call. When you want to package reusable instructions, tools, model configuration, middleware, or structured output so they can be shared across handlers, jobs, commands, and workflows, define a reusable agent value with `ai.Agent`. Think of an agent as a focused assistant (such as a support coach, billing specialist, or documentation helper) that you configure once and invoke wherever your application needs it.
+単発のプロンプトは素早い生成に最適ですが、ほとんどのAI機能は単一のプロンプト呼び出しの枠を超えて成長します。再利用可能な指示、ツール、モデル設定、ミドルウェア、構造化出力をパッケージ化し、ハンドラ、ジョブ、コマンド、ワークフロー間で共有したい場合は、`ai.Agent`で再利用可能なエージェント値を定義します。エージェントは、サポートコーチ、請求スペシャリスト、ドキュメントヘルパなど、アプリケーションが必要とする場所で呼び出せるように一度だけ設定する専任のアシスタントと考えてください。
 
 <a name="defining-agents"></a>
-### Defining agents
+### エージェントの定義
 
-By convention, place your agents in an `agents/` package alongside your `handlers/` and `models/` packages, keeping tools next to the agent that uses them or in a shared `tools/` package.
+慣例として、エージェントは`handlers/`や`models/`パッケージと並ぶ`agents/`パッケージに置き、ツールはそれを使用するエージェントの隣か、共有の`tools/`パッケージに置きます。
 
-Create a named agent with `ai.Agent(name)`. Because `ai.Definition[T]` is immutable, you can define agents as package-level values or return them from ordinary Go functions that accept domain inputs:
+`ai.Agent(name)`で名前付きエージェントを作成します。`ai.Definition[T]`は変更不可であるため、エージェントをパッケージレベルの値として定義したり、ドメイン入力を受け取る通常のGo関数から返したりできます。
 
 ```go
 // agents/support.go
@@ -496,9 +496,9 @@ func SupportCoachFor(plan string) ai.Definition[string] {
 ```
 
 <a name="invoking-agents"></a>
-### Invoking agents
+### エージェントの呼び出し
 
-Call `.Prompt(text)` on an agent definition to create a per-turn `ai.Pending[T]`, override any per-request options or include [attachments](#attachments) if needed, and call `.Run(ctx)`:
+エージェント定義で`.Prompt(text)`を呼び出してターンごとの`ai.Pending[T]`を作成し、必要に応じてリクエストごとのオプションを上書きしたり[添付ファイル](#attachments)を含めたりして、`.Run(ctx)`を呼び出します。
 
 ```go
 res, err := agents.SupportCoach.
@@ -512,29 +512,29 @@ res, err = agents.SupportCoach.
 ```
 
 <a name="inspecting-the-response"></a>
-#### Inspecting the response
+#### レスポンスの検査
 
-`Run(ctx)` returns a typed `*ai.Response[T]`. For text agents, both `res.Output` and `res.Text` hold the final text response; for structured agents, `res.Output` holds the validated Go struct while `res.Text` holds the raw JSON text.
+`Run(ctx)`は型付きの`*ai.Response[T]`を返します。テキストエージェントでは、`res.Output`と`res.Text`のどちらもが最終的なテキストレスポンスを保持します。構造化エージェントでは、`res.Output`が検証済みのGo構造体を保持し、`res.Text`が生のJSONテキストを保持します。
 
 ```go
-res.Output           // T (string or your structured output struct)
-res.Text             // Final assistant text
-res.Reasoning        // Model reasoning summary, if any
-res.Citations        // Web citations returned by hosted search tools
-res.ToolCalls        // All tool calls requested across the run
-res.ToolResults      // All tool results returned across the run
-res.Messages         // Full message transcript for the turn
+res.Output           // T（文字列または構造化出力の構造体）
+res.Text             // 最終的なアシスタントのテキスト
+res.Reasoning        // モデルの推論の要約（あれば）
+res.Citations        // ホスト型検索ツールが返したWeb引用
+res.ToolCalls        // 実行全体で要求されたすべてのツール呼び出し
+res.ToolResults      // 実行全体で返されたすべてのツール結果
+res.Messages         // そのターンの完全なメッセージ記録
 res.FinishReason     // ai.FinishStop, ai.FinishToolCalls, ai.FinishLength, ...
 res.StoppedBy        // ai.StoppedNatural, ai.StoppedCondition, ai.StoppedAwaitingApproval, ...
-res.Provider         // Provider that served the final step
-res.Model            // Concrete model ID that answered
-res.ConversationID   // Persisted conversation ID when Remember / ForUser is used
+res.Provider         // 最終ステップを処理したプロバイダ
+res.Model            // 応答した具体的なモデルID
+res.ConversationID   // Remember / ForUser を使った場合の永続化された会話ID
 ```
 
 <a name="token-usage-and-steps"></a>
-#### Token usage and steps
+#### トークン使用量とステップ
 
-Every response aggregates token counts across all steps in `res.Usage`. `InputTokens` holds the total prompt tokens sent to the model (including cached reads and cache writes), `OutputTokens` holds the total completion tokens generated (including reasoning tokens), and `TotalTokens()` returns their sum:
+すべてのレスポンスは、`res.Usage`内のすべてのステップにわたるトークン数を集計します。`InputTokens`はモデルへ送信したプロンプトトークンの合計（キャッシュ読み取りとキャッシュ書き込みを含む）を保持し、`OutputTokens`は生成した補完トークンの合計（推論トークンを含む）を保持し、`TotalTokens()`はその合計を返します。
 
 ```go
 slog.InfoContext(r, "Agent run completed",
@@ -548,14 +548,14 @@ slog.InfoContext(r, "Agent run completed",
 )
 ```
 
-When a provider reports [prompt caching](#prompt-caching) or reasoning usage, `CacheReadTokens`, `CacheWriteTokens`, and `ReasoningTokens` hold those counts. Call `UncachedInputTokens()` when you need the number of input tokens that were neither read from nor written to cache:
+プロバイダが[プロンプトキャッシュ](#prompt-caching)や推論の使用量を報告する場合、`CacheReadTokens`、`CacheWriteTokens`、`ReasoningTokens`がそれらの数を保持します。キャッシュから読み取られも書き込まれもしなかった入力トークンの数が必要な場合は、`UncachedInputTokens()`を呼び出します。
 
 ```go
 cached := res.Usage.CacheReadTokens
 uncached := res.Usage.UncachedInputTokens()
 ```
 
-Some providers also report details that affect what a request costs but aren't token counts, such as Anthropic's `speed` and web search count. Each step's `RawUsage` holds the provider's own `usage` object as raw JSON, so you can decode any field the provider sends:
+一部のプロバイダは、リクエストのコストに影響するがトークン数ではない詳細（Anthropicの`speed`やWeb検索回数など）も報告します。各ステップの`RawUsage`はプロバイダ独自の`usage`オブジェクトを生のJSONとして保持するため、プロバイダが送信する任意のフィールドをデコードできます。
 
 ```go
 for _, step := range res.Steps {
@@ -581,16 +581,16 @@ for _, step := range res.Steps {
 }
 ```
 
-`RawUsage` is `nil` when the provider reports no usage, and the keys inside it differ between providers.
+`RawUsage`は、プロバイダが使用量を報告しない場合は`nil`で、その中のキーはプロバイダ間で異なります。
 
-`res.Steps` records every completed model turn in order, while `res.StoppedBy` tells you why the loop ended (for example, `ai.StoppedNatural`, `ai.StoppedMaxSteps`, or `ai.StoppedAwaitingApproval`).
+`res.Steps`は完了したすべてのモデルのターンを順番に記録し、`res.StoppedBy`はループが終了した理由（`ai.StoppedNatural`、`ai.StoppedMaxSteps`、`ai.StoppedAwaitingApproval`など）を教えてくれます。
 
 <a name="returning-responses-from-handlers"></a>
-#### Returning responses from handlers
+#### ハンドラからのレスポンス返却
 
-You can format and return `res.Output` or `res.Text` in any response your handler needs (such as `web.JSON`, `web.Text`, or an Inertia page). When you want a ready-made JSON response, call `res.Response()` to turn any `*ai.Response[T]` directly into a `*web.Response`.
+`res.Output`や`res.Text`は、ハンドラが必要とする任意のレスポンス（`web.JSON`、`web.Text`、Inertiaページなど）で整形して返せます。すぐに使えるJSONレスポンスが必要な場合は、`res.Response()`を呼び出して任意の`*ai.Response[T]`を直接`*web.Response`に変換します。
 
-If the turn paused for human tool approval, `res.Response()` automatically returns the `awaiting_approval` payload with `pending_approvals` and `approval_token`:
+ターンが人間によるツール承認待ちで一時停止した場合、`res.Response()`は自動的に`pending_approvals`と`approval_token`を含む`awaiting_approval`ペイロードを返します。
 
 ```go
 type AskInput struct {
@@ -618,12 +618,12 @@ func Ask(r *web.Request) *web.Response {
 }
 ```
 
-Calling `Run(r)` waits for the full generation to finish before sending a single HTTP response. To stream tokens to the browser as they arrive, call `.Stream(r)` instead as shown in [HTTP streams](#http-streams).
+`Run(r)`を呼び出すと、単一のHTTPレスポンスを送信する前に生成全体が完了するのを待ちます。トークンを到着次第ブラウザへストリーミングするには、[HTTPストリーム](#http-streams)で示すように代わりに`.Stream(r)`を呼び出します。
 
 <a name="prompt-caching"></a>
-### Prompt caching
+### プロンプトキャッシュ
 
-When an agent sends long instructions or many tool definitions on every turn, enable prompt caching on the agent definition or on a single call to mark those blocks for provider-side caching:
+エージェントが毎ターン長い指示や多数のツール定義を送信する場合は、エージェント定義または単一の呼び出しでプロンプトキャッシュを有効にし、それらのブロックをプロバイダ側のキャッシュ対象としてマークします。
 
 ```go
 var DocsAgent = ai.Agent("docs").
@@ -634,17 +634,17 @@ var DocsAgent = ai.Agent("docs").
 	CacheToolDefinitions(true)
 ```
 
-Anthropic (directly and through Laravel Cloud Claude models) translates these flags into ephemeral `cache_control` breakpoints, and `res.Usage` reports `CacheWriteTokens` and `CacheReadTokens` when the provider returns them.
+Anthropic（直接、およびLaravel CloudのClaudeモデル経由）はこれらのフラグを一時的な`cache_control`ブレークポイントに変換し、プロバイダが返す場合は`res.Usage`が`CacheWriteTokens`と`CacheReadTokens`を報告します。
 
 <a name="streaming"></a>
-## Streaming
+## ストリーミング
 
-Long answers feel much faster when users see tokens as the model generates them. Call `.Stream(ctx)` instead of `.Run(ctx)` to get a lazy `*ai.Stream[T]`. No network request starts until you begin reading events or return the stream from a handler.
+ユーザーがモデルの生成するトークンをリアルタイムに見ると、長い回答はずっと速く感じられます。`.Run(ctx)`の代わりに`.Stream(ctx)`を呼び出すと、遅延評価の`*ai.Stream[T]`が得られます。イベントの読み込みを開始するか、ハンドラからストリームを返すまで、ネットワークリクエストは開始されません。
 
 <a name="http-streams"></a>
-### HTTP streams
+### HTTPストリーム
 
-Return `stream.Response()` from a handler to stream server-sent events to the browser:
+ハンドラから`stream.Response()`を返すと、サーバ送信イベントをブラウザへストリーミングします。
 
 ```go
 type ChatInput struct {
@@ -669,7 +669,7 @@ func Chat(r *web.Request) *web.Response {
 }
 ```
 
-By default, Laravel emits named SSE events (`stream_start`, `text_delta`, `tool_call`, `tool_progress`, `tool_result`, `step_finish`, `stream_end`) with JSON payloads:
+デフォルトでは、LaravelはJSONペイロードを伴う名前付きSSEイベント（`stream_start`、`text_delta`、`tool_call`、`tool_progress`、`tool_result`、`step_finish`、`stream_end`）を出力します。
 
 ```text
 event: stream_start
@@ -685,10 +685,10 @@ event: stream_end
 data: {"type":"stream_end","provider":"anthropic","model":"claude-sonnet-5-5"}
 ```
 
-To integrate with an existing frontend chat library without writing a custom SSE parser, switch the wire format to the [Vercel AI SDK stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol) with `.Vercel()` (compatible with `useChat` and `useCompletion`) or the [Agent User Interaction (AG-UI) protocol](https://docs.ag-ui.com) with `.AGUI()` (compatible with AG-UI clients like CopilotKit):
+カスタムのSSEパーサを書かずに既存のフロントエンドチャットライブラリと統合するには、`.Vercel()`でワイヤ形式を[Vercel AI SDKストリームプロトコル](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol)（`useChat`や`useCompletion`と互換）に切り替えるか、`.AGUI()`で[Agent User Interaction（AG-UI）プロトコル](https://docs.ag-ui.com)（CopilotKitのようなAG-UIクライアントと互換）に切り替えます。
 
 ```go
-// Vercel AI SDK stream protocol (sets x-vercel-ai-ui-message-stream: v1)
+// Vercel AI SDKストリームプロトコル（x-vercel-ai-ui-message-stream: v1 を設定）
 func ChatVercel(r *web.Request) *web.Response {
 	in, err := r.Validate[ChatInput]()
 	if err != nil {
@@ -700,7 +700,7 @@ func ChatVercel(r *web.Request) *web.Response {
 		Vercel()
 }
 
-// Agent User Interaction (AG-UI) protocol
+// Agent User Interaction（AG-UI）プロトコル
 func ChatAGUI(r *web.Request) *web.Response {
 	in, err := r.Validate[ChatInput]()
 	if err != nil {
@@ -713,7 +713,7 @@ func ChatAGUI(r *web.Request) *web.Response {
 }
 ```
 
-Some AG-UI clients, such as [TanStack AI](https://tanstack.com/ai), choose their own `threadId` and `runId`, send them with each request, and expect to see them again in the response. By default, Laravel reports the [conversation's](#storing-conversations) ID as the `threadId` and generates a new `runId` for each prompt. To report the client's IDs instead, pass them to `ThreadID` and `RunID` before you call `AGUI`:
+[TanStack AI](https://tanstack.com/ai)のようないくつかのAG-UIクライアントは、独自の`threadId`と`runId`を選択し、各リクエストで送信し、レスポンスで再び返ることを期待します。デフォルトでは、Laravelは[会話](#storing-conversations)のIDを`threadId`として報告し、プロンプトごとに新しい`runId`を生成します。クライアントのIDを報告するには、`AGUI`を呼び出す前にそれらを`ThreadID`と`RunID`に渡します。
 
 ```go
 type AGUIInput struct {
@@ -742,7 +742,7 @@ func ChatAGUI(r *web.Request) *web.Response {
 }
 ```
 
-When a browser disconnects mid-stream, Laravel cancels the upstream provider request immediately so you stop paying for unused tokens. Attach `.OnFinish(...)` to run side effects such as billing once the stream completes, `.OnError(...)` to record the error when the stream fails, such as when the provider is overloaded partway through, and `.OnAbort(...)` to detect early disconnects. `OnAbort` receives a non-canceled copy of the application context so logging and database writes still succeed:
+ブラウザがストリームの途中で切断すると、Laravelは上流のプロバイダリクエストを即座にキャンセルし、未使用のトークンへの支払いを停止します。`.OnFinish(...)`をアタッチするとストリーム完了後に請求などの副作用を実行でき、`.OnError(...)`はストリームが失敗したとき（プロバイダが途中で過負荷になった場合など）のエラーを記録し、`.OnAbort(...)`は早期切断を検出します。`OnAbort`はキャンセルされていないアプリケーションコンテキストのコピーを受け取るため、ログ出力やデータベース書き込みは引き続き成功します。
 
 ```go
 return agents.SupportCoach.Prompt(in.Message).
@@ -760,9 +760,9 @@ return agents.SupportCoach.Prompt(in.Message).
 ```
 
 <a name="consuming-streams-in-go"></a>
-### Consuming streams in Go
+### Goでのストリーム消費
 
-Inside commands, jobs, or services, range over `stream.Events()` for every event or `stream.Text()` for text deltas only. Breaking out of the loop cancels the provider request and stops any further tool execution:
+コマンド、ジョブ、サービスの内部では、すべてのイベントには`stream.Events()`を、テキスト差分のみには`stream.Text()`をレンジで反復します。ループから抜けるとプロバイダリクエストがキャンセルされ、それ以降のツール実行が停止します。
 
 ```go
 stream := agents.SupportCoach.Prompt("Explain Go context cancellation.").Stream(ctx)
@@ -775,7 +775,7 @@ for delta, err := range stream.Text() {
 }
 ```
 
-To inspect tool calls, progress updates, and the final typed `*ai.Response[T]` together, iterate `stream.Events()`:
+ツール呼び出し、進捗更新、最終的な型付き`*ai.Response[T]`をまとめて検査するには、`stream.Events()`を反復します。
 
 ```go
 for ev, err := range stream.Events() {
@@ -793,20 +793,20 @@ for ev, err := range stream.Events() {
 }
 ```
 
-A stream yields the following `ai.StreamEventKind` values:
+ストリームは以下の`ai.StreamEventKind`値を生成します。
 
-- **Lifecycle**: `StreamEventStart`, `StreamEventStepStart`, `StreamEventStepFinish`, `StreamEventFinish`
-- **Text**: `StreamEventTextStart`, `StreamEventTextDelta`, `StreamEventTextEnd`
-- **Reasoning**: `StreamEventReasoningStart`, `StreamEventReasoningDelta`, `StreamEventReasoningEnd`
-- **Tools**: `StreamEventToolInputDelta`, `StreamEventToolInputError`, `StreamEventToolCall`, `StreamEventToolProgress`, `StreamEventToolResult`, `StreamEventApprovalRequest`
-- **Provider metadata**: `StreamEventCitation`
+- **ライフサイクル**: `StreamEventStart`, `StreamEventStepStart`, `StreamEventStepFinish`, `StreamEventFinish`
+- **テキスト**: `StreamEventTextStart`, `StreamEventTextDelta`, `StreamEventTextEnd`
+- **推論**: `StreamEventReasoningStart`, `StreamEventReasoningDelta`, `StreamEventReasoningEnd`
+- **ツール**: `StreamEventToolInputDelta`, `StreamEventToolInputError`, `StreamEventToolCall`, `StreamEventToolProgress`, `StreamEventToolResult`, `StreamEventApprovalRequest`
+- **プロバイダメタデータ**: `StreamEventCitation`
 
-If you only need the final response after draining the stream, call `res, err := stream.Finish()`.
+ストリームを最後まで消費した後の最終レスポンスだけが必要な場合は、`res, err := stream.Finish()`を呼び出します。
 
 <a name="broadcasting-streams"></a>
-### Broadcasting streams
+### ストリームのブロードキャスト
 
-When an agent runs inside a background job and pushes live updates to connected browsers over WebSockets, call `stream.Broadcast(ctx, channels...)`. Laravel broadcasts each event as `ai.<event_name>` (such as `ai.text_delta`, `ai.tool_call`, and `ai.stream_end`) and returns the final `*ai.Response[T]`:
+エージェントがバックグラウンドジョブ内で実行され、WebSocket経由で接続中のブラウザへライブ更新をプッシュする場合は、`stream.Broadcast(ctx, channels...)`を呼び出します。Laravelは各イベントを`ai.<event_name>`（`ai.text_delta`、`ai.tool_call`、`ai.stream_end`など）としてブロードキャストし、最終的な`*ai.Response[T]`を返します。
 
 ```go
 ch := broadcast.Private("chats." + chatID)
@@ -816,12 +816,12 @@ res, err := agents.SupportCoach.Prompt(message).
 	Broadcast(ctx, ch)
 ```
 
-To learn more about channels and WebSockets, check out the [Broadcasting](broadcasting.md) guide.
+チャネルとWebSocketの詳細については、[ブロードキャスト](broadcasting.md)ガイドを参照してください。
 
 <a name="storing-conversations"></a>
-## Storing conversations
+## 会話の保存
 
-By default, agent calls are stateless and don't write anything to your database. To persist multi-turn chat history across HTTP requests, register Laravel's `ai.CreateTables` migration to create the `agent_conversations` and `agent_conversation_messages` tables:
+デフォルトでは、エージェントの呼び出しはステートレスであり、データベースに何も書き込みません。複数ターンのチャット履歴をHTTPリクエスト間で永続化するには、Laravelの`ai.CreateTables`マイグレーションを登録して`agent_conversations`と`agent_conversation_messages`テーブルを作成します。
 
 ```go
 // database/migrations/migrations.go
@@ -830,10 +830,10 @@ var All = []db.Migration{
 }
 ```
 
-Next, scope the first turn to an owner with `.ForUser(...)` and pass the returned `ConversationID` to `.Continue(conversationID, owner)` on every follow-up turn:
+次に、最初のターンを`.ForUser(...)`で所有者に紐付け、後続の各ターンで返された`ConversationID`を`.Continue(conversationID, owner)`に渡します。
 
 ```go
-// Start a new conversation owned by the signed-in user...
+// サインイン中のユーザーが所有する新しい会話を開始する
 first, err := agents.SupportCoach.Prompt("My invoice #1042 looks wrong.").
 	ForUser(ai.OwnerFromContext(r)).
 	ConversationTitle("Invoice #1042").
@@ -842,13 +842,13 @@ if err != nil {
 	return web.Fail(err)
 }
 
-// Continue the same conversation on a later request...
+// 後続のリクエストで同じ会話を続ける
 second, err := agents.SupportCoach.Prompt("Can you refund the duplicate charge?").
 	Continue(first.ConversationID, ai.OwnerFromContext(r)).
 	Run(r)
 ```
 
-In a single chat endpoint where the client may omit `conversation_id` on the first message and send it on follow-up turns, use `.Conversation(id, owner)` instead of branching between `ForUser` and `Continue`:
+最初のメッセージでクライアントが`conversation_id`を省略し、後続のターンで送信する可能性がある単一のチャットエンドポイントでは、`ForUser`と`Continue`を分岐させる代わりに`.Conversation(id, owner)`を使用します。
 
 ```go
 res, err := agents.SupportCoach.Prompt(in.Message).
@@ -856,49 +856,49 @@ res, err := agents.SupportCoach.Prompt(in.Message).
 	Run(r)
 ```
 
-When you pass an `ai.Owner` (`ai.OwnerFromContext(r)`, `ai.OwnerFor(user.ID)`, or `ai.OwnerForUser(user)`), Laravel enforces ownership on every read, continuation, and deletion. If another user passes someone else's `ConversationID`, Laravel returns `*ai.ConversationNotFoundError`, which `web.Fail` renders as a `404 Not Found` response without leaking whether the conversation exists.
+`ai.Owner`（`ai.OwnerFromContext(r)`、`ai.OwnerFor(user.ID)`、`ai.OwnerForUser(user)`）を渡すと、Laravelはすべての読み取り、継続、削除で所有権を強制します。別のユーザーが他人の`ConversationID`を渡した場合、Laravelは`*ai.ConversationNotFoundError`を返し、`web.Fail`は会話の存在を漏らすことなく`404 Not Found`レスポンスとしてレンダリングします。
 
-Laravel saves each message as soon as its step finishes rather than waiting until the entire turn completes. If a multi-step run fails partway through or the client disconnects, the user's prompt and any completed tool calls remain in the database.
+Laravelはターン全体が完了するのを待たず、各メッセージをステップの完了と同時に保存します。複数ステップの実行が途中で失敗したりクライアントが切断したりしても、ユーザーのプロンプトと完了したツール呼び出しはデータベースに残ります。
 
 <a name="managing-conversations"></a>
-### Managing conversations
+### 会話の管理
 
-Use `ai.Conversations()` to list, inspect, or delete stored conversations from your handlers or jobs. For example, to render a user's conversation sidebar or load the history of an open chat:
+`ai.Conversations()`を使用して、ハンドラやジョブから保存済みの会話を一覧、検査、削除します。たとえば、ユーザーの会話サイドバーをレンダリングしたり、開いているチャットの履歴を読み込んだりする場合です。
 
 ```go
 owner := ai.OwnerFromContext(r)
 
-// List the user's 20 most recently updated conversations...
+// ユーザーの最近更新された20件の会話を一覧表示する
 convs, err := ai.Conversations().ListFor(r, owner, 20)
 
-// Load one conversation and its messages...
+// 1つの会話とそのメッセージを読み込む
 conv, err := ai.Conversations().Find(r, convID, owner)
 msgs, err := ai.Conversations().Messages(r, convID, owner)
 
-// Or load only the 50 most recent messages...
+// または直近50件のメッセージのみを読み込む
 recent, err := ai.Conversations().RecentMessages(r, convID, 50, owner)
 
-// Delete a conversation and all of its messages...
+// 会話とそのすべてのメッセージを削除する
 err = ai.Conversations().Delete(r, convID, owner)
 ```
 
-The `owner` argument on `Find`, `Messages`, `RecentMessages`, and `Delete` is optional. Passing an `ai.Owner` enforces ownership and returns `*ai.ConversationNotFoundError` (`404 Not Found`) if another user owns the conversation; omitting it lets admin tools or background jobs look up or delete a conversation by ID alone.
+`Find`、`Messages`、`RecentMessages`、`Delete`の`owner`引数は省略可能です。`ai.Owner`を渡すと所有権が強制され、別のユーザーがその会話を所有している場合は`*ai.ConversationNotFoundError`（`404 Not Found`）が返ります。省略すると、管理ツールやバックグラウンドジョブがIDだけで会話を検索・削除できます。
 
 <a name="attachments-in-stored-conversations"></a>
-### Attachments in stored conversations
+### 保存された会話の添付ファイル
 
-When a message has [attachments](#attachments) from a storage disk or a local path, Laravel stores a reference to each file and reads it again on later turns, so keep the files for as long as the conversation may continue. If a file has been deleted, Laravel tells the model that the attachment is no longer available and continues the conversation. Uploaded files are saved in the database with the message, so for large uploads, [store the file](filesystem.md) first and attach it with `ai.FromStorage`.
+メッセージにストレージディスクやローカルパスからの[添付ファイル](#attachments)がある場合、Laravelは各ファイルへの参照を保存し、以降のターンで再び読み込みます。そのため、会話が続く可能性がある間はファイルを保持してください。ファイルが削除されている場合、Laravelは添付ファイルが利用できなくなったことをモデルに伝えて会話を続けます。アップロードされたファイルはメッセージと共にデータベースに保存されるため、大きなアップロードでは先に[ファイルを保存](filesystem.md)し、`ai.FromStorage`で添付してください。
 
 <a name="limiting-loaded-messages"></a>
-### Limiting loaded messages
+### 読み込むメッセージの制限
 
-When resuming a conversation, Laravel loads the most recent 100 messages by default (`ai.DefaultMaxConversationMessages`) and trims any leading orphaned tool-result message if the cutoff splits a tool call pair. To change that window, call `.MaxConversationMessages(...)` on an agent definition or a single turn:
+会話を再開するとき、Laravelはデフォルトで直近100件のメッセージを読み込み（`ai.DefaultMaxConversationMessages`）、カットオフがツール呼び出しのペアを分割する場合は先頭の孤立したツール結果メッセージを取り除きます。このウィンドウを変更するには、エージェント定義または単一のターンで`.MaxConversationMessages(...)`を呼び出します。
 
 ```go
 var SupportCoach = ai.Agent("support-coach").
 	MaxConversationMessages(50)
 
-// Or override it for a single turn...
+// または単一のターンで上書きする
 res, err := SupportCoach.Prompt("What did we decide?").
 	Continue(conversationID, ai.OwnerFromContext(r)).
 	MaxConversationMessages(25).
@@ -906,19 +906,19 @@ res, err := SupportCoach.Prompt("What did we decide?").
 ```
 
 <a name="pruning-old-conversations"></a>
-### Pruning old conversations
+### 古い会話の剪定
 
-Call `ai.PruneConversations(ctx, olderThan)` from a scheduled task to remove inactive conversations and their messages:
+スケジュールタスクから`ai.PruneConversations(ctx, olderThan)`を呼び出して、非アクティブな会話とそのメッセージを削除します。
 
 ```go
-// Delete conversations untouched for more than 30 days...
+// 30日以上更新されていない会話を削除する
 deleted, err := ai.PruneConversations(ctx, 30*24*time.Hour)
 ```
 
 <a name="attaching-metadata"></a>
-### Attaching metadata
+### メタデータの付与
 
-Call `.Meta(key, value)` to store custom JSON metadata (such as a tenant ID or request source) alongside the persisted message rows for that turn:
+`.Meta(key, value)`を呼び出して、そのターンの永続化されたメッセージ行と共にカスタムのJSONメタデータ（テナントIDやリクエスト元など）を保存します。
 
 ```go
 res, err := agents.SupportCoach.Prompt(question).
@@ -928,44 +928,44 @@ res, err := agents.SupportCoach.Prompt(question).
 ```
 
 <a name="database-tables"></a>
-### Database tables
+### データベーステーブル
 
-The `ai.CreateTables` migration creates two tables that you can also query directly (for example, to render a user's conversation sidebar, inspect token usage, or find turns awaiting approval).
+`ai.CreateTables`マイグレーションは2つのテーブルを作成し、これらを直接クエリすることもできます（たとえば、ユーザーの会話サイドバーをレンダリングしたり、トークン使用量を検査したり、承認待ちのターンを検索したりするため）。
 
-**`agent_conversations`** (indexed on `(user_id, updated_at)` and `(updated_at)`):
+**`agent_conversations`**（`(user_id, updated_at)`と`(updated_at)`にインデックス）。
 
-| Column | Description |
+| カラム | 説明 |
 | --- | --- |
-| `id` | UUIDv7 string primary key |
-| `user_id` | Nullable owner ID string |
-| `agent` | Name of the agent that owns the conversation |
-| `title` | Title derived from the opening prompt or `.ConversationTitle(...)` |
-| `pending_state` | Nullable JSON state for turns paused awaiting tool approval |
-| `created_at`, `updated_at` | Timestamps |
+| `id` | UUIDv7文字列の主キー |
+| `user_id` | NULL許容の所有者ID文字列 |
+| `agent` | 会話を所有するエージェントの名前 |
+| `title` | 最初のプロンプトまたは`.ConversationTitle(...)`から導出されたタイトル |
+| `pending_state` | ツール承認待ちで一時停止したターンのNULL許容JSON状態 |
+| `created_at`, `updated_at` | タイムスタンプ |
 
-**`agent_conversation_messages`** (indexed on `(conversation_id, created_at)` and `(user_id)`):
+**`agent_conversation_messages`**（`(conversation_id, created_at)`と`(user_id)`にインデックス）。
 
-| Column | Description |
+| カラム | 説明 |
 | --- | --- |
-| `id` | UUIDv7 string primary key |
-| `conversation_id` | Links to `agent_conversations.id` |
-| `user_id` | Nullable owner ID string |
-| `agent` | Name of the agent that handled the turn |
-| `role` | `"system"`, `"user"`, `"assistant"`, or `"tool"` |
-| `status` | `"completed"`, `"awaiting_approval"`, or `"failed"` |
-| `content` | Plain text content for display or search |
-| `parts` | Serialized message parts JSON for replay |
-| `attachments` | Nullable JSON attachments sent on the message |
-| `tool_calls` | Nullable JSON tool calls requested on the turn |
-| `tool_results` | Nullable JSON tool results returned on the turn |
-| `usage` | Nullable JSON token counts on assistant turns |
-| `meta` | Nullable JSON with provider metadata and custom `.Meta(...)` fields |
-| `created_at` | Timestamp |
+| `id` | UUIDv7文字列の主キー |
+| `conversation_id` | `agent_conversations.id`へのリンク |
+| `user_id` | NULL許容の所有者ID文字列 |
+| `agent` | そのターンを処理したエージェントの名前 |
+| `role` | `"system"`、`"user"`、`"assistant"`、または`"tool"` |
+| `status` | `"completed"`、`"awaiting_approval"`、または`"failed"` |
+| `content` | 表示や検索用のプレーンテキスト内容 |
+| `parts` | 再生用にシリアライズされたメッセージパーツJSON |
+| `attachments` | メッセージで送信されたNULL許容JSON添付ファイル |
+| `tool_calls` | ターンで要求されたNULL許容JSONツール呼び出し |
+| `tool_results` | ターンで返されたNULL許容JSONツール結果 |
+| `usage` | アシスタントのターンのNULL許容JSONトークン数 |
+| `meta` | プロバイダメタデータとカスタムの`.Meta(...)`フィールドを含むNULL許容JSON |
+| `created_at` | タイムスタンプ |
 
 <a name="structured-output"></a>
-## Structured output
+## 構造化出力
 
-When your application needs typed data instead of prose, call `.Output[T]()` on an agent definition or prompt. Laravel derives a JSON Schema from `T`'s struct tags and sends it to the provider. Laravel validates the JSON response against the schema before decoding it into `res.Output`:
+アプリケーションが散文ではなく型付きデータを必要とする場合は、エージェント定義またはプロンプトで`.Output[T]()`を呼び出します。Laravelは`T`の構造体タグからJSONスキーマを導出してプロバイダへ送信します。LaravelはJSONレスポンスを`res.Output`へデコードする前にスキーマに対して検証します。
 
 ```go
 type TicketTriage struct {
@@ -984,16 +984,16 @@ if err != nil {
 	return web.Fail(err)
 }
 
-// res.Output has type TicketTriage...
+// res.Outputの型はTicketTriage
 priority := res.Output.Priority
 ```
 
-Calling `.Output[T]()` preserves any tools, instructions, middleware, and provider settings already attached to the agent or prompt. You may also create a typed agent directly with `ai.AgentOf[TicketTriage]("ticket-triager")`.
+`.Output[T]()`を呼び出すと、エージェントやプロンプトにすでにアタッチされているツール、指示、ミドルウェア、プロバイダ設定が保持されます。`ai.AgentOf[TicketTriage]("ticket-triager")`で型付きエージェントを直接作成することもできます。
 
 <a name="ad-hoc-structured-output"></a>
-### Ad-hoc structured output
+### アドホックな構造化出力
 
-For one-off extractions, chain `.Output[T]()` on `ai.Prompt` or start directly with `ai.Structured[T]`:
+単発の抽出では、`ai.Prompt`で`.Output[T]()`をチェーンするか、`ai.Structured[T]`から直接始めます。
 
 ```go
 res, err := ai.Structured[TicketTriage]("Classify: " + ticket.Body).
@@ -1002,33 +1002,33 @@ res, err := ai.Structured[TicketTriage]("Classify: " + ticket.Body).
 ```
 
 <a name="enums-and-field-descriptions"></a>
-### Enums and field descriptions
+### Enumとフィールドの説明
 
-Guide the model and tighten validation with standard `json`, `description`, and `ai` struct tags:
+標準の`json`、`description`、`ai`構造体タグでモデルを誘導し、検証を厳格にします。
 
-- `description:"..."` adds a JSON Schema description for the field.
-- `ai:"enum=a|b|c"` restricts a string field to an explicit list of values.
-- `ai:"min=N,max=N"` enforces numeric bounds (or minimum/maximum length on strings and slices).
-- `ai:"min_len=N,max_len=N"` enforces rune counts on strings or element counts on slices.
-- `ai:"pattern=REGEX"` validates a string against a Go regular expression.
-- `ai:"required"` or `ai:"optional"` overrides whether a field is required (pointer fields and `omitempty`/`omitzero` fields default to optional).
+- `description:"..."`はフィールドのJSONスキーマ説明を追加します。
+- `ai:"enum=a|b|c"`は文字列フィールドを明示的な値のリストに制限します。
+- `ai:"min=N,max=N"`は数値の境界（または文字列とスライスの最小・最大長）を強制します。
+- `ai:"min_len=N,max_len=N"`は文字列のルーン数またはスライスの要素数を強制します。
+- `ai:"pattern=REGEX"`は文字列をGoの正規表現に対して検証します。
+- `ai:"required"`または`ai:"optional"`は、フィールドが必須かどうかを上書きします（ポインタフィールドと`omitempty`/`omitzero`フィールドはデフォルトでオプションです）。
 
-For schemas that cannot be expressed with struct tags, implement `ai.SchemaProvider` (`Schema() ai.Schema`) on your type.
+構造体タグで表現できないスキーマについては、型に`ai.SchemaProvider`（`Schema() ai.Schema`）を実装します。
 
 <a name="validating-model-output"></a>
-### Validating model output
+### モデル出力の検証
 
-Laravel validates the model's raw JSON against your schema constraints before decoding into Go. If the first response violates a constraint or contains invalid JSON, Laravel automatically runs one repair retry that feeds the validation error back to the model. If the repaired response still fails validation, `Run` returns `*ai.InvalidOutputError`.
+LaravelはGoへデコードする前に、モデルの生のJSONをスキーマの制約に対して検証します。最初のレスポンスが制約に違反しているか不正なJSONを含む場合、Laravelは検証エラーをモデルへフィードバックする修復リトライを自動的に1回実行します。修復後のレスポンスも検証に失敗した場合、`Run`は`*ai.InvalidOutputError`を返します。
 
 <a name="tools"></a>
-## Tools
+## ツール
 
-Tools let an agent look up live database rows, call internal services, or take actions on behalf of the user. When a model requests a tool call, Laravel validates the arguments, runs your Go handler, feeds the JSON result back to the model, and continues the loop until the model produces a final answer or hits a stop condition.
+ツールを使うと、エージェントはライブのデータベース行を検索したり、内部サービスを呼び出したり、ユーザーの代わりにアクションを実行したりできます。モデルがツール呼び出しを要求すると、Laravelは引数を検証し、Goハンドラを実行し、JSON結果をモデルへ返し、モデルが最終回答を生成するか停止条件に達するまでループを続けます。
 
 <a name="defining-tools"></a>
-### Defining tools
+### ツールの定義
 
-Build a typed tool with `ai.Function[In, Out]`. Laravel derives the tool's input JSON Schema from `In`, validates incoming arguments against it, and marshals `Out` back to JSON for the model:
+`ai.Function[In, Out]`で型付きツールを構築します。Laravelは`In`からツールの入力JSONスキーマを導出し、受信した引数をそれに対して検証し、`Out`をモデル用のJSONへマーシャリングします。
 
 ```go
 type OrderLookup struct {
@@ -1059,11 +1059,11 @@ var OrderAgent = ai.Agent("order-assistant").
 ```
 
 <a name="accessing-services-and-the-database"></a>
-#### Accessing services and the database
+#### サービスとデータベースへのアクセス
 
-Every tool handler receives the active `context.Context` from `Run(ctx)` or `Stream(ctx)`. That means `services.From(ctx)`, `db` queries (including any open `db.Transaction`), `cache`, `storage`, and `auth.ID(ctx)` work inside tool handlers the same way they work inside HTTP handlers.
+すべてのツールハンドラは、`Run(ctx)`または`Stream(ctx)`からアクティブな`context.Context`を受け取ります。つまり、`services.From(ctx)`、`db`クエリ（開いている`db.Transaction`を含む）、`cache`、`storage`、`auth.ID(ctx)`は、HTTPハンドラ内と同じようにツールハンドラ内でも動作します。
 
-When an agent runs outside an HTTP request, such as inside a queued job or workflow step, attach the user to the context with `auth.WithUser` before running the agent if your tools read `auth.ID(ctx)`:
+エージェントがHTTPリクエストの外（キューに入ったジョブやワークフローのステップ内など）で実行される場合、ツールが`auth.ID(ctx)`を読み取るなら、エージェントを実行する前に`auth.WithUser`でユーザーをコンテキストにアタッチしてください。
 
 ```go
 ctx = auth.WithUser(ctx, &user)
@@ -1072,9 +1072,9 @@ res, err := OrderAgent.Prompt("Summarize my recent orders.").Run(ctx)
 ```
 
 <a name="tool-context"></a>
-#### Tool context
+#### ツールコンテキスト
 
-Inside a tool handler, call `ai.ToolContextFrom(ctx)` to read the current `CallID`, `ToolName`, `InvocationID`, and `StepNumber` for logging or correlation. For long-running tools in a streaming run, call `ai.Progress(ctx, data)` to emit live preliminary updates to the client:
+ツールハンドラ内で`ai.ToolContextFrom(ctx)`を呼び出し、ログ出力や相関のために現在の`CallID`、`ToolName`、`InvocationID`、`StepNumber`を読み取ります。ストリーミング実行での長時間実行ツールでは、`ai.Progress(ctx, data)`を呼び出して予備的なライブ更新をクライアントへ出力します。
 
 ```go
 var RunReport = ai.Function("run_report", "Generate a quarterly sales report.",
@@ -1098,12 +1098,12 @@ var RunReport = ai.Function("run_report", "Generate a quarterly sales report.",
 )
 ```
 
-Progress updates are streamed live to your client while the tool is still running and are never sent to the AI provider, so they work identically with every provider. On Laravel's default SSE stream, each update arrives as a `tool_progress` event; on `.Vercel()` streams, it emits a `tool-output-available` chunk with `preliminary: true`; and on `.AGUI()` streams, it emits a `CUSTOM` event (`name: "tool_progress"`). When the agent runs without streaming (for example, in a queued job or with `.Run(ctx)`), `ai.Progress` is a silent no-op.
+進捗更新はツールの実行中にクライアントへライブでストリーミングされ、AIプロバイダへは送信されないため、すべてのプロバイダで同じように動作します。LaravelのデフォルトのSSEストリームでは各更新が`tool_progress`イベントとして届きます。`.Vercel()`ストリームでは`preliminary: true`付きの`tool-output-available`チャンクを出力し、`.AGUI()`ストリームでは`CUSTOM`イベント（`name: "tool_progress"`）を出力します。エージェントがストリーミングなしで実行される場合（キューに入ったジョブや`.Run(ctx)`など）、`ai.Progress`は何もしないサイレントなno-opです。
 
 <a name="concurrency-and-errors"></a>
-### Concurrency and errors
+### 並行性とエラー
 
-By default, Laravel executes tool calls sequentially (`ToolConcurrency(1)`), which keeps database transactions and ordered side effects predictable. When an agent exposes independent read-only tools and you want parallel execution within a step, set `.ToolConcurrency(n)`:
+デフォルトでは、Laravelはツール呼び出しを順次実行します（`ToolConcurrency(1)`）。これによりデータベーストランザクションと順序付きの副作用が予測可能になります。エージェントが独立した読み取り専用ツールを公開しており、1ステップ内で並列実行したい場合は、`.ToolConcurrency(n)`を設定します。
 
 ```go
 var ResearchAgent = ai.Agent("researcher").
@@ -1111,14 +1111,14 @@ var ResearchAgent = ai.Agent("researcher").
 	ToolConcurrency(4)
 ```
 
-Set a per-tool deadline with `.Timeout(10 * time.Second)` on any `ai.Tool`. If a tool handler returns an error or panics, Laravel catches it, dispatches `ai.ToolFailed`, and returns an error `ai.ToolResult` to the model so the model can recover or explain the failure instead of crashing the request.
+任意の`ai.Tool`で`.Timeout(10 * time.Second)`を設定して、ツールごとの期限を指定できます。ツールハンドラがエラーを返したりパニックを起こしたりした場合、Laravelはそれを捕捉し、`ai.ToolFailed`をディスパッチし、エラーの`ai.ToolResult`をモデルへ返すため、モデルはリクエストをクラッシュさせる代わりに失敗から回復したり説明したりできます。
 
 <a name="sub-agents"></a>
-### Sub-agents
+### サブエージェント
 
-Complex workflows often work better when split across focused specialists rather than stuffing every instruction and tool into a single prompt. With `ai.AgentTool`, you can expose any `ai.Definition[T]` as a tool that a coordinator agent can delegate work to.
+複雑なワークフローは、すべての指示とツールを単一のプロンプトに詰め込むより、焦点を絞った専門家に分割した方がうまくいくことがよくあります。`ai.AgentTool`を使えば、任意の`ai.Definition[T]`を、コーディネータエージェントが作業を委任できるツールとして公開できます。
 
-When the parent model decides to delegate, it invokes the sub-agent tool with a prompt string. The sub-agent runs with its own model, instructions, and tools, and returns its final output back to the parent agent (automatically serialized to JSON if the sub-agent uses [structured output](#structured-output)):
+親モデルが委任を決定すると、プロンプト文字列でサブエージェントツールを呼び出します。サブエージェントは独自のモデル、指示、ツールで実行され、最終出力を親エージェントへ返します（サブエージェントが[構造化出力](#structured-output)を使用する場合は自動的にJSONへシリアライズされます）。
 
 ```go
 var BillingSpecialist = ai.Agent("billing-specialist").
@@ -1138,15 +1138,15 @@ var FrontDesk = ai.Agent("front-desk").
 ```
 
 > [!NOTE]
-> Sub-agents can't use tools that require [human approval](#tool-approvals). If a sub-agent calls one, the tool doesn't run, and the parent agent is told that the sub-agent's call failed. Register tools that need approval on the parent agent instead.
+> サブエージェントは[人間の承認](#tool-approvals)を必要とするツールを使用できません。サブエージェントがそのようなツールを呼び出しても、ツールは実行されず、親エージェントにはサブエージェントの呼び出しが失敗したことが通知されます。承認が必要なツールは、代わりに親エージェントに登録してください。
 
 <a name="dynamic-and-provider-tools"></a>
-### Dynamic and provider tools
+### 動的ツールとプロバイダツール
 
 <a name="dynamic-tools"></a>
-#### Dynamic tools
+#### 動的ツール
 
-When a tool's schema is only known at runtime, such as tools loaded from an MCP server or database-defined webhooks, create it with `ai.Dynamic` and attach it to any agent or prompt:
+ツールのスキーマが実行時にしか分からない場合（MCPサーバから読み込まれたツールやデータベース定義のWebフックなど）、`ai.Dynamic`で作成して任意のエージェントやプロンプトにアタッチします。
 
 ```go
 mcpTool := ai.Dynamic("query_crm", "Search CRM contacts.", runtimeSchema,
@@ -1161,9 +1161,9 @@ res, err := ai.Prompt("Find open deals for Acme Corp.").
 ```
 
 <a name="provider-tools"></a>
-#### Provider tools
+#### プロバイダツール
 
-Enable provider-hosted capabilities alongside your local tools:
+ローカルツールと並べてプロバイダがホストする機能を有効にします。
 
 ```go
 res, err := ai.Prompt("What changed in Go 1.27?").
@@ -1176,26 +1176,26 @@ res, err := ai.Prompt("What changed in Go 1.27?").
 	Run(r)
 ```
 
-The Laravel Cloud Model Gateway does not run provider tools, so `laravel-cloud` refuses them before sending the request.
+Laravel Cloud Model Gatewayはプロバイダツールを実行しないため、`laravel-cloud`はリクエストを送信する前にそれらを拒否します。
 
 <a name="tool-choice-and-repair"></a>
-### Tool choice and repair
+### ツールの選択と修復
 
-To force the model to call a tool, pass `ai.ToolChoiceRequired` or `ai.ToolChoiceNamed("...")` to `.ToolChoice(...)` (or `ai.ToolChoiceNone` to disable tools for a prompt):
+モデルにツールを呼び出させるには、`ai.ToolChoiceRequired`または`ai.ToolChoiceNamed("...")`を`.ToolChoice(...)`に渡します（プロンプトでツールを無効にするには`ai.ToolChoiceNone`を渡します）。
 
 ```go
-// Require the model to call at least one tool...
+// モデルに少なくとも1つのツールを呼び出すよう要求する
 res, err := OrderAgent.Prompt("Check order #42").
 	ToolChoice(ai.ToolChoiceRequired).
 	Run(r)
 
-// Or require a specific tool by name...
+// または名前で特定のツールを要求する
 res, err = OrderAgent.Prompt("Check order #42").
 	ToolChoice(ai.ToolChoiceNamed("lookup_order")).
 	Run(r)
 ```
 
-If a model hallucinates a misspelled tool name or malformed arguments, register `.RepairToolCall(...)` to inspect the failure and return a corrected `*ai.ToolCall`. By default, an unfixed unknown tool name fails the run with `*ai.NoSuchToolError`; enable `.RepairUnknownTools(true)` to send the list of available tools back to the model as a tool error result so it can retry on the next step (which also increases the default step budget by 1):
+モデルがスペルミスのあるツール名や不正な引数をハルシネートした場合は、`.RepairToolCall(...)`を登録して失敗を検査し、修正した`*ai.ToolCall`を返します。デフォルトでは、修正されない不明なツール名は`*ai.NoSuchToolError`で実行を失敗させます。`.RepairUnknownTools(true)`を有効にすると、利用可能なツールのリストをツールエラー結果としてモデルへ送り返し、次のステップで再試行できます（これによりデフォルトのステップ予算も1増えます）。
 
 ```go
 agent := ai.Agent("assistant").
@@ -1212,14 +1212,14 @@ agent := ai.Agent("assistant").
 ```
 
 <a name="controlling-the-step-loop"></a>
-## Controlling the step loop
+## ステップループの制御
 
-Every tool-using agent runs a step loop: prepare the step, call the model, validate output or execute tools, and repeat until the model finishes or a limit is reached. Laravel gives you both lightweight per-agent hooks (`PrepareStep`, `OnStart`, `OnStepStart`, `OnStepFinish`, `OnToolStart`, `OnToolFinish`, `StopWhen`) and composable `ai.Middleware` so you can customize the loop without rewriting it.
+ツールを使用するすべてのエージェントはステップループを実行します。ステップを準備し、モデルを呼び出し、出力を検証するかツールを実行し、モデルが完了するか制限に達するまで繰り返します。Laravelは、軽量なエージェントごとのフック（`PrepareStep`、`OnStart`、`OnStepStart`、`OnStepFinish`、`OnToolStart`、`OnToolFinish`、`StopWhen`）と、合成可能な`ai.Middleware`の両方を提供するため、ループを書き直さずにカスタマイズできます。
 
 <a name="preparing-steps-and-stop-conditions"></a>
-### Preparing steps and stop conditions
+### ステップの準備と停止条件
 
-Use `.PrepareStep(...)` to adjust the model tier, instructions, tools, tool choice, or messages right before each model call. For example, you might force a research tool on step 1 with a cheaper model and switch to `ai.Smartest` for the final synthesis:
+`.PrepareStep(...)`を使用して、各モデル呼び出しの直前でモデルティア、指示、ツール、ツール選択、またはメッセージを調整します。たとえば、ステップ1では安価なモデルでリサーチツールを強制し、最終的な統合では`ai.Smartest`に切り替えることができます。
 
 ```go
 var Analyst = ai.Agent("analyst").
@@ -1238,9 +1238,9 @@ var Analyst = ai.Agent("analyst").
 	StopWhen(ai.TokenBudgetExceeds(50_000))
 ```
 
-Built-in stop conditions include `ai.StepCountIs(n)`, `ai.HasToolCall(name)`, `ai.TokenBudgetExceeds(tokens)`, `ai.FinishReasonIs(reason)`, `ai.AnyStop(...)`, and `ai.AllStop(...)`.
+組み込みの停止条件には`ai.StepCountIs(n)`、`ai.HasToolCall(name)`、`ai.TokenBudgetExceeds(tokens)`、`ai.FinishReasonIs(reason)`、`ai.AnyStop(...)`、`ai.AllStop(...)`があります。
 
-You can also attach `.PrepareStep(...)` and `.StopWhen(...)` to a single prompt call, and inspect `res.StoppedBy` afterwards to see why the loop ended:
+`.PrepareStep(...)`と`.StopWhen(...)`を単一のプロンプト呼び出しにアタッチし、後から`res.StoppedBy`を検査してループが終了した理由を確認することもできます。
 
 ```go
 res, err := Analyst.Prompt("Summarize Q3 churn drivers.").
@@ -1260,22 +1260,22 @@ if err != nil {
 
 switch res.StoppedBy {
 case ai.StoppedNatural:
-	// The model finished normally...
+	// モデルが正常に完了した
 case ai.StoppedMaxSteps, ai.StoppedCondition:
-	// Hit a step limit or stop condition...
+	// ステップ制限または停止条件に達した
 case ai.StoppedMiddleware:
-	// Halted by step middleware...
+	// ステップミドルウェアによって停止された
 case ai.StoppedAwaitingApproval:
-	// Paused waiting for tool approval...
+	// ツール承認待ちで一時停止した
 }
 ```
 
-If the loop reaches `.MaxSteps(n)` without finishing naturally or matching a stop condition, `Run` returns `*ai.TooManyStepsError`.
+ループが正常に完了したり停止条件に一致したりせずに`.MaxSteps(n)`に達した場合、`Run`は`*ai.TooManyStepsError`を返します。
 
 <a name="pruning-messages"></a>
-### Pruning messages
+### メッセージの削減
 
-Long tool loops can accumulate large tool outputs and reasoning blocks that inflate token costs or crowd the context window. Call `ai.PruneMessages` inside `PrepareStep` to keep the in-memory messages sent to the provider compact while always preserving system messages and avoiding orphaned tool result turns. This never deletes messages from a persisted [conversation](#storing-conversations):
+長いツールループは、トークンコストを膨らませたりコンテキストウィンドウを圧迫したりする大きなツール出力や推論ブロックを蓄積することがあります。`PrepareStep`内で`ai.PruneMessages`を呼び出して、プロバイダへ送信するメモリ内メッセージをコンパクトに保ちつつ、システムメッセージを常に保持し、孤立したツール結果ターンを避けます。これは永続化された[会話](#storing-conversations)からメッセージを削除することはありません。
 
 ```go
 PrepareStep(func(ctx context.Context, step *ai.PendingStep) error {
@@ -1289,9 +1289,9 @@ PrepareStep(func(ctx context.Context, step *ai.PendingStep) error {
 ```
 
 <a name="step-middleware"></a>
-### Step middleware
+### ステップミドルウェア
 
-When you want to reuse logging, guardrails, rate limits, or permission checks across multiple agents, package them as an `ai.Middleware` with `Step` and/or `Tool` interceptors and attach them with `.Use(...)`:
+ログ出力、ガードレール、レート制限、権限チェックを複数のエージェント間で再利用する場合は、`Step`および`Tool`インターセプタ付きの`ai.Middleware`としてパッケージ化し、`.Use(...)`でアタッチします。
 
 ```go
 var AuditMiddleware = ai.Middleware{
@@ -1313,17 +1313,17 @@ var AuditMiddleware = ai.Middleware{
 var SupportAgent = ai.Agent("support").Use(AuditMiddleware)
 ```
 
-Returning `ai.StopStep()` on `outcome.Action` ends the loop cleanly after the current step with `ai.StoppedMiddleware`. Use `PrepareStep` and `StopWhen` for rules specific to one agent; reach for `ai.Middleware` when you need to wrap provider or tool calls, cache responses, or reuse one policy across multiple agents.
+`outcome.Action`で`ai.StopStep()`を返すと、現在のステップの後に`ai.StoppedMiddleware`でループをクリーンに終了します。単一のエージェントに固有のルールには`PrepareStep`と`StopWhen`を使用し、プロバイダやツールの呼び出しをラップしたり、レスポンスをキャッシュしたり、1つのポリシーを複数のエージェントで再利用したりする必要がある場合は`ai.Middleware`を利用してください。
 
 <a name="tool-approvals"></a>
-## Tool approvals
+## ツールの承認
 
-Some tools carry real-world consequences, such as issuing refunds, deleting records, or deploying releases. Mark those tools for human approval so Laravel pauses the agent loop before executing them and resumes only after a person approves or denies each call.
+一部のツールは、返金の発行、レコードの削除、リリースのデプロイなど、現実世界への影響を伴います。それらのツールを人間の承認対象としてマークすると、Laravelは実行前にエージェントループを一時停止し、人が各呼び出しを承認または拒否した後にのみ再開します。
 
 <a name="requiring-approval"></a>
-### Requiring approval
+### 承認の要求
 
-Call `.NeedsApproval()` to always require human confirmation before a tool executes:
+`.NeedsApproval()`を呼び出すと、ツールの実行前に常に人間の確認を要求します。
 
 ```go
 type DeleteFileInput struct {
@@ -1340,7 +1340,7 @@ var DeleteFile = ai.Function("delete_file", "Delete a file from storage.",
 ).NeedsApproval()
 ```
 
-When blanket approval is too strict, call `.NeedsApprovalWhen(fn)` to decide dynamically from the tool's arguments:
+一律の承認が厳しすぎる場合は、`.NeedsApprovalWhen(fn)`を呼び出してツールの引数から動的に判定します。
 
 ```go
 type RefundInput struct {
@@ -1365,14 +1365,14 @@ var IssueRefund = ai.Function("issue_refund", "Issue a refund for an order.",
 })
 ```
 
-Laravel re-evaluates approval predicates after `RepairToolCall` runs, so repaired arguments can never bypass a conditional approval check.
+Laravelは`RepairToolCall`の実行後に承認述語を再評価するため、修復された引数が条件付き承認チェックを回避することはできません。
 
-Approving a tool call doesn't check that the user is allowed to perform the action, so authorize the action inside the tool, as you would in a route handler. In this example, the `RefundOrder` policy decides whether the user may refund the order. To learn more about writing policies, check out the [authorization guide](authorization.md#writing-policies).
+ツール呼び出しの承認は、ユーザーがそのアクションを実行する権限を持っているかをチェックしないため、ルートハンドラと同様にツール内でアクションを認可してください。この例では、`RefundOrder`ポリシーがユーザーが注文を返金できるかを判断します。ポリシーの記述の詳細については、[認可ガイド](authorization.md#writing-policies)を参照してください。
 
 <a name="inspecting-and-resuming-approvals"></a>
-### Inspecting and resuming approvals
+### 承認の検査と再開
 
-When one or more tools require approval, `Run` returns a response with `res.AwaitingApproval() == true`, `res.StoppedBy == ai.StoppedAwaitingApproval`, the list of `res.PendingApprovals`, and a sealed `res.ApprovalToken` encrypted and authenticated with `APP_KEY` so clients cannot tamper with pending tool arguments or history. If the turn is backed by a database conversation (`ForUser`, `Continue`, `Conversation`, or `Remember`), Laravel saves the pending state on the conversation row and expects you to resume via `Resume(conversationID, decisions, owner)`:
+1つ以上のツールが承認を要求する場合、`Run`は`res.AwaitingApproval() == true`、`res.StoppedBy == ai.StoppedAwaitingApproval`、`res.PendingApprovals`のリスト、および`APP_KEY`で暗号化・認証された封印済みの`res.ApprovalToken`を持つレスポンスを返すため、クライアントは保留中のツール引数や履歴を改ざんできません。ターンがデータベースの会話（`ForUser`、`Continue`、`Conversation`、`Remember`）に支えられている場合、Laravelは会話行に保留状態を保存し、`Resume(conversationID, decisions, owner)`で再開することを期待します。
 
 ```go
 res, err := BillingAgent.Prompt("Refund $120 on order #99.").
@@ -1384,31 +1384,31 @@ if err != nil {
 
 if res.AwaitingApproval() {
 	for _, approval := range res.PendingApprovals {
-		// approval.CallID, approval.ToolName, approval.Arguments...
+		// approval.CallID, approval.ToolName, approval.Arguments
 	}
 }
 ```
 
-Build decisions with `ai.Approve(callID)`, `ai.ApproveWith(callID, editedArgs)`, `ai.Deny(callID, reason)`, and `ai.AlwaysApprove(callID)`:
+`ai.Approve(callID)`、`ai.ApproveWith(callID, editedArgs)`、`ai.Deny(callID, reason)`、`ai.AlwaysApprove(callID)`で決定を構築します。
 
 ```go
 decisions := ai.Approve(callID)
-// Or edit arguments before execution:
+// または実行前に引数を編集する
 decisions = ai.ApproveWith(callID, RefundInput{OrderID: "ord_1042", Amount: 50})
-// Or deny with feedback the model sees:
+// またはモデルが目にするフィードバックを添えて拒否する
 decisions = ai.Deny(callID, "Order is past the 30-day refund window.")
-// Or approve and skip future prompts for this tool in the resumed turn:
+// または承認し、再開されたターンでこのツールの今後のプロンプトをスキップする
 decisions = ai.AlwaysApprove(callID)
 ```
 
-Laravel validates the entire `Decisions` set against every pending call before executing any approved tool. If a call ID is missing, unknown, or the token was tampered with, Laravel returns `*ai.ApprovalMismatchError` (HTTP `409 Conflict`) without executing a single tool.
+Laravelは承認されたツールを実行する前に、`Decisions`セット全体をすべての保留中の呼び出しに対して検証します。呼び出しIDが欠けている、不明である、またはトークンが改ざんされている場合、Laravelはツールを1つも実行せずに`*ai.ApprovalMismatchError`（HTTP `409 Conflict`）を返します。
 
-During [streaming](#streaming), a pause emits a `tool_approval_request` event on Laravel's default SSE stream, native tool approval parts on `.Vercel()` streams, and interrupts on `.AGUI()` streams.
+[ストリーミング](#streaming)中、一時停止はLaravelのデフォルトのSSEストリームでは`tool_approval_request`イベントを、`.Vercel()`ストリームではネイティブのツール承認パーツを、`.AGUI()`ストリームでは割り込みを発行します。
 
 <a name="complete-approval-flow"></a>
-### Complete approval flow
+### 完全な承認フロー
 
-For database-backed conversations, the approval flow spans two HTTP handlers. First, start the conversation with `.ForUser(...)` or `.Conversation(...)`. When a tool requires approval, `res.Response()` returns the conversation ID along with the list of pending tool calls so your frontend can prompt the user:
+データベースに支えられた会話では、承認フローは2つのHTTPハンドラにまたがります。まず、`.ForUser(...)`または`.Conversation(...)`で会話を開始します。ツールが承認を要求すると、`res.Response()`は会話IDと保留中のツール呼び出しのリストを返すため、フロントエンドがユーザーにプロンプトできます。
 
 ```go
 type StartRefundInput struct {
@@ -1438,7 +1438,7 @@ func StartRefundChat(r *web.Request) *web.Response {
 }
 ```
 
-Next, add a second route that accepts the user's decisions for the paused conversation. Read whether the user approved each call, build the `ai.Decisions`, and pass them to `agent.Resume(conversationID, decisions, owner)` to execute approved tools and continue the agent loop:
+次に、一時停止した会話に対してユーザーの決定を受け付ける2番目のルートを追加します。ユーザーが各呼び出しを承認したかを読み取り、`ai.Decisions`を構築して`agent.Resume(conversationID, decisions, owner)`へ渡し、承認されたツールを実行してエージェントループを続行します。
 
 ```go
 type DecideRefundInput struct {
@@ -1481,7 +1481,7 @@ func DecideRefund(r *web.Request) *web.Response {
 }
 ```
 
-When `res.Response()` returns `awaiting_approval`, your frontend renders the pending calls and posts the user's choices back to the decision endpoint, with `true` or `false` for each tool call ID:
+`res.Response()`が`awaiting_approval`を返すとき、フロントエンドは保留中の呼び出しをレンダリングし、各ツール呼び出しIDに対して`true`または`false`を含めてユーザーの選択を決定エンドポイントへPOSTします。
 
 ```json
 {
@@ -1492,16 +1492,16 @@ When `res.Response()` returns `awaiting_approval`, your frontend renders the pen
 }
 ```
 
-For stateless flows without conversation tables, bind `approval_token` into an `ai.ApprovalToken` field (or call `ai.ParseApprovalToken(raw)`) and resume with `agent.ContinueWith(token, decisions).Run(r)`:
+会話テーブルを持たないステートレスなフローでは、`approval_token`を`ai.ApprovalToken`フィールドにバインドする（または`ai.ParseApprovalToken(raw)`を呼び出す）か、`agent.ContinueWith(token, decisions).Run(r)`で再開します。
 
 ```go
 res, err := BillingAgent.ContinueWith(in.ApprovalToken, decisions).Run(r)
 ```
 
 <a name="combining-approvals-with-workflows"></a>
-### Combining approvals with workflows
+### 承認とワークフローの組み合わせ
 
-Approval pauses work naturally inside durable [Workflows](workflows.md). Run the initial agent call inside a workflow step, suspend the workflow with `run.WaitFor(...)` while waiting for a manager's decision over hours or days, and resume the agent from `ApprovalToken` in the next step. Because `ai.Decisions` serializes cleanly as JSON, you can pass it directly through a `workflow.Token[ai.Decisions]`:
+承認の一時停止は、耐久性のある[ワークフロー](workflows.md)内で自然に動作します。最初のエージェント呼び出しをワークフローステップ内で実行し、マネージャの決定を数時間または数日待つ間は`run.WaitFor(...)`でワークフローを中断し、次のステップで`ApprovalToken`からエージェントを再開します。`ai.Decisions`はJSONとしてクリーンにシリアライズされるため、`workflow.Token[ai.Decisions]`を直接通せます。
 
 ```go
 type ProposeResult struct {
@@ -1549,7 +1549,7 @@ func (w RefundWorkflow) Handle(run *workflow.Run) (string, error) {
 }
 ```
 
-When a manager approves or denies the refund in your application, deliver their decision to the waiting workflow with `workflow.Resume`:
+アプリケーション内でマネージャが返金を承認または拒否したら、`workflow.Resume`でその決定を待機中のワークフローへ届けます。
 
 ```go
 func ApproveRefund(r *web.Request) *web.Response {
@@ -1568,12 +1568,12 @@ func ApproveRefund(r *web.Request) *web.Response {
 }
 ```
 
-Because a wait token is an identifier rather than a secret, protect the approval route with [authorization](authorization.md) or a [signed URL](urls.md#signed-urls). Once `workflow.Resume` delivers the decision, Laravel wakes the workflow, replays the stored `"propose"` result without calling the model again, and runs `"complete"` to finish the agent turn. Because `issue_refund` authorizes the logged-in user, store the user's ID on the workflow struct and attach it inside each step with `auth.WithUser`.
+待機トークンは秘密ではなく識別子であるため、承認ルートは[認可](authorization.md)または[署名付きURL](urls.md#signed-urls)で保護してください。`workflow.Resume`が決定を届けると、Laravelはワークフローを起こし、モデルを再び呼び出さずに保存済みの`"propose"`結果を再生し、`"complete"`を実行してエージェントターンを完了します。`issue_refund`はログイン中のユーザーを認可するため、ユーザーのIDをワークフローの構造体に保存し、各ステップ内で`auth.WithUser`でアタッチしてください。
 
 <a name="images"></a>
-## Images
+## 画像
 
-The `ai.Image` helper generates and edits images through `gemini`, `openai`, `xai`, or any `OpenAICompatible` provider. Calling `Bytes()` on the returned `*ai.ImageResponse` gives you the raw encoded image bytes (`[]byte`, such as PNG or JPEG) alongside its `MimeType()`, ready to return from an HTTP handler with `Response()`, encode with `DataURL()`, or [store on disk](#storing-images):
+`ai.Image`ヘルパは、`gemini`、`openai`、`xai`、または任意の`OpenAICompatible`プロバイダを通じて画像を生成・編集します。返された`*ai.ImageResponse`の`Bytes()`を呼び出すと、生のエンコード済み画像バイト（`[]byte`、PNGやJPEGなど）とその`MimeType()`が得られ、`Response()`でHTTPハンドラから返したり、`DataURL()`でエンコードしたり、[ディスクへ保存](#storing-images)したりする準備が整います。
 
 ```go
 // handlers/images.go
@@ -1594,12 +1594,12 @@ func Cover(r *web.Request) *web.Response {
 }
 ```
 
-Inspect `img.Usage` for reported token counts (`TotalTokens()`, `ImageInputTokens`, and `ImageOutputTokens`) alongside `img.Provider` and `img.Model`.
+報告されたトークン数（`TotalTokens()`、`ImageInputTokens`、`ImageOutputTokens`）については、`img.Provider`と`img.Model`と併せて`img.Usage`を検査します。
 
 <a name="generating-and-editing-images"></a>
-### Generating and editing images
+### 画像の生成と編集
 
-Control the image's aspect ratio with `.Square()`, `.Portrait()`, `.Landscape()`, or `.Size(ai.ImageSize("16:9"))`, and choose the output quality with `ai.ImageQualityLow`, `ai.ImageQualityMedium`, or `ai.ImageQualityHigh`. Because image generation can take longer than a text call, `.Timeout(...)` defaults to 120 seconds:
+画像のアスペクト比は`.Square()`、`.Portrait()`、`.Landscape()`、または`.Size(ai.ImageSize("16:9"))`で制御し、出力品質は`ai.ImageQualityLow`、`ai.ImageQualityMedium`、`ai.ImageQualityHigh`で選択します。画像生成はテキスト呼び出しより時間がかかる場合があるため、`.Timeout(...)`のデフォルトは120秒です。
 
 ```go
 img, err := ai.Image("A donut sitting on a sunlit kitchen counter").
@@ -1609,7 +1609,7 @@ img, err := ai.Image("A donut sitting on a sunlit kitchen counter").
 	Run(r)
 ```
 
-To embed a generated image directly in an `<img>` tag or JSON response without writing it to disk first, call `DataURL()` to encode it as a base64 `data:` URI:
+生成した画像をディスクへ書き込まずに`<img>`タグやJSONレスポンスへ直接埋め込むには、`DataURL()`を呼び出してbase64の`data:` URIとしてエンコードします。
 
 ```go
 img, err := ai.Image("A minimal logo for a weather app").Run(r)
@@ -1622,9 +1622,9 @@ dataURL := img.DataURL()
 ```
 
 <a name="editing-images"></a>
-#### Editing images
+#### 画像の編集
 
-To edit an existing image or guide the style of a new one, attach reference images with `.Attach(...)` or `.Upload(file)`. You may pass any `ai.Attachment` from storage, a local path, a URL, raw bytes, or an uploaded `*web.Upload` file from a request:
+既存の画像を編集したり、新しい画像のスタイルを誘導したりするには、`.Attach(...)`または`.Upload(file)`で参照画像を添付します。ストレージ、ローカルパス、URL、生のバイト列、またはリクエストからアップロードされた`*web.Upload`ファイルから、任意の`ai.Attachment`を渡せます。
 
 ```go
 styled, err := ai.Image("Make this photo look like an oil painting.").
@@ -1633,7 +1633,7 @@ styled, err := ai.Image("Make this photo look like an oil painting.").
 	Run(r)
 ```
 
-When editing with OpenAI, you may also pass a transparency mask with `.Mask(...)` to restrict changes to a specific region:
+OpenAIで編集する場合は、`.Mask(...)`で透過マスクを渡し、特定の領域に変更を限定することもできます。
 
 ```go
 edited, err := ai.Image("Replace the background with a mountain lake.").
@@ -1644,9 +1644,9 @@ edited, err := ai.Image("Replace the background with a mountain lake.").
 ```
 
 <a name="returning-multiple-images"></a>
-#### Returning multiple images
+#### 複数画像の返却
 
-OpenAI and xAI can return multiple images in one request when you pass `n` through `.ProviderOption(...)`. Inspect every generated image through `res.Images`, `res.Len()`, or `res.First()`:
+OpenAIとxAIは、`.ProviderOption(...)`を通じて`n`を渡すと、1回のリクエストで複数の画像を返せます。生成されたすべての画像は`res.Images`、`res.Len()`、または`res.First()`で検査します。
 
 ```go
 res, err := ai.Image("A minimal logo for a weather app").
@@ -1665,9 +1665,9 @@ for _, generated := range res.Images {
 ```
 
 <a name="image-providers-and-failover"></a>
-#### Providers and failover
+#### プロバイダとフェイルオーバ
 
-Override the provider or model on any call with `.Provider(...)` and `.Model(...)`, call `.Failover(...)` to fall back automatically when a provider is unavailable, or supply a runtime provider target such as `ai.OpenAI(key)` or `ai.XAI(key)`:
+任意の呼び出しで`.Provider(...)`と`.Model(...)`でプロバイダやモデルを上書きし、`.Failover(...)`を呼び出してプロバイダが利用できない場合に自動的にフォールバックし、`ai.OpenAI(key)`や`ai.XAI(key)`のような実行時プロバイダターゲットを渡します。
 
 ```go
 img, err := ai.Image("A minimalist mountain cabin at dusk").
@@ -1681,9 +1681,9 @@ custom, err := ai.Image("A minimalist mountain cabin at dusk").
 ```
 
 <a name="storing-images"></a>
-### Storing images
+### 画像の保存
 
-Every `*ai.ImageResponse` and `ai.GeneratedImage` provides `.Store(ctx, directory, opts...)` and `.StoreAs(ctx, directory, name, opts...)` to write the generated image to your configured [storage disks](filesystem.md). Both methods write to your default disk, or to a named disk when you pass `ai.Disk(name)`. If `name` omits a file extension, Laravel appends the extension matching the image's MIME type (also available from `.Extension()`):
+すべての`*ai.ImageResponse`と`ai.GeneratedImage`は、生成した画像を設定済みの[ストレージディスク](filesystem.md)へ書き込む`.Store(ctx, directory, opts...)`と`.StoreAs(ctx, directory, name, opts...)`を提供します。どちらのメソッドもデフォルトディスクへ書き込み、`ai.Disk(name)`を渡すと名前付きディスクへ書き込みます。`name`がファイル拡張子を省略する場合、Laravelは画像のMIMEタイプに対応する拡張子を追加します（`.Extension()`からも取得できます）。
 
 ```go
 img, err := ai.Image("A vintage travel poster of Lisbon").
@@ -1706,12 +1706,12 @@ publicPath, err := img.StoreAs(
 )
 ```
 
-Because image generation can take several seconds, consider dispatching it from a [queued job](queues.md) rather than blocking an HTTP request.
+画像生成には数秒かかる場合があるため、HTTPリクエストをブロックするのではなく、[キューに入ったジョブ](queues.md)からディスパッチすることを検討してください。
 
 <a name="audio"></a>
-## Audio
+## 音声
 
-The `ai.Audio` helper turns text into spoken audio using `openai`, `gemini`, `eleven`, or any `OpenAICompatible` provider. The returned `*ai.AudioResponse` holds the raw encoded audio file bytes (`res.Bytes`, such as MP3 or WAV) alongside `res.MimeType`, ready to return from an HTTP handler with `Response()`, embed in an `<audio>` tag with `DataURL()`, or [store on disk](#storing-audio):
+`ai.Audio`ヘルパは、`openai`、`gemini`、`eleven`、または任意の`OpenAICompatible`プロバイダを使用してテキストを発話音声へ変換します。返された`*ai.AudioResponse`は、生のエンコード済み音声ファイルバイト（`res.Bytes`、MP3やWAVなど）と`res.MimeType`を保持し、`Response()`でHTTPハンドラから返したり、`DataURL()`で`<audio>`タグへ埋め込んだり、[ディスクへ保存](#storing-audio)したりする準備が整います。
 
 ```go
 // handlers/audio.go
@@ -1732,12 +1732,12 @@ func DigestAudio(r *web.Request) *web.Response {
 }
 ```
 
-Inspect `audio.Usage` for reported token counts alongside `audio.Provider` and `audio.Model`.
+報告されたトークン数については、`audio.Provider`と`audio.Model`と併せて`audio.Usage`を検査します。
 
 <a name="generating-speech"></a>
-### Generating speech
+### 音声の生成
 
-Choose a default voice with `.Female()` or `.Male()`, or pass a provider-specific voice name or ElevenLabs voice ID with `.Voice(...)`. You may also guide pacing, tone, or accent with `.Instructions(...)`:
+`.Female()`または`.Male()`でデフォルトの音声を選択するか、プロバイダ固有の音声名やElevenLabsの音声IDを`.Voice(...)`に渡します。`.Instructions(...)`でペース、トーン、アクセントを誘導することもできます。
 
 ```go
 audio, err := ai.Audio("All hands on deck, the release is live!").
@@ -1751,7 +1751,7 @@ custom, err := ai.Audio("Your shipment arrives tomorrow morning.").
 	Run(r)
 ```
 
-Switch providers with `.Provider(...)`, call `.Failover(...)` for automatic failover, or pass provider-specific options such as ElevenLabs' `output_format` and `voice_settings` through `.ProviderOption(...)`:
+`.Provider(...)`でプロバイダを切り替え、`.Failover(...)`を呼び出して自動フェイルオーバを行い、ElevenLabsの`output_format`や`voice_settings`のようなプロバイダ固有のオプションを`.ProviderOption(...)`を通じて渡します。
 
 ```go
 audio, err := ai.Audio("Breaking news from the studio.").
@@ -1762,12 +1762,12 @@ audio, err := ai.Audio("Breaking news from the studio.").
 	Run(r)
 ```
 
-OpenAI and ElevenLabs return MP3 audio (`audio/mpeg`) by default. Gemini returns raw PCM audio that Laravel wraps into a standard WAV file (`audio/wav`) automatically so browsers and players can play it directly.
+OpenAIとElevenLabsはデフォルトでMP3音声（`audio/mpeg`）を返します。Geminiは生のPCM音声を返し、Laravelはそれを自動的に標準のWAVファイル（`audio/wav`）へラップするため、ブラウザやプレーヤーで直接再生できます。
 
 <a name="storing-audio"></a>
-### Storing audio
+### 音声の保存
 
-Store generated audio on your application's [storage disks](filesystem.md) with `.Store(ctx, directory, opts...)` or `.StoreAs(ctx, directory, name, opts...)`. Pass `ai.Disk(...)` to write to a named disk such as `public` or `s3`. If `name` omits a file extension, Laravel uses the audio's MIME type to choose one. You may check the extension with `audio.Extension()`:
+生成した音声は、`.Store(ctx, directory, opts...)`または`.StoreAs(ctx, directory, name, opts...)`でアプリケーションの[ストレージディスク](filesystem.md)に保存します。`ai.Disk(...)`を渡すと、`public`や`s3`のような名前付きディスクへ書き込みます。`name`がファイル拡張子を省略する場合、Laravelは音声のMIMEタイプを使って拡張子を選びます。拡張子は`audio.Extension()`で確認できます。
 
 ```go
 audio, err := ai.Audio("Thanks for subscribing.").Female().Run(r)
@@ -1789,9 +1789,9 @@ publicPath, err := audio.StoreAs(
 ```
 
 <a name="transcriptions"></a>
-## Transcriptions
+## 文字起こし
 
-The `ai.Transcribe` helper converts spoken audio into text using `openai`, `gemini`, `eleven`, or any `OpenAICompatible` provider. For example, a podcast or meeting handler can accept an uploaded recording and transcribe it directly with `ai.TranscribeUpload`:
+`ai.Transcribe`ヘルパは、`openai`、`gemini`、`eleven`、または任意の`OpenAICompatible`プロバイダを使用して、発話音声をテキストへ変換します。たとえば、ポッドキャストや会議のハンドラは、アップロードされた録音を受け取り、`ai.TranscribeUpload`で直接文字起こしできます。
 
 ```go
 // handlers/voice_notes.go
@@ -1831,12 +1831,12 @@ func TranscribeVoiceNote(r *web.Request) *web.Response {
 }
 ```
 
-Inspect `transcript.Usage` for reported token counts and optional audio duration (`transcript.Usage.AudioSeconds`) alongside `transcript.Provider` and `transcript.Model`.
+報告されたトークン数とオプションの音声長（`transcript.Usage.AudioSeconds`）については、`transcript.Provider`と`transcript.Model`と併せて`transcript.Usage`を検査します。
 
 <a name="transcribing-audio"></a>
-### Transcribing audio
+### 音声の文字起こし
 
-Pass any `ai.Attachment` to `ai.Transcribe`, including files from storage, local paths, raw bytes, or remote URLs. Chain `.Language(...)` with an ISO-639-1 language code when you know the spoken language up front to improve accuracy:
+ストレージのファイル、ローカルパス、生のバイト列、リモートURLなど、任意の`ai.Attachment`を`ai.Transcribe`に渡します。話されている言語が事前に分かっている場合は、精度を高めるために`.Language(...)`でISO-639-1言語コードをチェーンします。
 
 ```go
 transcript, err := ai.Transcribe(ai.FromStorage("recordings/call.mp3")).
@@ -1845,12 +1845,12 @@ transcript, err := ai.Transcribe(ai.FromStorage("recordings/call.mp3")).
 	Run(r)
 ```
 
-Override the provider or model with `.Provider(...)` and `.Model(...)`, or call `.Failover(...)` to fall back automatically when a provider is unavailable.
+`.Provider(...)`と`.Model(...)`でプロバイダやモデルを上書きするか、`.Failover(...)`を呼び出してプロバイダが利用できないときに自動的にフォールバックします。
 
 <a name="speaker-diarization"></a>
-### Speaker diarization
+### 話者分離
 
-When an audio recording contains multiple voices, chain `.Diarize()` to receive timestamped segments identifying who spoke each phrase. Iterate over `transcript.Segments` to read each `ai.TranscriptionSegment`:
+音声録音に複数の声が含まれる場合は、`.Diarize()`をチェーンすると、各フレーズを誰が話したかを示すタイムスタンプ付きセグメントが得られます。`transcript.Segments`を反復して各`ai.TranscriptionSegment`を読み取ります。
 
 ```go
 transcript, err := ai.Transcribe(ai.FromStorage("meetings/standup.mp3")).
@@ -1872,7 +1872,7 @@ for _, segment := range transcript.Segments {
 }
 ```
 
-Gemini (`gemini-3.5-transcribe`) and ElevenLabs (`scribe_v2`) support speaker diarization on their default models. On OpenAI, calling `.Diarize()` without an explicit `.Model(...)` selects `gpt-4o-transcribe-diarize` automatically because OpenAI's default `gpt-transcribe` model does not support diarization. Speaker identifiers (`segment.Speaker`) reflect each provider's format (such as `"A"`, `"spk:0"`, or `"speaker_0"`):
+Gemini（`gemini-3.5-transcribe`）とElevenLabs（`scribe_v2`）は、デフォルトモデルで話者分離をサポートします。OpenAIでは、明示的な`.Model(...)`なしで`.Diarize()`を呼び出すと、OpenAIのデフォルトの`gpt-transcribe`モデルが話者分離をサポートしないため、自動的に`gpt-4o-transcribe-diarize`が選択されます。話者識別子（`segment.Speaker`）は各プロバイダの形式に従います（`"A"`、`"spk:0"`、`"speaker_0"`など）。
 
 ```go
 transcript, err := ai.TranscribeUpload(recording).
@@ -1883,14 +1883,14 @@ transcript, err := ai.TranscribeUpload(recording).
 ```
 
 <a name="embeddings"></a>
-## Embeddings
+## 埋め込み
 
-Vector embeddings turn text, images, audio, and documents into dense numeric arrays that capture semantic meaning, powering semantic search, recommendations, and retrieval-augmented generation (RAG). You can generate embeddings for a single input or thousands of chunks, cache them automatically, store them in PostgreSQL or MariaDB vector columns, and search them directly from your queries or agents.
+ベクトル埋め込みは、テキスト、画像、音声、ドキュメントを、意味を捉える密な数値配列へ変換し、セマンティック検索、レコメンデーション、検索拡張生成（RAG）を支えます。単一の入力でも数千のチャンクでも埋め込みを生成でき、自動的にキャッシュし、PostgreSQLやMariaDBのベクトルカラムへ保存し、クエリやエージェントから直接検索できます。
 
 <a name="generating-embeddings"></a>
-### Generating embeddings
+### 埋め込みの生成
 
-When you need a single vector, call `ai.Embed` and run it against the request context. The returned `*ai.EmbeddingResponse` holds `Embedding` (an alias for `db.Vector`), `Usage`, `Provider`, `Model`, and `Cached`, so you can store `res.Embedding` directly in a [vector column](#querying-embeddings):
+単一のベクトルが必要な場合は、`ai.Embed`を呼び出してリクエストコンテキストに対して実行します。返された`*ai.EmbeddingResponse`は`Embedding`（`db.Vector`の別名）、`Usage`、`Provider`、`Model`、`Cached`を保持するため、`res.Embedding`を[ベクトルカラム](#querying-embeddings)へ直接保存できます。
 
 ```go
 // handlers/documents.go
@@ -1927,9 +1927,9 @@ func StoreDocument(r *web.Request) *web.Response {
 ```
 
 <a name="embedding-multiple-inputs"></a>
-#### Embedding multiple inputs
+#### 複数入力の埋め込み
 
-When you are indexing multiple paragraphs or documents at once, pass strings to `ai.Embeddings`. Laravel sends them together and returns an `*ai.EmbeddingsResponse` whose `Embeddings` slice matches your input order (with `CacheHits` reporting how many inputs were served from cache):
+複数の段落やドキュメントを一度にインデックス化する場合は、文字列を`ai.Embeddings`へ渡します。Laravelはそれらをまとめて送信し、`Embeddings`スライスが入力順に一致する`*ai.EmbeddingsResponse`を返します（`CacheHits`はキャッシュから提供された入力の数を報告します）。
 
 ```go
 res, err := ai.Embeddings(
@@ -1945,15 +1945,15 @@ if err != nil {
 }
 
 for _, embedding := range res.Embeddings {
-	// Store each vector alongside its document...
+	// 各ベクトルをそのドキュメントと共に保存する
 	_ = embedding
 }
 ```
 
 <a name="document-and-query-hints"></a>
-#### Document and query hints
+#### ドキュメントとクエリのヒント
 
-When indexing articles for search, call `ForDocument()` on the article and `ForQuery()` on the search term. Models such as Gemini and Amazon Nova use this hint to distinguish indexed content from search queries:
+検索用に記事をインデックス化するときは、記事に`ForDocument()`を、検索語に`ForQuery()`を呼び出します。GeminiやAmazon Novaのようなモデルは、このヒントを使ってインデックス対象のコンテンツと検索クエリを区別します。
 
 ```go
 docEmbedding, err := ai.Embed("Napa Valley has great wine.").
@@ -1965,7 +1965,7 @@ queryEmbedding, err := ai.Embed("best wineries in Napa").
 	Run(r)
 ```
 
-If you are grouping articles by topic instead of searching them, tell Gemini how you plan to use the embeddings with `Purpose`:
+記事を検索するのではなくトピックでグループ化する場合は、`Purpose`で埋め込みの使用方法をGeminiに伝えます。
 
 ```go
 articles, err := ai.Embeddings("Growing wine grapes", "Choosing a vineyard").
@@ -1975,9 +1975,9 @@ articles, err := ai.Embeddings("Growing wine grapes", "Choosing a vineyard").
 ```
 
 <a name="per-request-embedding-options"></a>
-#### Per-request providers and options
+#### リクエストごとのプロバイダとオプション
 
-If your customers supply their own API keys, configure the provider for a single request. You may also set a timeout, HTTP headers, and provider options:
+顧客が独自のAPIキーを提供する場合は、単一のリクエストに対してプロバイダを設定します。タイムアウト、HTTPヘッダ、プロバイダオプションも設定できます。
 
 ```go
 res, err := ai.Embed("Summarize quarterly revenue trends.").
@@ -1989,9 +1989,9 @@ res, err := ai.Embed("Summarize quarterly revenue trends.").
 ```
 
 <a name="openai-compatible-embedding-endpoints"></a>
-#### OpenAI-compatible endpoints
+#### OpenAI互換エンドポイント
 
-For OpenAI-compatible endpoints such as LM Studio, vLLM, Mistral, or OpenRouter, pass `ai.OpenAICompatible(...)` with your `.Model(...)` (or configure `config.AI.Ollama` via `config.AIOpenAICompatible`). If you leave `EmbeddingDimensions` unset and omit `.Dimensions(...)`, Laravel omits the `dimensions` parameter so the endpoint uses the model's native dimensions:
+LM Studio、vLLM、Mistral、OpenRouterのようなOpenAI互換エンドポイントでは、`.Model(...)`と共に`ai.OpenAICompatible(...)`を渡します（または`config.AIOpenAICompatible`で`config.AI.Ollama`を設定します）。`EmbeddingDimensions`を未設定のままにし、`.Dimensions(...)`も省略すると、Laravelは`dimensions`パラメータを省略するため、エンドポイントはモデル固有の次元を使用します。
 
 ```go
 res, err := ai.Embed("Index this product description.").
@@ -2002,17 +2002,17 @@ res, err := ai.Embed("Index this product description.").
 ```
 
 > [!NOTE]
-> Anthropic does not offer an embeddings endpoint, so `AI_EMBEDDINGS_PROVIDER` defaults to `laravel-cloud` even when `AI_PROVIDER` is `anthropic`. Set `AI_EMBEDDINGS_PROVIDER` to `laravel-cloud`, `openai`, `gemini`, `ollama`, or another embedding-capable provider in `.env`. Embeddings also reject `ai.Failover(...)` because vectors from different embedding models live in incompatible vector spaces.
+> Anthropicは埋め込みエンドポイントを提供していないため、`AI_PROVIDER`が`anthropic`であっても`AI_EMBEDDINGS_PROVIDER`は`laravel-cloud`がデフォルトです。`.env`で`AI_EMBEDDINGS_PROVIDER`を`laravel-cloud`、`openai`、`gemini`、`ollama`、または埋め込み対応の別のプロバイダに設定してください。埋め込みは`ai.Failover(...)`も拒否します。異なる埋め込みモデルのベクトルは互換性のないベクトル空間に存在するためです。
 
 <a name="multimodal-embeddings"></a>
-### Multimodal embeddings
+### マルチモーダル埋め込み
 
-Multimodal embeddings let you search photos, audio, and video using plain text, even when the files have no captions or transcripts. Both Laravel Cloud (using `amazon/nova-2-multimodal-embeddings` by default) and Gemini (`gemini-embedding-2`) support multimodal embeddings.
+マルチモーダル埋め込みを使うと、キャプションや文字起こしのないファイルでも、プレーンテキストを使って写真、音声、動画を検索できます。Laravel Cloud（デフォルトでは`amazon/nova-2-multimodal-embeddings`を使用）とGemini（`gemini-embedding-2`）の両方がマルチモーダル埋め込みをサポートします。
 
-For example, embed a photo from storage with `ai.EmbedAttachment` (or an HTTP upload with `ai.EmbedUpload`), store its vector in your database, and later search your photos using plain text:
+たとえば、ストレージから写真を`ai.EmbedAttachment`（またはHTTPアップロードを`ai.EmbedUpload`）で埋め込み、そのベクトルをデータベースへ保存し、後でプレーンテキストで写真を検索します。
 
 ```go
-// Embed and store a photo...
+// 写真を埋め込んで保存する
 res, err := ai.EmbedAttachment(ai.FromStorage("vineyard.jpg")).
 	ForDocument().
 	Run(r)
@@ -2028,14 +2028,14 @@ if err != nil {
 	return web.Fail(err)
 }
 
-// Later, find matching photos using plain text...
+// 後で、プレーンテキストを使って一致する写真を検索する
 photos, err := db.Table("photos").
 	WhereVectorSimilarTo("embedding", "Grapevines at sunset", 0.5).
 	Limit(10).
 	Get[Photo](r)
 ```
 
-You can also mix text and media files in a single batch by chaining `.Input(...)` for each attachment. Laravel returns a separate vector for each item in the order you supplied it:
+`.Input(...)`を添付ファイルごとにチェーンすることで、テキストとメディアファイルを1つのバッチに混在させられます。Laravelは指定した順序で各項目のベクトルを別々に返します。
 
 ```go
 batch, err := ai.Embeddings("A vineyard at sunset.").
@@ -2049,12 +2049,12 @@ if err != nil {
 }
 
 for _, embedding := range batch.Embeddings {
-	// Store each vector alongside its item...
+	// 各ベクトルをその項目と共に保存する
 	_ = embedding
 }
 ```
 
-Gemini's `gemini-embedding-2` model also supports PDFs and can combine a photo and its caption into a single vector using `ai.MultimodalEmbedding`:
+Geminiの`gemini-embedding-2`モデルはPDFもサポートし、`ai.MultimodalEmbedding`で写真とそのキャプションを1つのベクトルに結合できます。
 
 ```go
 joint, err := ai.EmbedInput(ai.MultimodalEmbedding(
@@ -2065,17 +2065,17 @@ joint, err := ai.EmbedInput(ai.MultimodalEmbedding(
 	Run(r)
 ```
 
-Local and stored files are read when the request runs, and their contents are hashed into the cache key when [embedding caching](#caching-embeddings) is enabled.
+ローカルファイルと保存済みファイルはリクエストの実行時に読み込まれ、[埋め込みキャッシュ](#caching-embeddings)が有効な場合はその内容がキャッシュキーへハッシュされます。
 
 > [!NOTE]
-> On Laravel Cloud, pass attachments from bytes, a local path, or a storage disk rather than a remote URL, keep audio and video clips at 30 seconds or under, and use [smaller batches](#batching-and-streaming) if a batch's encoded files exceed 10 MiB.
+> Laravel Cloudでは、リモートURLではなくバイト列、ローカルパス、またはストレージディスクから添付ファイルを渡し、音声・動画クリップは30秒以下に保ち、バッチのエンコード済みファイルが10 MiBを超える場合は[より小さなバッチ](#batching-and-streaming)を使用してください。
 
 <a name="querying-embeddings"></a>
-### Querying embeddings
+### 埋め込みのクエリ
 
-You may store embeddings in a [vector column](schema.md#vector-columns) on PostgreSQL or MariaDB 11.7 and later. If you are using PostgreSQL, install `pgvector` on your server and enable the extension in your [migration](migrations.md) before creating the table. MariaDB supports vectors without an extension.
+埋め込みは、PostgreSQLまたはMariaDB 11.7以降の[ベクトルカラム](schema.md#vector-columns)に保存できます。PostgreSQLを使用している場合は、サーバに`pgvector`をインストールし、テーブルを作成する前に[マイグレーション](migrations.md)で拡張機能を有効にしてください。MariaDBは拡張機能なしでベクトルをサポートします。
 
-The column's dimensions must match the vectors your model returns. For example, OpenAI's `text-embedding-3-small` returns 1,536 dimensions by default:
+カラムの次元はモデルが返すベクトルと一致する必要があります。たとえば、OpenAIの`text-embedding-3-small`はデフォルトで1,536次元を返します。
 
 ```go
 // database/migrations/20260401_create_documents.go
@@ -2104,9 +2104,9 @@ func createDocumentsTable(ctx context.Context) error {
 ```
 
 > [!NOTE]
-> PostgreSQL `pgvector` HNSW indexes (created by `.Index()`) support at most 2,000 dimensions. Gemini (`gemini-embedding-2`) and Laravel Cloud (`amazon/nova-2-multimodal-embeddings`) default to 3,072 dimensions, and Laravel Cloud accepts `256`, `384`, `1024`, or `3072` dimensions. When indexing with `.Index()` on PostgreSQL, set `LARAVEL_CLOUD_EMBEDDING_DIMENSIONS=1024` (with `table.Vector("embedding", 1024).Index()`) or `GEMINI_EMBEDDING_DIMENSIONS=1536` (with `table.Vector("embedding", 1536).Index()`) so both writes and vector similarity queries use matching dimensions.
+> PostgreSQLの`pgvector` HNSWインデックス（`.Index()`で作成）は最大2,000次元をサポートします。Gemini（`gemini-embedding-2`）とLaravel Cloud（`amazon/nova-2-multimodal-embeddings`）はデフォルトで3,072次元であり、Laravel Cloudは`256`、`384`、`1024`、`3072`次元を受け付けます。PostgreSQLで`.Index()`によるインデックス化を行う場合は、`LARAVEL_CLOUD_EMBEDDING_DIMENSIONS=1024`（`table.Vector("embedding", 1024).Index()`と併用）または`GEMINI_EMBEDDING_DIMENSIONS=1536`（`table.Vector("embedding", 1536).Index()`と併用）を設定して、書き込みとベクトル類似クエリの両方が一致する次元を使用するようにしてください。
 
-Declare the column as `ai.Embedding` (or `db.Vector`) on your struct:
+構造体でカラムを`ai.Embedding`（または`db.Vector`）として宣言します。
 
 ```go
 type Document struct {
@@ -2118,7 +2118,7 @@ type Document struct {
 }
 ```
 
-When inserting or updating rows, wrap plain text in `db.Embed` so Laravel embeds it automatically (batched across rows when inserting a slice):
+行を挿入または更新するときは、プレーンテキストを`db.Embed`でラップすると、Laravelが自動的に埋め込みます（スライスを挿入する場合は行をまたいでバッチ処理されます）。
 
 ```go
 err := db.Table("documents").Insert(r, db.Values{
@@ -2129,7 +2129,7 @@ err := db.Table("documents").Insert(r, db.Values{
 })
 ```
 
-Pass a plain search phrase directly to `WhereVectorSimilarTo` on the [query builder](queries.md#vector-similarity) or `model.Query` to embed and cache the phrase with query hints and filter rows by cosine similarity:
+プレーンの検索フレーズを[クエリビルダ](queries.md#vector-similarity)または`model.Query`の`WhereVectorSimilarTo`へ直接渡すと、クエリヒント付きでフレーズを埋め込み・キャッシュし、コサイン類似度で行をフィルタします。
 
 ```go
 documents, err := db.Table("documents").
@@ -2139,7 +2139,7 @@ documents, err := db.Table("documents").
 	Get[Document](r)
 ```
 
-To sort all rows by closeness without a minimum threshold, pass the phrase directly to `OrderByVectorDistance`:
+最小しきい値なしで近さによってすべての行を並べるには、フレーズを`OrderByVectorDistance`へ直接渡します。
 
 ```go
 documents, err := db.Table("documents").
@@ -2148,14 +2148,14 @@ documents, err := db.Table("documents").
 	Get[Document](r)
 ```
 
-If you already hold a vector (`ai.Embedding`, `db.Vector`, or `[]float32`), pass it directly to `Insert`, `WhereVectorSimilarTo`, or `OrderByVectorDistance`.
+すでにベクトル（`ai.Embedding`、`db.Vector`、または`[]float32`）を保持している場合は、それを`Insert`、`WhereVectorSimilarTo`、または`OrderByVectorDistance`へ直接渡します。
 
 <a name="similarity-search-tool"></a>
-### Similarity search tool
+### 類似検索ツール
 
-Because letting an agent search a database table by similarity is a common requirement, Laravel includes a built-in `ai.SimilaritySearch[T]` tool (named `"similarity_search"` by default) so you do not have to write a custom querying tool yourself. Pass the table name and vector column to `ai.SimilaritySearch[Document]("documents", "embedding")`, and the tool returns matching records to the agent with the vector column stripped from JSON.
+エージェントにデータベーステーブルを類似度で検索させることはよくある要件であるため、Laravelには組み込みの`ai.SimilaritySearch[T]`ツール（デフォルト名は`"similarity_search"`）が含まれており、カスタムのクエリツールを自分で書く必要はありません。テーブル名とベクトルカラムを`ai.SimilaritySearch[Document]("documents", "embedding")`へ渡すと、ツールはJSONからベクトルカラムを取り除いた一致レコードをエージェントへ返します。
 
-Use `.Query(...)` to restrict which records the agent may read, such as limiting results to published articles, and optionally override `.Name(...)`, `.Provider(...)`, `.Model(...)`, or `.Dimensions(...)`:
+`.Query(...)`を使用してエージェントが読み取れるレコードを制限し（公開済みの記事に結果を限定するなど）、必要に応じて`.Name(...)`、`.Provider(...)`、`.Model(...)`、`.Dimensions(...)`を上書きします。
 
 ```go
 // agents/docs.go
@@ -2180,7 +2180,7 @@ var DocsAgent = ai.Agent("docs").
 	)
 ```
 
-If you want to choose which fields the agent receives or customize the query flow, pass a callback to `ai.SimilaritySearchUsing`:
+エージェントが受け取るフィールドを選択したり、クエリフローをカスタマイズしたりする場合は、`ai.SimilaritySearchUsing`へコールバックを渡します。
 
 ```go
 search := ai.SimilaritySearchUsing(
@@ -2202,9 +2202,9 @@ reply, err := ai.Prompt("Which articles cover Redis configuration?").
 ```
 
 <a name="caching-embeddings"></a>
-### Caching embeddings
+### 埋め込みのキャッシュ
 
-Repeatedly embedding identical queries or unchanged paragraphs wastes latency and API spend. Enable global embedding caching through environment variables in `.env`:
+同一のクエリや変更のない段落を繰り返し埋め込むと、レイテンシとAPI費用が無駄になります。`.env`の環境変数でグローバルな埋め込みキャッシュを有効にします。
 
 ```env
 AI_EMBEDDINGS_CACHE=true
@@ -2212,32 +2212,32 @@ AI_EMBEDDINGS_CACHE_STORE=redis
 AI_EMBEDDINGS_CACHE_INDIVIDUALLY=true
 ```
 
-When caching is enabled, embeddings are stored for 30 days by default under a key derived from the provider, model, dimensions, purpose, provider options, and input content (per-request HTTP headers are excluded). With `AI_EMBEDDINGS_CACHE_INDIVIDUALLY=true` (the default), each input in a batch is cached under its own key: if a batch contains inputs you have already embedded, Laravel loads those hits from the cache in one round trip, requests only the cache misses from the provider, and stitches the final vectors back into your original order.
+キャッシュが有効な場合、埋め込みはデフォルトで30日間保存され、キーはプロバイダ、モデル、次元、目的、プロバイダオプション、入力内容から導出されます（リクエストごとのHTTPヘッダは除外されます）。`AI_EMBEDDINGS_CACHE_INDIVIDUALLY=true`（デフォルト）の場合、バッチ内の各入力は独自のキーでキャッシュされます。バッチにすでに埋め込んだ入力が含まれていれば、Laravelはそれらのヒットをキャッシュから1回のラウンドトリップで読み込み、キャッシュミスのみをプロバイダへ要求し、最終的なベクトルを元の順序へ縫い合わせます。
 
-You may also enable caching for a single call, pick a custom TTL or cache store, or opt out when global caching is on:
+単一の呼び出しでキャッシュを有効にしたり、カスタムのTTLやキャッシュストアを選んだり、グローバルキャッシュが有効なときにオプトアウトしたりすることもできます。
 
 ```go
-// Cache with the default 30-day TTL...
+// デフォルトの30日TTLでキャッシュする
 cached, err := ai.Embeddings("Napa Valley has great wine.").
 	Cache().
 	Run(r)
 
-// Cache for a custom duration on a specific cache store...
+// 特定のキャッシュストアでカスタム期間キャッシュする
 query, err := ai.Embed("best wineries in Napa Valley").
 	CacheFor(time.Hour).
 	CacheStore("redis").
 	Run(r)
 
-// Bypass caching when global caching is enabled...
+// グローバルキャッシュが有効なときにキャッシュをバイパスする
 fresh, err := ai.Embed("live breaking update").
 	WithoutCache().
 	Run(r)
 ```
 
 <a name="batching-and-streaming"></a>
-### Batching and streaming
+### バッチ処理とストリーミング
 
-When you generate hundreds or thousands of embeddings at a time, such as backfilling a table in a [queued job](queues.md) or console command, Laravel automatically splits large batches to stay within each provider's per-request limit (96 inputs on Laravel Cloud, 100 on Gemini, and 2,048 on OpenAI). Chain `Batch` and `Concurrency` to send smaller chunks in parallel while keeping the returned vectors in your original order:
+[キューに入ったジョブ](queues.md)やコンソールコマンドでテーブルを埋め戻すなど、一度に数百または数千の埋め込みを生成する場合、Laravelは各プロバイダのリクエストあたりの上限（Laravel Cloudで96入力、Geminiで100、OpenAIで2,048）に収まるように大きなバッチを自動的に分割します。`Batch`と`Concurrency`をチェーンすると、返されるベクトルを元の順序に保ちながら、より小さなチャンクを並列に送信できます。
 
 ```go
 res, err := ai.Embeddings(documentChunks...).
@@ -2246,9 +2246,9 @@ res, err := ai.Embeddings(documentChunks...).
 	Run(ctx)
 ```
 
-Laravel also deduplicates identical inputs within a single batch by default, embedding each unique input once and fanning the vector out to every matching position. Pass `.Deduplicate(false)` if you want every element sent verbatim.
+Laravelはデフォルトで、単一のバッチ内の同一入力を重複排除し、各ユニークな入力を1回だけ埋め込んで、そのベクトルを一致するすべての位置へ展開します。すべての要素をそのまま送信したい場合は、`.Deduplicate(false)`を渡します。
 
-When indexing a large dataset, call `Stream(ctx)` to persist each batch as soon as it finishes instead of waiting for every chunk to complete. Because concurrent batches may finish out of order, each `ai.EmbeddingBatch` includes the `Offset` of its first input so you can match each vector back to its original record:
+大きなデータセットをインデックス化する場合は、`Stream(ctx)`を呼び出して、すべてのチャンクの完了を待たずに各バッチが完了次第永続化します。並行バッチは順不同で完了する可能性があるため、各`ai.EmbeddingBatch`には最初の入力の`Offset`が含まれており、各ベクトルを元のレコードへ対応付けられます。
 
 ```go
 docs, err := db.Table("documents").Get[Document](ctx)
@@ -2279,19 +2279,19 @@ for chunk, err := range ai.Embeddings(contents...).Batch(256).Concurrency(4).Str
 }
 ```
 
-Because `ai.Embedding`, `ai.EmbeddingResponse`, and `ai.EmbeddingsResponse` serialize cleanly to JSON, you can also return embeddings directly from durable [workflow](workflows.md) steps so retries never re-bill completed embedding work.
+`ai.Embedding`、`ai.EmbeddingResponse`、`ai.EmbeddingsResponse`はJSONへクリーンにシリアライズされるため、耐久性のある[ワークフロー](workflows.md)のステップから埋め込みを直接返し、リトライ時に完了済みの埋め込み作業が再課金されないようにすることもできます。
 
 <a name="classification"></a>
-## Classification
+## 分類
 
-When your application needs fast routing, spam filtering, moderation, or triage decisions, prompting a chat model and parsing prose adds latency and fragility. Classification models evaluate text, structured JSON, or images against typed questions and return calibrated probabilities directly.
+アプリケーションが高速なルーティング、スパムフィルタリング、モデレーション、トリアージの判断を必要とする場合、チャットモデルへプロンプトして散文を解析するのはレイテンシと脆弱性を増やします。分類モデルはテキスト、構造化JSON、画像を型付きの質問に対して評価し、キャリブレーションされた確率を直接返します。
 
-Laravel routes classification calls through `laravel-cloud` (`cloudflare/clef-2`) by default, and also supports TypeSafe (`jev-1.14.0`) and Google Gemini (`gemini-decision-2`).
+Laravelは分類呼び出しをデフォルトで`laravel-cloud`（`cloudflare/clef-2`）経由へルーティングし、TypeSafe（`jev-1.14.0`）とGoogle Gemini（`gemini-decision-2`）もサポートします。
 
 <a name="yes-no-decisions"></a>
-### Yes / no decisions
+### はい / いいえの判定
 
-To ask a yes or no question about text, a file upload, or an attachment, call `ai.Classify` with `.Decide(...)`. Calling `.Run(ctx)` returns `*ai.ClassificationResponse[ai.BooleanAnswer]` whose `Result` gives you `Probability`, `Confidence`, `IsTrue()`, `IsFalse()`, `IsTrueAbove(threshold)`, `IsFalseAbove(threshold)`, and `IsConfident(threshold)`:
+テキスト、ファイルアップロード、添付ファイルについてはい/いいえの質問をするには、`.Decide(...)`を付けて`ai.Classify`を呼び出します。`.Run(ctx)`を呼び出すと`*ai.ClassificationResponse[ai.BooleanAnswer]`が返り、その`Result`から`Probability`、`Confidence`、`IsTrue()`、`IsFalse()`、`IsTrueAbove(threshold)`、`IsFalseAbove(threshold)`、`IsConfident(threshold)`が得られます。
 
 ```go
 spam, err := ai.Classify(comment.Body).
@@ -2302,11 +2302,11 @@ if err != nil {
 }
 
 if spam.Result.IsTrueAbove(0.85) {
-	// Hold the comment for moderation...
+	// コメントをモデレーションのため保留する
 }
 ```
 
-When you only need a `bool` back, call `.Bool(ctx)` (with an optional `.Threshold(...)` and `.IfTrue(...)` / `.IfFalse(...)` criteria), or use the `ai.Decide` shorthand for a default `0.5` threshold:
+`bool`だけを戻り値として必要な場合は、`.Bool(ctx)`（オプションの`.Threshold(...)`と`.IfTrue(...)` / `.IfFalse(...)`条件付き）を呼び出すか、デフォルトの`0.5`しきい値には`ai.Decide`ショートハンドを使用します。
 
 ```go
 isSpam, err := ai.Classify(comment.Body).
@@ -2318,9 +2318,9 @@ isUrgent, err := ai.Decide(r, "Is this message urgent?", ticket.Body)
 ```
 
 <a name="choosing-an-option"></a>
-### Choosing an option
+### 選択肢の選択
 
-To classify input into one of several categories, call `.Choose(...)` on `ai.Classify`. Running it returns `*ai.ClassificationResponse[ai.ChoiceAnswer]` whose `Result` exposes the winning `Choice`, its `Probability`, `Confidence`, `IsConfident(threshold)`, and `ProbabilityOf(key)`:
+入力を複数のカテゴリのいずれかへ分類するには、`ai.Classify`で`.Choose(...)`を呼び出します。実行すると`*ai.ClassificationResponse[ai.ChoiceAnswer]`が返り、その`Result`は勝った`Choice`、その`Probability`、`Confidence`、`IsConfident(threshold)`、`ProbabilityOf(key)`を公開します。
 
 ```go
 team, err := ai.Classify(ticket.Body).
@@ -2335,7 +2335,7 @@ if err != nil {
 // prob, ok := team.Result.ProbabilityOf("billing")
 ```
 
-To classify into a slice of domain structs and receive the winning item back directly, call `ai.ChooseFrom`:
+ドメイン構造体のスライスへ分類し、勝った項目を直接受け取るには、`ai.ChooseFrom`を呼び出します。
 
 ```go
 department, matched, err := ai.ChooseFrom(
@@ -2352,16 +2352,16 @@ if err != nil {
 }
 
 if matched {
-	// Assign the ticket to department...
+	// チケットを部門に割り当てる
 }
 ```
 
-When `.Threshold(...)` is set and the winning option's probability falls below the threshold, `matched` is `false`.
+`.Threshold(...)`が設定され、勝った選択肢の確率がしきい値を下回る場合、`matched`は`false`になります。
 
 <a name="rating-on-a-scale"></a>
-### Rating on a scale
+### スケールでの評価
 
-To score input along an ordered scale, call `.Rate(...)` with labeled levels or `.RateScale(...)` with a count such as `5` (which creates numbered levels `"1"` through `"5"`). The returned `ai.ScoreAnswer` exposes `Score` (the probability-weighted position along your ordered levels), `Normalized()` (scaled into `0.0..1.0`), `TopLevel()`, `TopLabel()`, and `MeetsNormalized(threshold)`:
+入力を順序付きのスケールで採点するには、ラベル付きのレベルを`.Rate(...)`へ渡すか、`5`のような数を`.RateScale(...)`へ渡します（`"1"`から`"5"`までの番号付きレベルを作成します）。返された`ai.ScoreAnswer`は、`Score`（順序付きレベルに沿った確率加重位置）、`Normalized()`（`0.0..1.0`にスケーリング）、`TopLevel()`、`TopLabel()`、`MeetsNormalized(threshold)`を公開します。
 
 ```go
 clarity, err := ai.Classify(draft.Body).
@@ -2377,14 +2377,14 @@ if err != nil {
 // clarity.Result.Normalized() -> 0.62
 
 if !clarity.Result.MeetsNormalized(0.7) {
-	// Flag the draft for editing...
+	// 下書きに編集フラグを付ける
 }
 ```
 
 <a name="asking-multiple-questions"></a>
-### Asking multiple questions
+### 複数の質問
 
-When you want to evaluate several criteria against the same input in one request, chain `.Boolean`, `.Choice`, and `.Score` questions on `ai.Classify`. All questions are evaluated together and returned in `*ai.ClassificationResponse[ai.ClassificationAnswers]`, where `.Boolean(key)`, `.Choice(key)`, and `.Score(key)` return the same `BooleanAnswer`, `ChoiceAnswer`, and `ScoreAnswer` types:
+同じ入力に対して複数の基準を1回のリクエストで評価したい場合は、`ai.Classify`に`.Boolean`、`.Choice`、`.Score`の質問をチェーンします。すべての質問はまとめて評価され、`*ai.ClassificationResponse[ai.ClassificationAnswers]`として返されます。ここで`.Boolean(key)`、`.Choice(key)`、`.Score(key)`は同じ`BooleanAnswer`、`ChoiceAnswer`、`ScoreAnswer`型を返します。
 
 ```go
 res, err := ai.Classify(ticket.Body).
@@ -2410,14 +2410,14 @@ if err != nil {
 
 urgent, err := res.Boolean("is_urgent")
 if err == nil && urgent.IsTrueAbove(0.8) {
-	// Escalate immediately...
+	// 即座にエスカレーションする
 }
 
 department, err := res.Choice("department")
 frustration, err := res.Score("frustration")
 ```
 
-If your choice options do not need descriptions, use `.ChoiceKeys(...)`, and use `.ScoreScale(key, question, 5)` to create numbered levels (`"1"` through `"5"`):
+選択肢に説明が不要な場合は`.ChoiceKeys(...)`を使用し、`.ScoreScale(key, question, 5)`で番号付きレベル（`"1"`から`"5"`）を作成します。
 
 ```go
 res, err := ai.Classify(draft.Body).
@@ -2426,12 +2426,12 @@ res, err := ai.Classify(draft.Body).
 	Run(r)
 ```
 
-If you build questions dynamically from a database or configuration, pass `ai.Question` values constructed with `ai.BooleanQuestion`, `ai.ChoiceQuestion`, and `ai.ScoreQuestion` to `.Questions(...)`.
+質問をデータベースや設定から動的に構築する場合は、`ai.BooleanQuestion`、`ai.ChoiceQuestion`、`ai.ScoreQuestion`で構築した`ai.Question`値を`.Questions(...)`へ渡します。
 
 <a name="typed-classification-structs"></a>
-### Typed classification structs
+### 型付き分類構造体
 
-When you classify the same domain object across handlers or jobs, looking up string keys by hand leaves room for typos. Define a struct with `ask:"..."` and `ai:"..."` tags and call `ai.ClassifyAs[T]`:
+同じドメインオブジェクトをハンドラやジョブをまたいで分類する場合、文字列キーを手で参照するとタイプミスの余地が生まれます。`ask:"..."`と`ai:"..."`タグを持つ構造体を定義し、`ai.ClassifyAs[T]`を呼び出します。
 
 ```go
 type TicketTriage struct {
@@ -2448,21 +2448,21 @@ if err != nil {
 switch triage.Result.Department.Choice {
 case "shipping":
 	if triage.Result.IsUrgent {
-		// Page the fulfillment team...
+		// フルフィルメントチームを呼び出す
 	}
 case "billing":
-	// Route to billing...
+	// 請求部門へルーティングする
 default:
-	// Add to the standard queue...
+	// 標準キューへ追加する
 }
 ```
 
-Struct fields support `bool` or `ai.BooleanAnswer` (with optional `threshold=0.8`), `string` or `ai.ChoiceAnswer` (with `options=a|b|c`), and `float64` or `ai.ScoreAnswer` (with `levels=Low|Medium|High` or `scale=5`).
+構造体のフィールドは、`bool`または`ai.BooleanAnswer`（オプションの`threshold=0.8`付き）、`string`または`ai.ChoiceAnswer`（`options=a|b|c`付き）、`float64`または`ai.ScoreAnswer`（`levels=Low|Medium|High`または`scale=5`付き）をサポートします。
 
 <a name="multimodal-and-structured-inputs"></a>
-### Multimodal and structured inputs
+### マルチモーダル入力と構造化入力
 
-Classification models can evaluate structured JSON records and media attachments alongside plain text. Call `ai.ClassifyJSON(value)` for a structured record, or chain `.Context(value)` and `.Attach(...)` onto `ai.Classify` (or start directly from a file upload with `ai.ClassifyUpload`):
+分類モデルは、プレーンテキストと並べて、構造化JSONレコードやメディア添付ファイルを評価できます。構造化レコードには`ai.ClassifyJSON(value)`を呼び出すか、`ai.Classify`に`.Context(value)`と`.Attach(...)`をチェーンします（またはファイルアップロードから`ai.ClassifyUpload`で直接始めます）。
 
 ```go
 review, err := ai.Classify(listing.Description).
@@ -2476,12 +2476,12 @@ review, err := ai.Classify(listing.Description).
 	Run(r)
 ```
 
-Cloudflare Clef 2 and TypeSafe Jev accept up to 32 image attachments per request. Clef 2 accepts PNG, JPEG, and WebP images and needs text or structured data alongside them. Google Gemini's decision models accept images, audio, video, and PDF attachments.
+Cloudflare Clef 2とTypeSafe Jevは、1リクエストあたり最大32個の画像添付ファイルを受け付けます。Clef 2はPNG、JPEG、WebP画像を受け付け、それらと並べてテキストまたは構造化データが必要です。Google Geminiの判定モデルは画像、音声、動画、PDFの添付ファイルを受け付けます。
 
 <a name="classification-providers-and-failover"></a>
-### Classification providers and failover
+### 分類プロバイダとフェイルオーバ
 
-Override the provider or model on any classification call with `.Provider(...)` and `.Model(...)`, or call `.Failover(...)` to fall back automatically when a provider is rate-limited or unavailable:
+任意の分類呼び出しで`.Provider(...)`と`.Model(...)`でプロバイダやモデルを上書きするか、`.Failover(...)`を呼び出してプロバイダがレート制限中または利用できないときに自動的にフォールバックします。
 
 ```go
 res, err := ai.Classify(ticket.Body).
@@ -2497,32 +2497,32 @@ direct, err := ai.Classify(ticket.Body).
 ```
 
 <a name="events-and-tracing"></a>
-## Events and tracing
+## イベントとトレース
 
-Laravel dispatches typed [events](events.md) across every AI call so you can log usage, bill customers, or alert on provider failovers without cluttering agent definitions:
+LaravelはすべてのAI呼び出しにわたって型付きの[イベント](events.md)をディスパッチするため、エージェント定義を煩雑にせずに、使用量のログ出力、顧客への請求、プロバイダのフェイルオーバ時のアラートを行えます。
 
-- `ai.Prompting`, `ai.Prompted`, and `ai.PromptFailed` fire around each agent or prompt run with `Agent`, `Provider`, `Model`, `Usage`, `Steps`, stop reason or `Err`, and `Duration`.
-- `ai.StepStarting` and `ai.StepFinished` fire around every model step.
-- `ai.ToolCalling`, `ai.ToolCalled`, and `ai.ToolFailed` fire around every local tool execution, carrying `Tool`, `CallID`, and `Duration` (plus `Err` on failure).
-- `ai.ProviderFailed` fires whenever a provider attempt errors, including before failing over to a backup provider.
-- `ai.ApprovalRequested` fires when a turn pauses awaiting human tool approval.
-- `ai.GeneratingImage`, `ai.ImageGenerated`, and `ai.ImageFailed` fire around image generation, carrying `Provider`, `Model`, `ImageCount`, and `Usage` (`ImageUsage`).
-- `ai.GeneratingAudio`, `ai.AudioGenerated`, and `ai.AudioFailed` fire around audio generation, carrying `Provider`, `Model`, `MimeType`, `ByteLen`, and `Usage`.
-- `ai.GeneratingTranscription`, `ai.TranscriptionGenerated`, and `ai.TranscriptionFailed` fire around transcription, carrying `Provider`, `Model`, `SegmentCount`, and `Usage` (`TranscriptionUsage`).
-- `ai.GeneratingEmbeddings`, `ai.EmbeddingsGenerated`, and `ai.EmbeddingsFailed` fire around embedding generation, carrying `InputCount`, `Dimensions`, `Usage`, `CacheHits`, and `CacheMisses`.
-- `ai.Classifying`, `ai.Classified`, and `ai.ClassificationFailed` fire around classification, carrying `Provider`, `Model`, `QuestionCount`, and `Usage`.
+- `ai.Prompting`、`ai.Prompted`、`ai.PromptFailed`は各エージェントまたはプロンプトの実行の前後に発火し、`Agent`、`Provider`、`Model`、`Usage`、`Steps`、停止理由または`Err`、`Duration`を伴います。
+- `ai.StepStarting`と`ai.StepFinished`はすべてのモデルステップの前後に発火します。
+- `ai.ToolCalling`、`ai.ToolCalled`、`ai.ToolFailed`はすべてのローカルツール実行の前後に発火し、`Tool`、`CallID`、`Duration`（失敗時はさらに`Err`）を伴います。
+- `ai.ProviderFailed`は、プロバイダの試行がエラーになったときは常に発火し、バックアッププロバイダへフェイルオーバする前も含みます。
+- `ai.ApprovalRequested`は、ターンが人間によるツール承認待ちで一時停止したときに発火します。
+- `ai.GeneratingImage`、`ai.ImageGenerated`、`ai.ImageFailed`は画像生成の前後に発火し、`Provider`、`Model`、`ImageCount`、`Usage`（`ImageUsage`）を伴います。
+- `ai.GeneratingAudio`、`ai.AudioGenerated`、`ai.AudioFailed`は音声生成の前後に発火し、`Provider`、`Model`、`MimeType`、`ByteLen`、`Usage`を伴います。
+- `ai.GeneratingTranscription`、`ai.TranscriptionGenerated`、`ai.TranscriptionFailed`は文字起こしの前後に発火し、`Provider`、`Model`、`SegmentCount`、`Usage`（`TranscriptionUsage`）を伴います。
+- `ai.GeneratingEmbeddings`、`ai.EmbeddingsGenerated`、`ai.EmbeddingsFailed`は埋め込み生成の前後に発火し、`InputCount`、`Dimensions`、`Usage`、`CacheHits`、`CacheMisses`を伴います。
+- `ai.Classifying`、`ai.Classified`、`ai.ClassificationFailed`は分類の前後に発火し、`Provider`、`Model`、`QuestionCount`、`Usage`を伴います。
 
-When OpenTelemetry [tracing](tracing.md) is enabled, Laravel creates `ai.agent.run`, `ai.step`, `ai.tool.execute`, `laravel.ai.image`, `laravel.ai.audio`, `laravel.ai.transcribe`, `ai.embed`, and `laravel.ai.classify` spans tagged with `gen_ai.*` attributes while keeping prompt contents and raw error bodies out of span attributes.
+OpenTelemetryの[トレース](tracing.md)が有効な場合、Laravelは`gen_ai.*`属性でタグ付けされた`ai.agent.run`、`ai.step`、`ai.tool.execute`、`laravel.ai.image`、`laravel.ai.audio`、`laravel.ai.transcribe`、`ai.embed`、`laravel.ai.classify`スパンを作成しつつ、プロンプトの内容や生のエラーボディをスパン属性から除外します。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-Install AI fakes on any `laraveltest.Client` using the `aitest` package to test prompts, agents, tools, structured outputs, approvals, streaming, images, audio, transcriptions, embeddings, classification, and failover without making real network calls.
+`aitest`パッケージを使って任意の`laraveltest.Client`にAIフェイクをインストールすると、実際のネットワーク呼び出しを行わずに、プロンプト、エージェント、ツール、構造化出力、承認、ストリーミング、画像、音声、文字起こし、埋め込み、分類、フェイルオーバをテストできます。
 
 <a name="testing-agents"></a>
-### Testing agents
+### エージェントのテスト
 
-Queue scripted replies with `fake.Respond(...)`, call `fake.PreventStrayPrompts()` so unexpected model requests fail loudly, and assert on what was sent (`AssertPromptedCount` counts individual model steps, so a run that calls a tool once and then answers counts as 2):
+`fake.Respond(...)`でスクリプト化した返信をキューに入れ、`fake.PreventStrayPrompts()`を呼び出して予期しないモデルリクエストを大声で失敗させ、送信内容をアサートします（`AssertPromptedCount`は個々のモデルステップを数えるため、ツールを1回呼び出してから回答する実行は2として数えられます）。
 
 ```go
 func TestTicketSummary(t *testing.T) {
@@ -2542,9 +2542,9 @@ func TestTicketSummary(t *testing.T) {
 }
 ```
 
-For custom assertions, pass a predicate to `fake.AssertPrompted(fn)` or `fake.AssertNotPrompted(fn)`. Each callback receives an `aitest.RecordedRequest` exposing `Agent`, `Provider`, `Request`, and `LastUserText()`. You can also verify that no prompts ran at all with `fake.AssertNothingPrompted()`.
+カスタムのアサーションには、`fake.AssertPrompted(fn)`または`fake.AssertNotPrompted(fn)`へ述語を渡します。各コールバックは`Agent`、`Provider`、`Request`、`LastUserText()`を公開する`aitest.RecordedRequest`を受け取ります。`fake.AssertNothingPrompted()`でプロンプトがまったく実行されなかったことも検証できます。
 
-For structured-output agents, pass a Go struct to `aitest.Structured(value)`:
+構造化出力エージェントでは、Go構造体を`aitest.Structured(value)`へ渡します。
 
 ```go
 fake.Respond(aitest.Structured(TicketTriage{
@@ -2556,9 +2556,9 @@ fake.Respond(aitest.Structured(TicketTriage{
 ```
 
 <a name="scripting-multi-step-tool-runs"></a>
-#### Scripting multi-step tool runs
+#### 複数ステップのツール実行のスクリプト化
 
-Queue tool-call steps with `aitest.Call(toolName, args)` followed by the model's final answer. Your real Go tool handlers execute during the test, including database queries and approval checks:
+`aitest.Call(toolName, args)`でツール呼び出しステップをキューに入れ、その後にモデルの最終回答を続けます。データベースクエリや承認チェックを含む、実際のGoツールハンドラがテスト中に実行されます。
 
 ```go
 fake.Respond(
@@ -2570,12 +2570,12 @@ res, err := agents.OrderAgent.Prompt("Where is ord_1042?").Run(client.Context())
 fake.AssertToolCalled("lookup_order")
 ```
 
-Use `fake.AssertAgentToolCalled("order-agent", "lookup_order")` to scope the assertion to one agent, and `aitest.Reply{}.CallWithID("call_1", "issue_refund", args)` when you want deterministic call IDs for testing approval resumption.
+`fake.AssertAgentToolCalled("order-agent", "lookup_order")`でアサーションを1つのエージェントに限定し、承認再開のテストに決定的な呼び出しIDが必要な場合は`aitest.Reply{}.CallWithID("call_1", "issue_refund", args)`を使用します。
 
 <a name="faking-specific-agents-and-providers"></a>
-#### Faking specific agents and providers
+#### 特定のエージェントとプロバイダのフェイク
 
-Scope scripted replies to a specific agent with `aitest.ForAgent(fake, agent, replies...)` or `fake.For("agent-name", replies...)`. To test provider failover, script per-provider responses with `fake.ForProvider(name, replies...)` and error helpers (`aitest.RateLimited()`, `aitest.Overloaded()`, `aitest.InsufficientCredits()`, or `aitest.Fail(err)`):
+スクリプト化した返信を特定のエージェントに限定するには、`aitest.ForAgent(fake, agent, replies...)`または`fake.For("agent-name", replies...)`を使用します。プロバイダのフェイルオーバをテストするには、`fake.ForProvider(name, replies...)`とエラーヘルパ（`aitest.RateLimited()`、`aitest.Overloaded()`、`aitest.InsufficientCredits()`、`aitest.Fail(err)`）でプロバイダごとのレスポンスをスクリプト化します。
 
 ```go
 fake.ForProvider("anthropic", aitest.RateLimited())
@@ -2586,7 +2586,7 @@ res, err := ai.Prompt("Hello").
 	Run(client.Context())
 ```
 
-To compute replies dynamically from the incoming request, register a callback with `fake.RespondFunc`:
+受信したリクエストから返信を動的に計算するには、`fake.RespondFunc`でコールバックを登録します。
 
 ```go
 fake.RespondFunc(func(req aitest.RecordedRequest) (aitest.Reply, error) {
@@ -2598,9 +2598,9 @@ fake.RespondFunc(func(req aitest.RecordedRequest) (aitest.Reply, error) {
 ```
 
 <a name="testing-images"></a>
-### Testing images
+### 画像のテスト
 
-Call `aitest.FakeImages(client)` to intercept `ai.Image` calls in your tests. By default, every call returns a valid 1x1 PNG image so handlers that store or forward the bytes continue to work without hitting a live provider:
+`aitest.FakeImages(client)`を呼び出してテスト内の`ai.Image`呼び出しをインターセプトします。デフォルトでは、すべての呼び出しが有効な1x1 PNG画像を返すため、バイトを保存または転送するハンドラはライブプロバイダに到達せずに動作し続けます。
 
 ```go
 func TestPostCoverGeneration(t *testing.T) {
@@ -2621,9 +2621,9 @@ func TestPostCoverGeneration(t *testing.T) {
 }
 ```
 
-The callback passed to `AssertGenerated` receives an `aitest.RecordedImage`, exposing `Prompt`, `Size`, `Quality`, `Attachments`, `Mask`, `Provider`, and `Model`, along with `Contains(...)`, `IsSquare()`, `IsLandscape()`, and `IsPortrait()`.
+`AssertGenerated`へ渡されるコールバックは`aitest.RecordedImage`を受け取り、`Prompt`、`Size`、`Quality`、`Attachments`、`Mask`、`Provider`、`Model`と、`Contains(...)`、`IsSquare()`、`IsLandscape()`、`IsPortrait()`を公開します。
 
-When a test needs specific image bytes or wants to reject any unscripted call (disabling the default 1x1 PNG reply), queue replies with `.Respond(bytes)`, `.RespondImages(...)`, or `.RespondFunc(...)`, and chain `.PreventStray()`:
+テストが特定の画像バイトを必要とする場合や、スクリプト化されていない呼び出しを拒否したい場合（デフォルトの1x1 PNG返信を無効化）は、`.Respond(bytes)`、`.RespondImages(...)`、`.RespondFunc(...)`で返信をキューに入れ、`.PreventStray()`をチェーンします。
 
 ```go
 fake := aitest.FakeImages(client).
@@ -2631,12 +2631,12 @@ fake := aitest.FakeImages(client).
 	PreventStray()
 ```
 
-You can also assert that no images were generated with `fake.AssertNothingGenerated()`.
+`fake.AssertNothingGenerated()`で画像が生成されなかったこともアサートできます。
 
 <a name="testing-audio"></a>
-### Testing audio
+### 音声のテスト
 
-Call `aitest.FakeAudio(client)` to intercept `ai.Audio` calls in your tests. By default, every call returns placeholder `audio/mpeg` bytes so handlers that store or return the audio work without hitting a live provider:
+`aitest.FakeAudio(client)`を呼び出してテスト内の`ai.Audio`呼び出しをインターセプトします。デフォルトでは、すべての呼び出しがプレースホルダの`audio/mpeg`バイト列を返すため、音声を保存または返すハンドラはライブプロバイダに到達せずに動作します。
 
 ```go
 func TestArticleNarration(t *testing.T) {
@@ -2654,9 +2654,9 @@ func TestArticleNarration(t *testing.T) {
 }
 ```
 
-The callback passed to `AssertGenerated` receives an `aitest.RecordedAudio`, exposing `Text`, `Voice`, `Instructions`, `Provider`, and `Model`, along with `Contains(...)`, `IsFemale()`, and `IsMale()`.
+`AssertGenerated`へ渡されるコールバックは`aitest.RecordedAudio`を受け取り、`Text`、`Voice`、`Instructions`、`Provider`、`Model`と、`Contains(...)`、`IsFemale()`、`IsMale()`を公開します。
 
-When a test needs specific audio bytes or wants to reject any unscripted call (disabling the default placeholder reply), queue replies with `.Respond(bytes)`, `.RespondWithMime(bytes, mime)`, or `.RespondFunc(...)`, and chain `.PreventStray()`:
+テストが特定の音声バイトを必要とする場合や、スクリプト化されていない呼び出しを拒否したい場合（デフォルトのプレースホルダ返信を無効化）は、`.Respond(bytes)`、`.RespondWithMime(bytes, mime)`、`.RespondFunc(...)`で返信をキューに入れ、`.PreventStray()`をチェーンします。
 
 ```go
 fake := aitest.FakeAudio(client).
@@ -2664,12 +2664,12 @@ fake := aitest.FakeAudio(client).
 	PreventStray()
 ```
 
-You can also assert that no audio was generated with `fake.AssertNothingGenerated()`, or check that no call matched a predicate with `fake.AssertNotGenerated(...)`.
+`fake.AssertNothingGenerated()`で音声が生成されなかったこともアサートでき、`fake.AssertNotGenerated(...)`で述語に一致する呼び出しがなかったことを確認できます。
 
 <a name="testing-transcriptions"></a>
-### Testing transcriptions
+### 文字起こしのテスト
 
-Call `aitest.FakeTranscriptions(client)` to intercept `ai.Transcribe` calls in your tests. By default, every call returns placeholder transcript text so your tests never hit a live provider:
+`aitest.FakeTranscriptions(client)`を呼び出してテスト内の`ai.Transcribe`呼び出しをインターセプトします。デフォルトでは、すべての呼び出しがプレースホルダの文字起こしテキストを返すため、テストがライブプロバイダへ到達することはありません。
 
 ```go
 func TestVoiceNoteTranscription(t *testing.T) {
@@ -2689,9 +2689,9 @@ func TestVoiceNoteTranscription(t *testing.T) {
 }
 ```
 
-The callback passed to `AssertGenerated` receives an `aitest.RecordedTranscription`, exposing `Audio`, `Language`, `Diarized` (or `IsDiarized()`), `Provider`, and `Model`.
+`AssertGenerated`へ渡されるコールバックは`aitest.RecordedTranscription`を受け取り、`Audio`、`Language`、`Diarized`（または`IsDiarized()`）、`Provider`、`Model`を公開します。
 
-When a test needs specific transcript text, explicit speaker segments, or strict call matching, use `.Respond(text)`, `.RespondSegments(text, segments...)`, or `.RespondFunc(...)`, and chain `.PreventStray()`:
+テストが特定の文字起こしテキスト、明示的な話者セグメント、または厳密な呼び出しマッチングを必要とする場合は、`.Respond(text)`、`.RespondSegments(text, segments...)`、`.RespondFunc(...)`を使用し、`.PreventStray()`をチェーンします。
 
 ```go
 fake := aitest.FakeTranscriptions(client).
@@ -2707,12 +2707,12 @@ fake := aitest.FakeTranscriptions(client).
 	PreventStray()
 ```
 
-You can also assert that no transcriptions ran with `fake.AssertNothingGenerated()`, or verify no call matched a condition with `fake.AssertNotGenerated(...)`.
+`fake.AssertNothingGenerated()`で文字起こしが実行されなかったこともアサートでき、`fake.AssertNotGenerated(...)`で条件に一致する呼び出しがなかったことを検証できます。
 
 <a name="testing-embeddings"></a>
-### Testing embeddings
+### 埋め込みのテスト
 
-Call `aitest.FakeEmbeddings(client)` to intercept `ai.Embed`, `ai.Embeddings`, and vector similarity queries in your tests. The fake returns deterministic vectors matching the requested dimensions and uses its own in-memory cache so your tests never reach a live provider:
+`aitest.FakeEmbeddings(client)`を呼び出してテスト内の`ai.Embed`、`ai.Embeddings`、ベクトル類似クエリをインターセプトします。フェイクは要求された次元に一致する決定的なベクトルを返し、独自のインメモリキャッシュを使用するため、テストがライブプロバイダへ到達することはありません。
 
 ```go
 func TestPublishingArticleGeneratesEmbedding(t *testing.T) {
@@ -2734,12 +2734,12 @@ func TestPublishingArticleGeneratesEmbedding(t *testing.T) {
 }
 ```
 
-The callback passed to `AssertGenerated` receives an `aitest.RecordedEmbedding`, exposing `Inputs`, `Dimensions`, `Purpose`, `Provider`, and `Model`, along with `Contains(...)` and `Texts()`. You can also generate deterministic unit vectors for seeding database rows with `aitest.FakeEmbedding(1536)` or `aitest.FakeEmbeddingFor("doc-1", 1536)`, and assert that no embeddings were generated with `fake.AssertNothingGenerated()`.
+`AssertGenerated`へ渡されるコールバックは`aitest.RecordedEmbedding`を受け取り、`Inputs`、`Dimensions`、`Purpose`、`Provider`、`Model`と、`Contains(...)`、`Texts()`を公開します。`aitest.FakeEmbedding(1536)`または`aitest.FakeEmbeddingFor("doc-1", 1536)`でデータベース行のシード用に決定的な単位ベクトルを生成し、`fake.AssertNothingGenerated()`で埋め込みが生成されなかったこともアサートできます。
 
 <a name="testing-classification"></a>
-### Testing classification
+### 分類のテスト
 
-Call `aitest.FakeClassification(client)` to intercept classification calls in your tests. For single-question calls (`Decide`, `Choose`, and `ChooseFrom`), pass a `bool`, a `float64` probability, or a choice key (`"shipping"`) directly to `.Respond(...)`:
+`aitest.FakeClassification(client)`を呼び出してテスト内の分類呼び出しをインターセプトします。単一質問の呼び出し（`Decide`、`Choose`、`ChooseFrom`）では、`bool`、`float64`の確率、または選択肢キー（`"shipping"`）を`.Respond(...)`へ直接渡します。
 
 ```go
 func TestSpamCommentsAreHeldForModeration(t *testing.T) {
@@ -2757,7 +2757,7 @@ func TestSpamCommentsAreHeldForModeration(t *testing.T) {
 }
 ```
 
-You may also compute single-question replies dynamically in `.RespondFunc(...)`, returning any of those shorthand values:
+単一質問の返信を`.RespondFunc(...)`で動的に計算し、それらのショートハンド値のいずれかを返すこともできます。
 
 ```go
 fake := aitest.FakeClassification(client).RespondFunc(func(req aitest.RecordedClassification) (any, error) {
@@ -2765,9 +2765,9 @@ fake := aitest.FakeClassification(client).RespondFunc(func(req aitest.RecordedCl
 })
 ```
 
-The callback passed to `AssertClassified` receives an `aitest.RecordedClassification`, exposing `Input`, `Questions` (each an `ai.Question` whose prompt text is on `Instructions`), `Provider`, and `Model`, along with `Contains(...)`, `HasQuestion(...)`, and `Question(...)`. Single-question calls use the keys `"decision"` (`Decide`), `"choice"` (`Choose` and `ChooseFrom`), and `"score"` (`Rate` and `RateScale`).
+`AssertClassified`へ渡されるコールバックは`aitest.RecordedClassification`を受け取り、`Input`、`Questions`（各`ai.Question`で、プロンプトテキストは`Instructions`にあります）、`Provider`、`Model`と、`Contains(...)`、`HasQuestion(...)`、`Question(...)`を公開します。単一質問の呼び出しは`"decision"`（`Decide`）、`"choice"`（`Choose`と`ChooseFrom`）、`"score"`（`Rate`と`RateScale`）のキーを使用します。
 
-When a call asks multiple questions (or uses `ai.ClassifyAs[T]`), chain `.Boolean(...)`, `.Choice(...)`, `.ChoiceProbabilities(...)`, and `.Score(...)` on `aitest.NewClassificationReply()` (or `.Decide(...)`, `.Choose(...)`, and `.Rate(...)` for single-question replies), and reject unexpected calls with `.PreventStray()`:
+呼び出しが複数の質問をする場合（または`ai.ClassifyAs[T]`を使用する場合）は、`aitest.NewClassificationReply()`に`.Boolean(...)`、`.Choice(...)`、`.ChoiceProbabilities(...)`、`.Score(...)`をチェーンし（単一質問の返信には`.Decide(...)`、`.Choose(...)`、`.Rate(...)`）、`.PreventStray()`で予期しない呼び出しを拒否します。
 
 ```go
 func TestUrgentTicketsAreEscalated(t *testing.T) {
@@ -2792,4 +2792,4 @@ func TestUrgentTicketsAreEscalated(t *testing.T) {
 }
 ```
 
-Without scripted replies, the fake returns neutral defaults matching each question's type, and you can assert that no classification calls ran with `fake.AssertNothingClassified()`.
+スクリプト化された返信がない場合、フェイクは各質問の型に一致する中立のデフォルトを返し、`fake.AssertNothingClassified()`で分類呼び出しが実行されなかったことをアサートできます。

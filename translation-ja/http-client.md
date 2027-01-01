@@ -1,43 +1,43 @@
-# HTTP Client
+# HTTPクライアント
 
-- [Introduction](#introduction)
-- [Making requests](#making-requests)
-    - [Responses](#responses)
-    - [Request data](#request-data)
-    - [Attaching files](#attaching-files)
-    - [Headers](#headers)
-    - [Authentication](#authentication)
-    - [Base URLs and reusable clients](#base-urls-and-reusable-clients)
-    - [URL parameters](#url-parameters)
-    - [Timeouts](#timeouts)
-    - [Retries](#retries)
-    - [Error handling](#error-handling)
-- [Concurrent requests](#concurrent-requests)
-- [Streaming responses](#streaming-responses)
-    - [Server-sent events](#server-sent-events)
-- [Configuring the client](#configuring-the-client)
-    - [Transport options](#transport-options)
-    - [Dedicated clients](#dedicated-clients)
-- [Logging](#logging)
-- [Testing](#testing)
-    - [Faking responses](#faking-responses)
-    - [Response sequences](#response-sequences)
-    - [Fake callbacks](#fake-callbacks)
-    - [Faking streamed responses](#faking-streamed-responses)
-    - [Inspecting requests](#inspecting-requests)
-    - [Stray requests](#stray-requests)
+- [イントロダクション](#introduction)
+- [リクエストの作成](#making-requests)
+    - [レスポンス](#responses)
+    - [リクエストデータ](#request-data)
+    - [ファイルの添付](#attaching-files)
+    - [ヘッダ](#headers)
+    - [認証](#authentication)
+    - [ベースURLと再利用可能なクライアント](#base-urls-and-reusable-clients)
+    - [URLパラメータ](#url-parameters)
+    - [タイムアウト](#timeouts)
+    - [再試行](#retries)
+    - [エラー処理](#error-handling)
+- [同時リクエスト](#concurrent-requests)
+- [ストリーミングレスポンス](#streaming-responses)
+    - [サーバ送信イベント](#server-sent-events)
+- [クライアントの設定](#configuring-the-client)
+    - [トランスポートオプション](#transport-options)
+    - [専用クライアント](#dedicated-clients)
+- [ログ](#logging)
+- [テスト](#testing)
+    - [レスポンスのfake](#faking-responses)
+    - [レスポンスのシーケンス](#response-sequences)
+    - [fakeコールバック](#fake-callbacks)
+    - [ストリーミングレスポンスのfake](#faking-streamed-responses)
+    - [リクエストの検査](#inspecting-requests)
+    - [はぐれリクエスト](#stray-requests)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Most applications call other services' APIs. For example, you may fetch a user's GitHub profile, charge a card through a payment provider, or post to a customer's webhook. Laravel's HTTP client gives every request a timeout, retries a request when you ask it to, and turns failures into errors you can return with `web.Fail`. In your tests, you may fake every response, so your test suite never touches the network.
+ほとんどのアプリケーションは他のサービスのAPIを呼び出します。たとえば、ユーザーのGitHubプロフィールを取得したり、決済プロバイダを通じてカードに課金したり、顧客のWebhookに投稿したりします。LaravelのHTTPクライアントは、すべてのリクエストにタイムアウトを設定し、指示すればリクエストを再試行し、失敗を`web.Fail`で返せるエラーに変換します。テストではすべてのレスポンスをfakeできるため、テストスイートがネットワークに触れることはありません。
 
-The client lives in the `httpclient` package and is built on `net/http`.
+クライアントは`httpclient`パッケージにあり、`net/http`上に構築されています。
 
 <a name="making-requests"></a>
-## Making requests
+## リクエストの作成
 
-To make a request, call `Get`, `Post`, `Put`, `Patch`, `Delete`, or `Head` with a context and the URL. For example, this handler fetches a GitHub profile:
+リクエストを送るには、コンテキストとURLを指定して`Get`、`Post`、`Put`、`Patch`、`Delete`、または`Head`を呼び出します。たとえば次のハンドラはGitHubプロフィールを取得します。
 
 ```go
 package profiles
@@ -57,26 +57,26 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-Sending a request reads the whole response body. You get the response back whatever its status, so a `404` or a `500` isn't an error. The error is non-nil only when the request couldn't be sent or never got a response. To treat a failed status as an error, check out the section on [error handling](#error-handling). For any other HTTP method, use `Send(ctx, method, url)`.
+リクエストを送ると、レスポンスボディ全体が読み込まれます。ステータスに関係なくレスポンスが返るため、`404`や`500`はエラーになりません。エラーがnon-nilになるのは、リクエストを送信できなかったか、レスポンスをまったく受け取れなかった場合だけです。失敗したステータスをエラーとして扱うには、[エラー処理](#error-handling)の節を参照してください。その他のHTTPメソッドには`Send(ctx, method, url)`を使用します。
 
-You may send requests from handlers, console commands, queued jobs, and listeners. The context carries your application's client, so your [settings](#configuring-the-client) and your tests' [fakes](#testing) apply to every request. A handler passes `r`, and a job, listener, or command passes the `ctx` it received. When you run work in goroutines of your own, use [`task.Run`](tasks.md#running-work-concurrently) and send each request with the `ctx` it gives you.
+リクエストはハンドラ、コンソールコマンド、キューに入れられたジョブ、リスナから送信できます。コンテキストがアプリケーションのクライアントを運ぶので、[設定](#configuring-the-client)とテストの[fake](#testing)はすべてのリクエストに適用されます。ハンドラは`r`を渡し、ジョブ、リスナ、コマンドは受け取った`ctx`を渡します。自分でゴルーチン内で処理を実行する場合は、[`task.Run`](tasks.md#running-work-concurrently)を使用し、それが渡す`ctx`で各リクエストを送信してください。
 
 <a name="responses"></a>
-### Responses
+### レスポンス
 
-A `*httpclient.Response` holds the response's `Status`, `Header`, `Body`, and final `URL` as fields. It also has these methods for inspecting the response:
+`*httpclient.Response`はレスポンスの`Status`、`Header`、`Body`、最終的な`URL`をフィールドとして保持します。レスポンスを検査するための次のメソッドもあります。
 
-| Method | Returns |
+| メソッド | 戻り値 |
 | --- | --- |
-| `Successful()` | Whether the status is 2xx |
-| `Redirect()` | Whether the status is 3xx |
-| `Failed()` | Whether the status is 4xx or 5xx |
-| `ClientError()`, `ServerError()` | Whether the status is 4xx, or 5xx |
-| `Text()` | The body as a string |
-| `JSON[T]()` | The decoded value, or an error when the body isn't JSON that fits `T` |
-| `EnsureSuccessful()` | A `*StatusError` when the status isn't 2xx |
+| `Successful()` | ステータスが2xxかどうか |
+| `Redirect()` | ステータスが3xxかどうか |
+| `Failed()` | ステータスが4xxまたは5xxかどうか |
+| `ClientError()`, `ServerError()` | ステータスが4xx、または5xxかどうか |
+| `Text()` | ボディを文字列として返す |
+| `JSON[T]()` | デコードされた値、ボディが`T`に適合するJSONでない場合はエラー |
+| `EnsureSuccessful()` | ステータスが2xxでない場合に`*StatusError` |
 
-To read a JSON body, decode it into a struct of your own. Give the struct's fields `json` tags, because Laravel decodes JSON with `encoding/json/v2`, which matches names exactly. When you only need a field or two, you may decode into a `map[string]any` instead:
+JSONボディを読むには、自分で定義した構造体にデコードします。構造体のフィールドに`json`タグを付けてください。Laravelは`encoding/json/v2`でJSONをデコードし、名前を完全一致で照合するためです。フィールドを1つか2つだけ必要な場合は、代わりに`map[string]any`にデコードしてもかまいません。
 
 ```go
 type GitHubUser struct {
@@ -97,7 +97,7 @@ if err != nil {
 name := raw["name"]
 ```
 
-When you expect a 2xx JSON response and don't need to inspect headers or status codes yourself, call `GetJSON`, `PostJSON`, `PutJSON`, `PatchJSON`, or `DeleteJSON`. Each method fails with a `*StatusError` on a non-2xx status and decodes the body into the target type:
+2xxのJSONレスポンスを期待し、ヘッダやステータスコードを自分で検査する必要がない場合は、`GetJSON`、`PostJSON`、`PutJSON`、`PatchJSON`、または`DeleteJSON`を呼び出します。各メソッドは2xx以外のステータスで`*StatusError`で失敗し、ボディをターゲットの型にデコードします。
 
 ```go
 user, err := httpclient.Token(token).
@@ -105,16 +105,16 @@ user, err := httpclient.Token(token).
 ```
 
 <a name="request-data"></a>
-### Request data
+### リクエストデータ
 
-Most APIs take JSON. To send a JSON body, use `JSON`, which takes any value that `encoding/json/v2` can encode:
+ほとんどのAPIはJSONを受け取ります。JSONボディを送るには`JSON`を使用します。`encoding/json/v2`がエンコードできる任意の値を受け取ります。
 
 ```go
 res, err := httpclient.JSON(map[string]string{"name": "Steve", "role": "Network Administrator"}).
 	Post(r, "https://example.com/users")
 ```
 
-To add query parameters, chain `QueryParam` for individual parameters, or pass `Query` a `url.Values`. Each call adds its parameters after any parameters already in the URL:
+クエリパラメータを追加するには、個々のパラメータに`QueryParam`をチェーンするか、`Query`に`url.Values`を渡します。各呼び出しは、URLにすでにあるパラメータの後にそのパラメータを追加します。
 
 ```go
 res, err := httpclient.QueryParam("name", "Taylor").
@@ -122,7 +122,7 @@ res, err := httpclient.QueryParam("name", "Taylor").
 	Get(r, "https://example.com/users")
 ```
 
-To send a form instead of JSON, use `Form`. For a raw body of any content type, use `Body`. To send a file from disk without reading the whole file into memory, use `BodyFile`, which resolves a relative path against your application's base path:
+JSONの代わりにフォームを送るには`Form`を使用します。任意のコンテンツタイプの生ボディには`Body`を使用します。ファイル全体をメモリに読み込まずにディスクからファイルを送るには`BodyFile`を使用します。これは相対パスをアプリケーションのベースパスから解決します。
 
 ```go
 res, err := httpclient.Form(url.Values{"name": {"Sara"}, "role": {"Privacy Consultant"}}).
@@ -136,9 +136,9 @@ res, err = httpclient.BodyFile("storage/app/backup.zip", "application/zip").
 ```
 
 <a name="attaching-files"></a>
-### Attaching files
+### ファイルの添付
 
-Some APIs take files, like a report to store or an image to process. To upload files as a multipart form, give `Attach` the form field's name and an `httpclient.Attachment`. The client sends any `Form` fields alongside the files:
+APIによっては、保存するレポートや処理する画像など、ファイルを受け取ります。ファイルをマルチパートフォームとしてアップロードするには、`Attach`にフォームフィールド名と`httpclient.Attachment`を渡します。クライアントは`Form`のフィールドもファイルと一緒に送信します。
 
 ```go
 res, err := httpclient.Attach("report", httpclient.AttachFile("storage/app/reports/q3.pdf")).
@@ -146,13 +146,13 @@ res, err := httpclient.Attach("report", httpclient.AttachFile("storage/app/repor
 	Post(r, "https://example.com/reports")
 ```
 
-`httpclient.AttachFile` streams a file from disk, and resolves a relative path against your application's base path. `httpclient.AttachData(data, "avatar.png")` sends bytes you already have in memory under the file name you give. The client guesses each file's content type from its name. To send a different name or content type, use `As` and `WithMime`:
+`httpclient.AttachFile`はディスクからファイルをストリームし、相対パスをアプリケーションのベースパスから解決します。`httpclient.AttachData(data, "avatar.png")`はメモリにすでにあるバイト列を、指定したファイル名で送信します。クライアントはファイル名から各ファイルのコンテンツタイプを推測します。別の名前やコンテンツタイプを送るには、`As`と`WithMime`を使用します。
 
 ```go
 httpclient.AttachFile("storage/app/exports/1234.tmp").As("export.csv").WithMime("text/csv")
 ```
 
-To forward a file that a user uploaded, attach the upload's `Attachment()`. The attachment keeps the file name the user gave and the content type that the file's bytes show. For example, this handler passes an uploaded photo on to a storage service:
+ユーザーがアップロードしたファイルを転送するには、アップロードの`Attachment()`を添付します。添付ファイルはユーザーが付けたファイル名と、ファイルのバイトから判明するコンテンツタイプを保持します。たとえば次のハンドラは、アップロードされた写真をストレージサービスへ送ります。
 
 ```go
 type PhotoForm struct {
@@ -176,12 +176,12 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-Forward uploaded files inside the handler itself rather than in a queued job or `r.Background`, because Laravel [deletes uploads](requests.md#keeping-uploaded-files) once the response has been sent.
+アップロードされたファイルは、キューに入れられたジョブや`r.Background`ではなくハンドラ内で転送してください。Laravelがレスポンス送信後にアップロードを[削除する](requests.md#keeping-uploaded-files)ためです。
 
 <a name="headers"></a>
-### Headers
+### ヘッダ
 
-Many APIs ask for headers of their own, such as a tenant or an idempotency key. To add a header, use `Header`. To add several at once, use `Headers`. Each header replaces any earlier header with the same name:
+APIの多くは、テナントや冪等キーなど専用のヘッダを求めます。ヘッダを追加するには`Header`を使用します。複数を一度に追加するには`Headers`を使用します。各ヘッダは同じ名前の以前のヘッダを置き換えます。
 
 ```go
 res, err := httpclient.Headers(map[string]string{"X-Tenant": "acme", "X-Locale": "en"}).
@@ -190,7 +190,7 @@ res, err := httpclient.Headers(map[string]string{"X-Tenant": "acme", "X-Locale":
 	Post(r, "https://example.com/users")
 ```
 
-To say what content type you expect back, use `Accept`, or `AcceptJSON` for JSON:
+返してほしいコンテンツタイプを伝えるには`Accept`、JSONなら`AcceptJSON`を使用します。
 
 ```go
 res, err := httpclient.AcceptJSON().Get(r, "https://example.com/users")
@@ -199,33 +199,33 @@ res, err = httpclient.Accept("text/csv").Get(r, "https://example.com/reports/mon
 ```
 
 <a name="authentication"></a>
-### Authentication
+### 認証
 
-Most APIs ask for a key or a token with each request. To send a bearer token in the `Authorization` header (`Authorization: Bearer <token>`), use `Token`:
+ほとんどのAPIは各リクエストにキーまたはトークンを求めます。`Authorization`ヘッダ（`Authorization: Bearer <token>`）でベアラートークンを送るには、`Token`を使用します。
 
 ```go
 res, err := httpclient.Token("your-token").Get(r, "https://api.github.com/user")
 ```
 
-If an API uses HTTP basic authentication instead, pass the username and password to `BasicAuth`:
+APIがHTTPベーシック認証を使う場合は、ユーザー名とパスワードを`BasicAuth`に渡します。
 
 ```go
 res, err := httpclient.BasicAuth("taylor@laravel.com", "secret").Get(r, "https://example.com/user")
 ```
 
-For an API that expects a key in a header of its own, send the header with `Header`:
+APIが独自のヘッダでキーを期待する場合は、`Header`でヘッダを送信します。
 
 ```go
 res, err := httpclient.Header("X-Api-Key", "your-api-key").Get(r, "https://api.example.com/events")
 ```
 
-Some services put a secret directly in the URL path, such as Discord or Slack incoming webhooks. Call `RedactURL` so traces, debug logs, and error messages keep only the URL's scheme and host (such as `https://discord.com`) instead of recording the path:
+DiscordやSlackの受信Webhookなど、シークレットをURLパスに直接含めるサービスもあります。`RedactURL`を呼び出すと、トレース、デバッグログ、エラーメッセージはパスを記録せず、URLのスキームとホスト（`https://discord.com`など）だけを保持します。
 
 ```go
 _, err := httpclient.RedactURL().JSON(message).EnsureSuccessful().Post(r, webhookURL)
 ```
 
-In production applications, keep keys and tokens out of your source code. Read each one from [a setting of your own](configuration.md#your-own-settings) in `services.New`, and store it on your application's services:
+本番アプリケーションでは、キーやトークンをソースコードに含めないでください。`services.New`で[独自の設定](configuration.md#your-own-settings)から各キーを読み取り、アプリケーションのサービスに保存します。
 
 ```go
 // services/services.go
@@ -238,7 +238,7 @@ func New(env *config.Env, app *laravel.App) Services {
 }
 ```
 
-A handler then reads the token with [`services.From(r)`](handlers.md#handlers-with-dependencies):
+ハンドラは[`services.From(r)`](handlers.md#handlers-with-dependencies)でトークンを読み取ります。
 
 ```go
 package profiles
@@ -261,9 +261,9 @@ func Show(r *web.Request) *web.Response {
 ```
 
 <a name="base-urls-and-reusable-clients"></a>
-### Base URLs and reusable clients
+### ベースURLと再利用可能なクライアント
 
-When you call the same API from several places, configure the client once. Each option returns a new client and leaves the client you called it on unchanged, so a configured client is a template that every request to the API starts from. A client is safe to share between goroutines, so you may build it once in your [services](services.md) with its base URL, token, and error handling:
+同じAPIを複数の場所から呼び出す場合は、クライアントを一度設定します。各オプションは新しいクライアントを返し、呼び出した元のクライアントを変更しないので、設定済みのクライアントは、そのAPIへのすべてのリクエストの出発点となるテンプレートになります。クライアントはゴルーチン間で共有しても安全なので、[サービス](services.md)でベースURL、トークン、エラー処理を設定して一度作成できます。
 
 ```go
 // services/services.go
@@ -281,9 +281,9 @@ func New(env *config.Env, app *laravel.App) Services {
 }
 ```
 
-Start the template from a function of the `httpclient` package, as `BaseURL` is here, rather than from `httpclient.New`. The template's requests then go through your application's client in the context you send them with, so your [tests](#testing) can still fake them.
+テンプレートは`httpclient.New`ではなく、ここでの`BaseURL`のように`httpclient`パッケージの関数から開始してください。そうするとテンプレートのリクエストは、送信時に使ったコンテキスト内のアプリケーションのクライアントを通るので、[テスト](#testing)で引き続きfakeできます。
 
-In a handler, send requests from the template with relative URLs, which the client resolves against the base URL:
+ハンドラでは、ベースURLに対して解決される相対URLでテンプレートからリクエストを送ります。
 
 ```go
 func Dashboard(r *web.Request) *web.Response {
@@ -299,37 +299,37 @@ func Dashboard(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// ...
+	// …
 }
 ```
 
 <a name="url-parameters"></a>
-### URL parameters
+### URLパラメータ
 
-Don't build a URL from user input with `fmt.Sprintf`, because a value like `../admin` changes the path you request. Instead, write `{name}` placeholders in the URL, and give `URLParameters` each placeholder's name followed by its value. The client encodes each value as a single path segment:
+ユーザー入力を`fmt.Sprintf`でURLに組み込まないでください。`../admin`のような値がリクエストするパスを変えてしまうためです。代わりにURLに`{name}`プレースホルダを書き、`URLParameters`に各プレースホルダ名とその値を続けて渡します。クライアントは各値を単一のパスセグメントとしてエンコードします。
 
 ```go
 res, err := httpclient.URLParameters("owner", "laravel", "repo", "framework").
 	Get(r, "https://api.github.com/repos/{owner}/{repo}")
 ```
 
-To insert a value without encoding it (like a whole base URL), write `{+name}`. For example, `{+api}/users` with `"api", "https://api.example.com/v2"` requests `https://api.example.com/v2/users`.
+値をエンコードせずに挿入する（ベースURL全体など）には、`{+name}`と書きます。たとえば、`{+api}/users`に`"api", "https://api.example.com/v2"`を渡すと`https://api.example.com/v2/users`をリクエストします。
 
 <a name="timeouts"></a>
-### Timeouts
+### タイムアウト
 
-A slow service shouldn't keep your users waiting forever. By default, a request waits up to 30 seconds for its whole response, and up to 10 seconds to connect. To change the limit for one request, use `Timeout`:
+遅いサービスでユーザーを永遠に待たせるべきではありません。デフォルトでは、リクエストはレスポンス全体を最大30秒待ち、接続を最大10秒待ちます。1つのリクエストの制限を変えるには、`Timeout`を使用します。
 
 ```go
 res, err := httpclient.Timeout(3*time.Second).Get(r, "https://example.com")
 ```
 
-A request that times out returns a `*httpclient.ConnectionError`, whose `Timeout()` method returns `true`. To change how long the request waits to connect, use `ConnectTimeout`. The request also stops when its context ends, for example when the visitor leaves the page. To change the defaults for every request, [configure the client](#configuring-the-client).
+タイムアウトしたリクエストは`*httpclient.ConnectionError`を返し、その`Timeout()`メソッドは`true`を返します。接続を待つ時間を変更するには`ConnectTimeout`を使用します。リクエストはコンテキストが終了したとき（たとえば訪問者がページを離れたとき）にも停止します。すべてのリクエストのデフォルトを変更するには、[クライアントを設定](#configuring-the-client)します。
 
 <a name="retries"></a>
-### Retries
+### 再試行
 
-Services sometimes fail for a moment (during a deploy or under heavy load, for example), and the same request succeeds a second later. To try a request again when it can't connect, or when it gets a status outside 2xx, use `Retry`. Give `Retry` the number of attempts to make and how long to wait between them. If you give several waits, the client uses each in turn and then repeats the last one:
+サービスは一時的に失敗することがあり（デプロイ中や高負荷時など）、同じリクエストが1秒後に成功することもあります。接続できないとき、または2xx以外のステータスを受け取ったときにリクエストを再試行するには、`Retry`を使用します。`Retry`には試行回数と、その間の待機時間を渡します。複数の待機時間を渡した場合、クライアントは順番に使い、最後の待機時間を繰り返します。
 
 ```go
 res, err := httpclient.JSON(map[string]string{"event": "order.shipped"}).
@@ -345,11 +345,11 @@ res, err = httpclient.Retry(
 ).Get(r, "https://example.com")
 ```
 
-When every attempt fails, the request returns the last attempt's error.
+すべての試行が失敗した場合、リクエストは最後の試行のエラーを返します。
 
-A rate-limited or overloaded service often says when to come back. When a `429` or `503` response has a `Retry-After` header, in seconds or as a date, the client waits at least that long before the next attempt, as long as the wait fits within the request's [timeout](#timeouts) or `TotalTimeout`. Otherwise, the client stops retrying and returns the response's error, so you may handle it or try again later.
+レート制限中や過負荷のサービスは、いつ再試行すべきかを伝えることがよくあります。`429`または`503`レスポンスに`Retry-After`ヘッダ（秒数または日付）がある場合、クライアントはその待機時間がリクエストの[タイムアウト](#timeouts)または`TotalTimeout`の範囲内に収まる限り、次の試行前に少なくともその時間だけ待ちます。そうでない場合、クライアントは再試行を停止しレスポンスのエラーを返すので、そのエラーを処理したり後で再試行したりできます。
 
-Each attempt gets its own [timeout](#timeouts), so several retries can keep a page waiting far longer than you'd like. To limit the attempts and the waits between them together, use `TotalTimeout`:
+各試行には独自の[タイムアウト](#timeouts)があるため、何度も再試行するとページを想定よりずっと長く待たせてしまいます。試行回数とその間の待機時間をまとめて制限するには、`TotalTimeout`を使用します。
 
 ```go
 res, err := httpclient.Timeout(2*time.Second).
@@ -358,9 +358,9 @@ res, err := httpclient.Timeout(2*time.Second).
 	Get(r, "https://api.github.com/users/taylorotwell")
 ```
 
-With a `TotalTimeout` of 5 seconds, the client honors a `Retry-After` of 3 seconds when 3 seconds are left, even though each attempt may take only 2. A `Retry-After` of 24 hours returns the error at once.
+`TotalTimeout`が5秒の場合、残りが3秒なら3秒の`Retry-After`を尊重します。各試行には2秒しかかからない場合でもです。`Retry-After`が24時間の場合は、すぐにエラーを返します。
 
-To retry only some failures, use `RetryWhen`. Its function receives the failed attempt's error and the attempt's number, counting from 1. For example, this request retries only when it can't connect:
+一部の失敗だけを再試行するには、`RetryWhen`を使用します。その関数は失敗した試行のエラーと、1から数えた試行番号を受け取ります。たとえば、次のリクエストは接続できない場合だけ再試行します。
 
 ```go
 res, err := httpclient.Retry(3, 100*time.Millisecond).
@@ -373,27 +373,27 @@ res, err := httpclient.Retry(3, 100*time.Millisecond).
 ```
 
 > [!WARNING]
-> A retry sends the same request again. Retry only requests that are safe to repeat, such as a read or a payment with an idempotency key.
+> 再試行は同じリクエストを再送信します。読み取りや冪等キー付きの決済など、繰り返しても安全なリクエストのみ再試行してください。
 
 <a name="error-handling"></a>
-### Error handling
+### エラー処理
 
-A 4xx or 5xx response isn't an error by itself. Usually, though, your code can't go on without a successful response. To treat a failed status as an error, call `EnsureSuccessful` on the client. Sending then returns a `*httpclient.StatusError` for any status outside 2xx:
+4xxや5xxレスポンスはそれ自体ではエラーではありません。ただし通常は、成功レスポンスなしにコードを続行できません。失敗したステータスをエラーとして扱うには、クライアントで`EnsureSuccessful`を呼び出します。すると送信は2xx以外のステータスで`*httpclient.StatusError`を返します。
 
 ```go
 res, err := httpclient.EnsureSuccessful().Get(r, "https://api.github.com/users/taylorotwell")
 ```
 
-You may also call `res.EnsureSuccessful()` on a response you've already inspected. The client returns these errors:
+すでに検査したレスポンスに対して`res.EnsureSuccessful()`を呼び出すこともできます。クライアントは次のエラーを返します。
 
-| Error | When |
+| エラー | 発生する場合 |
 | --- | --- |
-| `*httpclient.ConnectionError` | No response arrived, because the host couldn't be reached, TLS failed, or the request timed out |
-| `*httpclient.StatusError` | The status was outside 2xx, with `EnsureSuccessful` or `Retry`. Its `Response` field holds the response |
-| `*httpclient.DecodeError` | `JSON` couldn't decode the body into the value you gave it |
-| Any other error | The request couldn't be sent (for example, an invalid URL or header) |
+| `*httpclient.ConnectionError` | ホストに到達できない、TLSが失敗した、またはリクエストがタイムアウトしたためレスポンスが届かなかった |
+| `*httpclient.StatusError` | `EnsureSuccessful`または`Retry`でステータスが2xx以外だった。その`Response`フィールドはレスポンスを保持する |
+| `*httpclient.DecodeError` | `JSON`がボディを指定した値にデコードできなかった |
+| その他のエラー | リクエストを送信できなかった（たとえば、無効なURLやヘッダ） |
 
-To handle particular failures, like a timeout or a missing user, match the error with `errors.As`:
+タイムアウトや存在しないユーザーなど特定の失敗を処理するには、`errors.As`でエラーを照合します。
 
 ```go
 res, err := httpclient.EnsureSuccessful().Get(r, "https://api.github.com/users/taylorotwell")
@@ -402,24 +402,24 @@ var failed *httpclient.ConnectionError
 var status *httpclient.StatusError
 switch {
 case errors.As(err, &failed) && failed.Timeout():
-	// ...
+	// …
 case errors.As(err, &status) && status.Response.Status == http.StatusNotFound:
-	// ...
+	// …
 case err != nil:
 	return web.Fail(err)
 }
 ```
 
-When a handler returns `web.Fail(err)`, Laravel [reports](errors.md) the error and responds with a `500`. The report names the URL and shows the start of the response's body:
+ハンドラが`web.Fail(err)`を返すと、Laravelはエラーを[報告](errors.md)し、`500`で応答します。レポートにはURLとレスポンスボディの先頭が表示されます。
 
 ```text
 httpclient: the request to https://api.example.com/users returned 404 Not Found: {"message":"Not found"}
 ```
 
 <a name="concurrent-requests"></a>
-## Concurrent requests
+## 同時リクエスト
 
-Sometimes you need several responses that don't depend on each other, like a repository and its latest release. Sending the requests one after another makes your user wait for each in turn. Instead, pass a function for each request to [`task.Run`](tasks.md#running-work-concurrently), which runs the functions at once and returns when they've all returned. Each function sends its request with the `ctx` it receives:
+互いに依存しない複数のレスポンスが必要なことがあります。リポジトリとその最新リリースなどです。リクエストを順番に送ると、ユーザーは各リクエストを順番に待つことになります。代わりに各リクエストの関数を[`task.Run`](tasks.md#running-work-concurrently)に渡します。これは関数を同時に実行し、すべてが返ったときに返ります。各関数は受け取った`ctx`でリクエストを送信します。
 
 ```go
 package releases
@@ -450,13 +450,13 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// ...
+	// …
 }
 ```
 
-When one request fails, `task.Run` ends the other function's context, so a request that's still waiting stops early, and `task.Run` returns the failed request's error.
+1つのリクエストが失敗すると、`task.Run`は他の関数のコンテキストを終了するので、まだ待っているリクエストは途中で停止し、`task.Run`は失敗したリクエストのエラーを返します。
 
-When you send many requests, you may want to limit how many run at once, so you don't flood the API. [`task.Map`](tasks.md#limiting-how-many-run-at-once) calls a function for each item, with at most the number you give it running at the same time, and returns the results in the order of the items:
+多数のリクエストを送る場合、APIをあふれさせないために同時に実行する数を制限したいことがあります。[`task.Map`](tasks.md#limiting-how-many-run-at-once)は各項目の関数を呼び出し、指定した数まで同時に実行して、項目の順序で結果を返します。
 
 ```go
 orgs := []string{"laravel", "golang", "kubernetes"}
@@ -474,11 +474,11 @@ if err != nil {
 ```
 
 <a name="streaming-responses"></a>
-## Streaming responses
+## ストリーミングレスポンス
 
-Sending a request reads the whole body into memory. For a large download, or an API that answers in pieces (like an AI model streaming its reply), use `Stream` instead. `Stream` takes the HTTP method as well as the URL, and returns the standard `*http.Response` as soon as the headers arrive, so you read the body as it comes in. Close the body once you're done.
+リクエストを送るとボディ全体がメモリに読み込まれます。大きなダウンロードや、AIモデルが返信をストリームするような断片的に応答するAPIには、代わりに`Stream`を使用します。`Stream`はURLと同様にHTTPメソッドを受け取り、ヘッダが届き次第標準の`*http.Response`を返すので、ボディが届くそばから読めます。完了したらボディを閉じてください。
 
-For example, this handler writes a large export to your [`local` disk](filesystem.md#streaming-large-files) without holding the whole export in memory:
+たとえば次のハンドラは、エクスポート全体をメモリに保持せずに、大きなエクスポートを[`local`ディスク](filesystem.md#streaming-large-files)に書き込みます。
 
 ```go
 res, err := httpclient.EnsureSuccessful().
@@ -493,14 +493,14 @@ if err := storage.Use("local").WriteStream(r, "exports/orders.csv", res.Body); e
 }
 ```
 
-When you stream, the [timeout](#timeouts) limits each wait for more of the body rather than the whole body, so a long stream that keeps sending never times out. If a stream stops sending, its next read fails with a `*httpclient.ConnectionError`.
+ストリームする場合、[タイムアウト](#timeouts)はボディ全体ではなく、追加のボディを待つ各待機を制限するので、送り続ける長いストリームはタイムアウトしません。ストリームが送信を止めると、次の読み取りは`*httpclient.ConnectionError`で失敗します。
 
 <a name="server-sent-events"></a>
-### Server-sent events
+### サーバ送信イベント
 
-Many AI and realtime APIs stream their replies as [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events), so a chat page can show each word as the model writes it. `httpclient.Events` reads the events from a body and gives you each event once it's complete. Each event holds its `Data`, and its `JSON` method decodes the data.
+多くのAIやリアルタイムAPIは応答を[サーバ送信イベント](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)としてストリームするので、チャットページはモデルが書くそばから各単語を表示できます。`httpclient.Events`はボディからイベントを読み取り、各イベントが完了した時点で渡します。各イベントは`Data`を保持し、その`JSON`メソッドがデータをデコードします。
 
-For example, this handler asks OpenAI for a haiku and passes each piece of the reply on to the browser as an [event stream](responses.md#event-streams) of its own. The handler returns before the events are sent, so the function it gives `web.StreamEvents` closes OpenAI's body once the reply is done:
+たとえば次のハンドラはOpenAIに俳句を求め、返信の各部分を独自の[イベントストリーム](responses.md#event-streams)としてブラウザに渡します。ハンドラはイベントが送信される前に返るので、`web.StreamEvents`に渡す関数が返信完了後にOpenAIのボディを閉じます。
 
 ```go
 package chat
@@ -562,18 +562,18 @@ func Show(r *web.Request) *web.Response {
 ```
 
 <a name="configuring-the-client"></a>
-## Configuring the client
+## クライアントの設定
 
-Every request your application sends, whether it starts from `httpclient.Get` or from a template in your services, goes through your application's client. Sharing one client lets requests across your application reuse their connections, default timeouts, and hooks. The client starts from these defaults, which are fine for most applications:
+アプリケーションが送信するすべてのリクエストは、`httpclient.Get`から始まるものもサービスのテンプレートから始まるものも、アプリケーションのクライアントを通ります。1つのクライアントを共有することで、アプリケーション全体のリクエストが接続、デフォルトのタイムアウト、フックを再利用できます。クライアントは次のデフォルトで始まり、ほとんどのアプリケーションに適しています。
 
-| Setting | Default |
+| 設定 | デフォルト |
 | --- | --- |
-| Timeout | 30 seconds |
-| Connect timeout | 10 seconds |
-| Redirects | Up to 10 |
-| `User-Agent` | `Laravel-Go/` and the framework's version |
+| タイムアウト | 30秒 |
+| 接続タイムアウト | 10秒 |
+| リダイレクト | 最大10回 |
+| `User-Agent` | `Laravel-Go/`とフレームワークのバージョン |
 
-To change these settings for every request, set `HTTP` in the `laravel.Options` in `bootstrap/app.go`. Your function receives Laravel's client and returns the client your application uses:
+すべてのリクエストでこれらの設定を変更するには、`bootstrap/app.go`の`laravel.Options`で`HTTP`を設定します。関数はLaravelのクライアントを受け取り、アプリケーションが使うクライアントを返します。
 
 ```go
 HTTP: func(client *httpclient.Client) *httpclient.Client {
@@ -592,11 +592,11 @@ HTTP: func(client *httpclient.Client) *httpclient.Client {
 },
 ```
 
-Build the client you return from the client you receive, not from `httpclient.New`, so your tests can still fake its requests.
+返すクライアントは`httpclient.New`からではなく、受け取ったクライアントから構築してください。そうすればテストで引き続きそのリクエストをfakeできます。
 
-Hooks let you inspect or change every request and response that passes through a client. `BeforeSending` hooks run in the order you added them, before each attempt is sent, and a hook that returns an error fails the request. `AfterResponse` hooks see every response that comes back, including the response to each retried attempt and faked responses in tests. If a hook signs the body, read the body with `req.GetBody`, so the request still has its body to send.
+フックを使うと、クライアントを通るすべてのリクエストとレスポンスを検査または変更できます。`BeforeSending`フックは追加した順に、各試行の送信前に実行され、エラーを返すフックはリクエストを失敗させます。`AfterResponse`フックは、再試行された各試行へのレスポンスやテストのfakeレスポンスを含む、返ってきたすべてのレスポンスを見ます。フックがボディに署名する場合は、`req.GetBody`でボディを読んでください。そうすればリクエストに送信するボディが残ります。
 
-If a `BeforeSending` hook should only apply to one API (like one that adds credentials), check the request's URL before you change the request:
+`BeforeSending`フックを1つのAPIだけに適用したい場合（認証情報を追加するフックなど）は、リクエストを変更する前にリクエストのURLを確認します。
 
 ```go
 client.BeforeSending(func(req *http.Request) error {
@@ -609,9 +609,9 @@ client.BeforeSending(func(req *http.Request) error {
 ```
 
 <a name="transport-options"></a>
-### Transport options
+### トランスポートオプション
 
-When an API needs connection options, such as a proxy, a private certificate authority, or a client certificate, give `Transport` an `*http.Transport` of your own with those options. `Transport` also takes any `http.RoundTripper` that wraps another, like one that records metrics. To change how the client follows redirects, give `CheckRedirect` a policy, which works as the `CheckRedirect` field of `http.Client` does. To follow no redirects, return `http.ErrUseLastResponse`:
+APIがプロキシ、プライベート認証局、クライアント証明書などの接続オプションを必要とする場合は、`Transport`にそれらのオプションを設定した独自の`*http.Transport`を渡します。`Transport`は、メトリクスを記録するものなど、別のものをラップする任意の`http.RoundTripper`も受け取ります。クライアントのリダイレクト追跡方法を変更するには、`CheckRedirect`にポリシーを渡します。これは`http.Client`の`CheckRedirect`フィールドと同様に動作します。リダイレクトを追跡しない場合、`http.ErrUseLastResponse`を返します。
 
 ```go
 transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -622,14 +622,14 @@ api := httpclient.Transport(transport).CheckRedirect(func(*http.Request, []*http
 })
 ```
 
-A client with a transport of its own keeps its own connections, apart from the rest of your application's requests.
+独自のトランスポートを持つクライアントは、アプリケーションの他のリクエストとは別に独自の接続を保持します。
 
 <a name="dedicated-clients"></a>
-### Dedicated clients
+### 専用クライアント
 
-Sometimes a single integration needs its own `User-Agent`, a longer timeout, private certificates, or a redirect policy that you don't want on every request. In those cases, build a dedicated client from a function of the `httpclient` package, and send that integration's requests from it.
+単一の連携に、独自の`User-Agent`やより長いタイムアウト、プライベート証明書、すべてのリクエストには設定したくないリダイレクトポリシーが必要なことがあります。その場合は`httpclient`パッケージの関数から専用クライアントを構築し、その連携のリクエストをそこから送信します。
 
-Because a client with its own transport keeps its own connections, don't build one inside each handler. Instead, build it once in your [services](services.md), and read it wherever you need it:
+独自のトランスポートを持つクライアントは独自の接続を保持するので、各ハンドラ内で構築しないでください。代わりに[サービス](services.md)で一度構築し、必要な場所で読み取ります。
 
 ```go
 // services/services.go
@@ -658,22 +658,22 @@ func Monthly(r *web.Request) *web.Response {
 }
 ```
 
-Even when requests go through a dedicated client, your [tests](#testing) still fake them.
+専用クライアントを通るリクエストでも、[テスト](#testing)では引き続きfakeされます。
 
 <a name="logging"></a>
-## Logging
+## ログ
 
-Each request logs a `debug` line that shows its method, URL, status, and `duration_ms`, or the error it failed with. To see these lines, set `LOG_LEVEL=debug`. URLs in logs and error messages leave out credentials and the query string, where API keys often appear.
+各リクエストは、そのメソッド、URL、ステータス、`duration_ms`、または失敗したエラーを表示する`debug`行をログに記録します。これらの行を見るには、`LOG_LEVEL=debug`を設定します。ログとエラーメッセージ内のURLは、認証情報とクエリ文字列（APIキーが現れやすい）を省略します。
 
-When you [export traces](tracing.md#traces-across-services), each request and its retries form one span. Each attempt sends the W3C `traceparent` header, so the service you call can join the trace.
+[トレースをエクスポート](tracing.md#traces-across-services)すると、各リクエストとその再試行は1つのスパンを形成します。各試行はW3Cの`traceparent`ヘッダを送るので、呼び出すサービスはトレースに参加できます。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
 <a name="faking-responses"></a>
-### Faking responses
+### レスポンスのfake
 
-Your tests shouldn't wait on another service or charge a real card. `httpclienttest.New` installs a fake in your test's application. The fake answers your application's requests without touching the network, and records each request for your assertions. By default, every request gets an empty `200`:
+テストは別のサービスを待ったり実際のカードに課金したりすべきではありません。`httpclienttest.New`はテストのアプリケーションにfakeをインストールします。fakeはネットワークに触れずにアプリケーションのリクエストに応答し、各リクエストを記録してアサーションで使えるようにします。デフォルトでは、すべてのリクエストが空の`200`を受け取ります。
 
 ```go
 package feature_test
@@ -696,9 +696,9 @@ func TestShowsAGitHubProfile(t *testing.T) {
 }
 ```
 
-Each test's application gets its own fake, so tests that run in parallel never share a fake. An application takes only one fake, and a second call to `httpclienttest.New` for the same test client fails the test, so give that single fake a pattern for each API your test calls. The fake also answers requests that your test sends itself with `client.Context()` (for example, by calling a job's `Handle`).
+各テストのアプリケーションは独自のfakeを持つので、並行実行されるテストがfakeを共有することはありません。1つのアプリケーションはfakeを1つだけ受け取り、同じテストクライアントに対して`httpclienttest.New`を2回呼び出すとテストが失敗します。そのため、その単一のfakeにテストが呼び出す各APIのパターンを与えてください。fakeはテスト自身が`client.Context()`で送るリクエスト（たとえばジョブの`Handle`を呼ぶ場合）にも応答します。
 
-To fake specific URLs, pass URL patterns to `Respond`. A pattern may match anywhere in the URL, and `*` matches anything. Each request gets the answer of the first pattern that matches it. `httpclienttest.Status`, `Text`, and `JSON` make a response, and `WithStatus`, `WithHeader`, and `WithBody` change the response:
+特定のURLをfakeするには、URLパターンを`Respond`に渡します。パターンはURLの任意の箇所に一致してよく、`*`は任意のものに一致します。各リクエストは最初に一致したパターンの応答を受け取ります。`httpclienttest.Status`、`Text`、`JSON`はレスポンスを作成し、`WithStatus`、`WithHeader`、`WithBody`はレスポンスを変更します。
 
 ```go
 github := httpclienttest.New(client).
@@ -713,21 +713,21 @@ github := httpclienttest.New(client).
 	Respond("*", httpclienttest.Text("Hello World"))
 ```
 
-To test what happens when a host can't be reached, use `httpclienttest.FailedConnection()`. Requests that match its pattern fail with a `*httpclient.ConnectionError`:
+ホストに到達できない場合の動作をテストするには、`httpclienttest.FailedConnection()`を使用します。そのパターンに一致するリクエストは`*httpclient.ConnectionError`で失敗します。
 
 ```go
 github := httpclienttest.New(client).Respond("api.github.com/*", httpclienttest.FailedConnection())
 ```
 
-Faked requests go through the client's hooks and retries as real requests do, but they don't wait between retries.
+fakeされたリクエストは実際のリクエストと同様にクライアントのフックと再試行を通りますが、再試行間は待機しません。
 
 > [!NOTE]
-> The fake answers requests sent with Laravel's HTTP client. It doesn't fake libraries that make their own requests, like an SDK with its own `http.Client`. To learn how to point such a library at a server your test starts, check out the testing guide's section on [replacing dependencies](testing.md#replacing-dependencies).
+> fakeはLaravelのHTTPクライアントで送信されたリクエストに応答します。独自の`http.Client`を持つSDKなど、自身でリクエストを行うライブラリはfakeしません。そのようなライブラリをテストが起動するサーバに向ける方法は、テストガイドの[依存関係の置き換え](testing.md#replacing-dependencies)の節を参照してください。
 
 <a name="response-sequences"></a>
-### Response sequences
+### レスポンスのシーケンス
 
-To test code that retries, you may want a URL to fail a few times and then succeed. `httpclienttest.NewSequence` gives each request the next answer in turn:
+再試行するコードをテストするには、URLが数回失敗してから成功することを望むことがあります。`httpclienttest.NewSequence`は各リクエストに順番に次の応答を返します。
 
 ```go
 github := httpclienttest.New(client).Respond("api.github.com/*", httpclienttest.NewSequence(
@@ -737,7 +737,7 @@ github := httpclienttest.New(client).Respond("api.github.com/*", httpclienttest.
 ))
 ```
 
-Once a sequence runs out, its requests fail with `httpclient.ErrNotFaked`. To keep answering instead, give `WhenEmpty` the answer for every later request. `WhenEmpty` takes any answer, including a response, `FailedConnection()`, or an [`AnswerFunc`](#fake-callbacks):
+シーケンスを使い切ると、そのリクエストは`httpclient.ErrNotFaked`で失敗します。代わりに応答を続けるには、`WhenEmpty`に以降のすべてのリクエストへの応答を渡します。`WhenEmpty`はレスポンス、`FailedConnection()`、または[`AnswerFunc`](#fake-callbacks)を含む任意の応答を受け取ります。
 
 ```go
 httpclienttest.NewSequence(httpclienttest.Text("Hello World")).
@@ -745,9 +745,9 @@ httpclienttest.NewSequence(httpclienttest.Text("Hello World")).
 ```
 
 <a name="fake-callbacks"></a>
-### Fake callbacks
+### fakeコールバック
 
-Sometimes the answer depends on the request, like a status that depends on the token the request sends. Use `httpclienttest.AnswerFunc`, whose function receives the request and returns any answer:
+リクエストに応じて応答が変わることがあります。リクエストが送るトークンによってステータスが変わる場合などです。`httpclienttest.AnswerFunc`を使用します。その関数はリクエストを受け取り、任意の応答を返します。
 
 ```go
 api := httpclienttest.New(client).Respond(
@@ -762,12 +762,12 @@ api := httpclienttest.New(client).Respond(
 )
 ```
 
-The function may inspect any part of the request, with the same [`Request` fields and methods](#inspecting-requests) that assertions use.
+関数は、アサーションが使うのと同じ[`Request`のフィールドとメソッド](#inspecting-requests)で、リクエストの任意の部分を検査できます。
 
 <a name="faking-streamed-responses"></a>
-### Faking streamed responses
+### ストリーミングレスポンスのfake
 
-A fake answers `Stream` as it answers other requests. To fake a stream of server-sent events, give the response a body in the event stream format. For example, this test fakes OpenAI's reply for the [chat handler](#server-sent-events). The handler sends each piece of the reply to the browser as an event of its own, so the test looks for each event's `data:` line:
+fakeは他のリクエストと同様に`Stream`に応答します。サーバ送信イベントのストリームをfakeするには、レスポンスにイベントストリーム形式のボディを与えます。たとえば次のテストは、[チャットハンドラ](#server-sent-events)に対するOpenAIの返信をfakeします。ハンドラは返信の各部分を独自のイベントとしてブラウザに送るので、テストは各イベントの`data:`行を探します。
 
 ```go
 func TestChatRepliesStream(t *testing.T) {
@@ -783,9 +783,9 @@ func TestChatRepliesStream(t *testing.T) {
 ```
 
 <a name="inspecting-requests"></a>
-### Inspecting requests
+### リクエストの検査
 
-The fake records every request your application sends, including each retry. `AssertSent` takes a function that receives each request, and passes when the function returns `true` for at least one request:
+fakeはアプリケーションが送るすべてのリクエストを、各再試行も含めて記録します。`AssertSent`は各リクエストを受け取る関数を取り、少なくとも1つのリクエストに対して関数が`true`を返したときに成功します。
 
 ```go
 github.AssertSent(func(req *httpclienttest.Request) bool {
@@ -802,27 +802,27 @@ github.AssertSentCount(5)
 github.AssertNothingSent()
 ```
 
-An `*httpclienttest.Request` holds the whole request, in both `AssertSent` functions and [fake callbacks](#fake-callbacks):
+`*httpclienttest.Request`は`AssertSent`の関数と[fakeコールバック](#fake-callbacks)の両方で、リクエスト全体を保持します。
 
-| Field or method | Description |
+| フィールドまたはメソッド | 説明 |
 | --- | --- |
-| `Method` | The HTTP method (for example, `GET`) |
-| `URL` | The full URL, including the base URL and the query string |
-| `Header` | Every header, as an `http.Header` |
-| `HasHeader(name, value)` | Whether the header was sent with exactly this value |
-| `Body` | The raw body, as `[]byte` |
-| `Data()` | A JSON object body or a form's fields, as a `map[string]any` |
-| `JSON[T]()` | Decodes a JSON body into a type of your own |
-| `Files` | The files attached to a multipart form |
-| `HasFile(field, name)` | Whether a file was attached under this form field with this file name |
+| `Method` | HTTPメソッド（たとえば`GET`） |
+| `URL` | ベースURLとクエリ文字列を含む完全なURL |
+| `Header` | すべてのヘッダ（`http.Header`） |
+| `HasHeader(name, value)` | ヘッダがまさにこの値で送信されたかどうか |
+| `Body` | 生のボディ（`[]byte`） |
+| `Data()` | JSONオブジェクトのボディまたはフォームのフィールド（`map[string]any`） |
+| `JSON[T]()` | JSONボディを独自の型にデコードする |
+| `Files` | マルチパートフォームに添付されたファイル |
+| `HasFile(field, name)` | このフォームフィールドにこのファイル名でファイルが添付されたかどうか |
 
-For example, check a multipart upload with `HasFile`:
+たとえば、`HasFile`でマルチパートアップロードを確認します。
 
 ```go
 github.AssertSent(func(req *httpclienttest.Request) bool { return req.HasFile("report", "q3.pdf") })
 ```
 
-For other checks, `Sent()` returns every request. `Recorded()` pairs each request with its fake response, which is nil for a request that got no response:
+その他の確認には、`Sent()`がすべてのリクエストを返します。`Recorded()`は各リクエストをそのfakeレスポンスとペアにします。レスポンスを受け取らなかったリクエストではnilです。
 
 ```go
 recorded := github.Recorded()
@@ -832,9 +832,9 @@ if recorded[0].Response.Status != 500 {
 ```
 
 <a name="stray-requests"></a>
-### Stray requests
+### はぐれリクエスト
 
-A request that no pattern matches gets an empty `200`. To make sure your test fakes every request it expects, call `PreventStrayRequests`. A request that no pattern matches then fails with `httpclient.ErrNotFaked`, and the error names the request's method and URL:
+どのパターンにも一致しないリクエストは空の`200`を受け取ります。テストが期待するすべてのリクエストをfakeしていることを確かめるには、`PreventStrayRequests`を呼び出します。どのパターンにも一致しないリクエストは`httpclient.ErrNotFaked`で失敗し、エラーにはリクエストのメソッドとURLが示されます。
 
 ```go
 github := httpclienttest.New(client).
@@ -842,7 +842,7 @@ github := httpclienttest.New(client).
 	PreventStrayRequests()
 ```
 
-To let some requests through to the network, such as requests to a server your test starts, allow their URL patterns with `AllowStrayRequests`. This is also how you test a stream that stalls or breaks part way:
+テストが起動するサーバへのリクエストなど、一部のリクエストをネットワークに通すには、`AllowStrayRequests`でそのURLパターンを許可します。途中で停止したり壊れたりするストリームをテストする方法もこれです。
 
 ```go
 server := httptest.NewServer(handler)

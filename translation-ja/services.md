@@ -1,25 +1,25 @@
-# Services
+# サービス
 
-- [Introduction](#introduction)
-- [Building your services](#building-your-services)
-    - [Depending on other services](#depending-on-other-services)
-    - [Interfaces and concrete types](#interfaces-and-concrete-types)
-    - [Reusable HTTP clients](#reusable-http-clients)
-- [Using services](#using-services)
-    - [In handlers and middleware](#in-handlers-and-middleware)
-    - [In jobs, commands, and domain packages](#in-jobs-commands-and-domain-packages)
-- [Organizing services as your application grows](#organizing-services-as-your-application-grows)
-    - [What belongs on `Services`](#what-belongs-on-services)
-    - [Avoiding import cycles](#avoiding-import-cycles)
-- [Shared state and concurrency](#shared-state-and-concurrency)
-- [Testing with services](#testing-with-services)
+- [イントロダクション](#introduction)
+- [サービスの構築](#building-your-services)
+    - [他のサービスへの依存](#depending-on-other-services)
+    - [インターフェイスと具象型](#interfaces-and-concrete-types)
+    - [再利用可能なHTTPクライアント](#reusable-http-clients)
+- [サービスの使用](#using-services)
+    - [ハンドラとミドルウェア内で](#in-handlers-and-middleware)
+    - [ジョブ、コマンド、ドメインパッケージ内で](#in-jobs-commands-and-domain-packages)
+- [アプリケーションの成長に合わせたサービスの整理](#organizing-services-as-your-application-grows)
+    - [`Services`に置くべきもの](#what-belongs-on-services)
+    - [インポートサイクルの回避](#avoiding-import-cycles)
+- [共有状態と並行性](#shared-state-and-concurrency)
+- [サービスを使ったテスト](#testing-with-services)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Most applications rely on dependencies they build once at startup and share across many handlers and jobs, such as a payment provider's client, a search client, or a geocoder. Building a client on every request wastes connections and repeats environment lookups, while threading every dependency down through route files, job structs, and helper functions adds clutter to every signature.
+ほとんどのアプリケーションは、決済プロバイダのクライアント、検索クライアント、ジオコーダなど、起動時に一度構築して多くのハンドラやジョブで共有する依存関係に頼っています。リクエストごとにクライアントを構築すると接続を浪費し、環境の検索を繰り返すことになります。一方で、すべての依存関係をルートファイル、ジョブの構造体、ヘルパ関数を通して渡すと、あらゆるシグネチャに雑多なものが加わります。
 
-Applications can solve this with the `services` package in `services/services.go`. It defines a `Services` struct that holds your application's shared dependencies, a `New` function that constructs them from your environment once at startup, and a `From` function that reads them back from any request or [context](context.md):
+アプリケーションは、`services/services.go`にある`services`パッケージでこれを解決できます。このパッケージは、アプリケーションの共有依存関係を保持する`Services`構造体、起動時に環境からそれらを一度構築する`New`関数、そして任意のリクエストや[コンテキスト](context.md)からそれらを取り出す`From`関数を定義します。
 
 ```go
 // services/services.go
@@ -43,14 +43,14 @@ func From(ctx context.Context) *Services {
 }
 ```
 
-In `bootstrap/app.go`, `Services: laravel.BuildServices(services.New)` registers your constructor with the application. Laravel calls `services.New` once after building its own subsystems (such as the database, cache, queue, and tracing) and attaches the resulting `*Services` to the application. Because your services live on the application rather than in package-level globals, every test builds its own isolated `Services` and can swap fields without affecting other tests running in parallel.
+`bootstrap/app.go`では、`Services: laravel.BuildServices(services.New)`がコンストラクタをアプリケーションに登録します。Laravelは独自のサブシステム（データベース、キャッシュ、キュー、トレーシングなど）を構築した後に`services.New`を一度呼び出し、その結果の`*Services`をアプリケーションにアタッチします。サービスはパッケージレベルのグローバルではなくアプリケーション上に存在するため、各テストは独立した`Services`を構築し、並行して実行されている他のテストに影響を与えずにフィールドを差し替えられます。
 
-Laravel's built-in subsystems (the database, cache, mailer, storage disks, and queue) are already attached to the context through their own packages, such as `db.Table` and `mail.To`. You only add your application's own clients, SDKs, and custom settings to `services.Services`.
+Laravelの組み込みサブシステム（データベース、キャッシュ、メーラ、ストレージディスク、キュー）は、`db.Table`や`mail.To`のような独自のパッケージを通じてすでにコンテキストにアタッチされています。`services.Services`に追加するのは、アプリケーション独自のクライアント、SDK、カスタム設定だけです。
 
 <a name="building-your-services"></a>
-## Building your services
+## サービスの構築
 
-When your application talks to an external service such as Stripe, write the client in a package of its own, such as `billing`, and wire an instance of it in `services/services.go`. For example, this `billing` package wraps your payment provider behind a `Client` type:
+アプリケーションがStripeのような外部サービスと通信する場合、クライアントを`billing`のような専用パッケージに書き、そのインスタンスを`services/services.go`で接続します。たとえばこの`billing`パッケージは、決済プロバイダを`Client`型の背後にラップします。
 
 ```go
 // billing/client.go
@@ -91,7 +91,7 @@ func (c *Client) Charge(ctx context.Context, cents int64) error {
 }
 ```
 
-Next, add a `Billing` field to `Services` and construct the client inside `services.New`. Laravel passes the same `*config.Env` it uses to read its own settings, so your variables come from `.env` locally and from the process environment in production:
+次に、`Services`に`Billing`フィールドを追加し、`services.New`の中でクライアントを構築します。Laravelは自身の設定を読むのと同じ`*config.Env`を渡すので、ローカルでは`.env`から、本番環境ではプロセス環境から変数を取得します。
 
 ```go
 // services/services.go
@@ -124,15 +124,15 @@ func From(ctx context.Context) *Services {
 }
 ```
 
-If an environment variable holds an invalid value, such as text where `env.Int` expects a number, Laravel stops at startup and lists the problem. To learn more about reading typed variables from `env`, check out the configuration guide's section on [your own settings](configuration.md#your-own-settings).
+環境変数が無効な値、たとえば`env.Int`が数値を期待している場所にテキストが入っているような場合、Laravelは起動時に停止して問題を列挙します。`env`から型付き変数を読む方法の詳細は、設定ガイドの[独自の設定](configuration.md#your-own-settings)のセクションを参照してください。
 
 > [!NOTE]
-> Read secrets with `env.String` in `services.New` and return an error when the client is called without a key. Laravel builds your services for every console command, so failing during `services.New` would stop commands such as `laravel key:generate` from running on a fresh clone with no `.env` file yet.
+> `services.New`ではシークレットを`env.String`で読み、キーなしでクライアントが呼ばれた場合にエラーを返してください。Laravelはすべてのコンソールコマンドのためにサービスを構築するので、`services.New`の途中で失敗すると、まだ`.env`ファイルがない新規クローンで`laravel key:generate`のようなコマンドが実行できなくなります。
 
 <a name="depending-on-other-services"></a>
-### Depending on other services
+### 他のサービスへの依存
 
-When one service needs another, construct the first dependency in `services.New` and pass it into the second service's constructor. For example, if your `billing.Client` needs a `tax.Calculator` to compute sales tax before charging a card, build `taxCalculator` first and hand it to `billing.NewClient`:
+あるサービスが別のサービスを必要とする場合、最初の依存関係を`services.New`で構築し、2つ目のサービスのコンストラクタに渡します。たとえば、`billing.Client`がカードに課金する前に消費税を計算する`tax.Calculator`を必要とするなら、先に`taxCalculator`を構築し、それを`billing.NewClient`に渡します。
 
 ```go
 // services/services.go
@@ -152,14 +152,14 @@ func New(env *config.Env, app *laravel.App) Services {
 }
 ```
 
-Passing dependencies explicitly keeps the graph visible in one place and lets the Go compiler catch missing arguments before your application ever runs.
+依存関係を明示的に渡すことで、依存関係のグラフが1か所で見える状態に保たれ、アプリケーションが実行される前にGoコンパイラが引数の不足を検出できます。
 
 <a name="interfaces-and-concrete-types"></a>
-### Interfaces and concrete types
+### インターフェイスと具象型
 
-Start with concrete pointer types on `Services`, such as `*billing.Client`. Reach for an interface field when you have more than one implementation or want to drop in a lightweight in-memory fake in tests without starting an HTTP test server.
+まずは`Services`で`*billing.Client`のような具象ポインタ型を使います。実装が複数ある場合や、テストでHTTPテストサーバを起動せずに軽量なインメモリのフェイクを差し込みたい場合に、インターフェイスのフィールドを検討してください。
 
-For example, a `geo` package might define a small `Geocoder` interface alongside a Mapbox implementation:
+たとえば`geo`パッケージは、Mapboxの実装と並べて小さな`Geocoder`インターフェイスを定義できます。
 
 ```go
 // geo/geocoder.go
@@ -177,7 +177,7 @@ type Geocoder interface {
 }
 ```
 
-In `services/services.go`, type the field as the `geo.Geocoder` interface while wiring the production implementation in `New`:
+`services/services.go`では、フィールドを`geo.Geocoder`インターフェイスとして型付けし、`New`で本番用の実装を接続します。
 
 ```go
 // services/services.go
@@ -198,9 +198,9 @@ func New(env *config.Env, app *laravel.App) Services {
 ```
 
 <a name="reusable-http-clients"></a>
-### Reusable HTTP clients
+### 再利用可能なHTTPクライアント
 
-When an integration only needs a configured base URL, bearer token, and timeout, you don't need a wrapper package of your own. Store a reusable `*httpclient.Client` template directly on `Services`:
+統合が必要とするのが設定済みのベースURL、ベアラートークン、タイムアウトだけなら、独自のラッパーパッケージは必要ありません。再利用可能な`*httpclient.Client`テンプレートを`Services`に直接保存します。
 
 ```go
 // services/services.go
@@ -218,15 +218,15 @@ func New(env *config.Env, app *laravel.App) Services {
 }
 ```
 
-Starting the template from `httpclient.BaseURL` routes requests through the application in the context you pass to `Get` or `Post`, so `httpclienttest` still intercepts them in tests. To learn more, check out the HTTP client guide's section on [base URLs and reusable clients](http-client.md#base-urls-and-reusable-clients).
+テンプレートを`httpclient.BaseURL`から開始すると、`Get`や`Post`に渡すコンテキスト内のアプリケーションを通してリクエストが送られるので、テストでは引き続き`httpclienttest`がそれをインターセプトできます。詳細は、HTTPクライアントガイドの[ベースURLと再利用可能なクライアント](http-client.md#base-urls-and-reusable-clients)のセクションを参照してください。
 
 <a name="using-services"></a>
-## Using services
+## サービスの使用
 
 <a name="in-handlers-and-middleware"></a>
-### In handlers and middleware
+### ハンドラとミドルウェア内で
 
-Pass the request `r` to `services.From` in any handler or [middleware](middleware.md) to read your application's services:
+ハンドラや[ミドルウェア](middleware.md)でリクエスト`r`を`services.From`に渡すと、アプリケーションのサービスを読み取れます。
 
 ```go
 // handlers/invoices/invoices.go
@@ -248,9 +248,9 @@ func Store(r *web.Request) *web.Response {
 ```
 
 <a name="in-jobs-commands-and-domain-packages"></a>
-### In jobs, commands, and domain packages
+### ジョブ、コマンド、ドメインパッケージ内で
 
-Outside a handler, functions take a `ctx context.Context` instead of a `*web.Request`. Pass that `ctx` to `services.From(ctx)` so the code works from a queued job, an event listener, a console command, a scheduled task, or a handler. For example, this queued job charges an invoice using the same `Billing` client:
+ハンドラの外では、関数は`*web.Request`の代わりに`ctx context.Context`を受け取ります。その`ctx`を`services.From(ctx)`に渡すことで、キューに入れられたジョブ、イベントリスナ、コンソールコマンド、スケジュールされたタスク、またはハンドラからそのコードが動作します。たとえば次のキューのジョブは、同じ`Billing`クライアントを使って請求書に課金します。
 
 ```go
 // jobs/charge_invoice.go
@@ -271,42 +271,42 @@ func (j ChargeInvoice) Handle(ctx context.Context) error {
 }
 ```
 
-Installed Laravel packages register their own services separately and expose their own `From` helper, such as `inspire.From(r)`. To learn more about writing a package with services of its own, check out the package development guide's section on [services](packages.md#services).
+インストールされたLaravelパッケージは独自のサービスを別に登録し、`inspire.From(r)`のような独自の`From`ヘルパを公開します。独自のサービスを持つパッケージの書き方については、パッケージ開発ガイドの[サービス](packages.md#services)のセクションを参照してください。
 
 <a name="organizing-services-as-your-application-grows"></a>
-## Organizing services as your application grows
+## アプリケーションの成長に合わせたサービスの整理
 
-In a small application, putting a tiny settings struct or a short helper file inside the `services` directory works fine. As your application grows, keep the `services` package thin so `services/services.go` stays focused on the `Services` struct, `New`, and `From`, and place each real integration or domain area in its own root-level package:
+小さなアプリケーションでは、小さな設定構造体や短いヘルパファイルを`services`ディレクトリに置いても問題ありません。アプリケーションが成長するにつれて、`services`パッケージは薄く保ち、`services/services.go`が`Services`構造体、`New`、`From`に集中できるようにします。そして、実際の統合やドメイン領域ごとに、ルート直下の独自パッケージへ置きます。
 
 ```text
 bootstrap/
-    app.go              # Registers Services: laravel.BuildServices(services.New)
+    app.go              # Services: laravel.BuildServices(services.New)を登録
 services/
-    services.go         # Holds Services, New, and From
+    services.go         # Services、New、Fromを保持
 billing/
-    client.go           # Stripe client and types
-    middleware.go       # billing.Subscribed middleware
+    client.go           # Stripeクライアントと型
+    middleware.go       # billing.Subscribedミドルウェア
 search/
-    client.go           # Search index client
+    client.go           # 検索インデックスクライアント
 geo/
-    geocoder.go         # Geocoder interface
-    mapbox.go           # Mapbox implementation
+    geocoder.go         # Geocoderインターフェイス
+    mapbox.go           # Mapboxの実装
 orders/
-    place.go            # Domain functions such as orders.Place(ctx, ...)
+    place.go            # orders.Place(ctx, ...)などのドメイン関数
 handlers/
-    orders/             # HTTP handlers calling orders.Place(r, ...)
+    orders/             # orders.Place(r, ...)を呼ぶHTTPハンドラ
 jobs/
-    charge_invoice.go   # Queued jobs calling services.From(ctx) or orders
+    charge_invoice.go   # services.From(ctx)やordersを呼ぶキューのジョブ
 ```
 
-Every file inside `services/` is part of the same Go package (`package services`). Keeping ten integrations in one directory forces you to prefix every type and helper (`StripeClient`, `StripeError`, `SearchClient`, `SearchError`) so their names don't collide. Putting each integration in its own package keeps names crisp (`billing.Client`, `search.Client`, `geo.Geocoder`) and lets each package co-locate related code, such as putting `billing.Subscribed` middleware next to `billing.Client`.
+`services/`内のすべてのファイルは同じGoパッケージ（`package services`）の一部です。10の統合を1つのディレクトリに置くと、名前が衝突しないようにすべての型とヘルパに接頭辞を付ける必要があります（`StripeClient`、`StripeError`、`SearchClient`、`SearchError`）。各統合を独自のパッケージにすれば、名前が簡潔に保たれ（`billing.Client`、`search.Client`、`geo.Geocoder`）、各パッケージが関連するコードをまとめて置けます。たとえば`billing.Subscribed`ミドルウェアを`billing.Client`の隣に置けます。
 
 <a name="what-belongs-on-services"></a>
-### What belongs on `Services`
+### `Services`に置くべきもの
 
-Add a field to `services.Services` when a value needs startup configuration, an external SDK or connection pool, a reusable `httpclient.Client`, or shared in-process state such as a buffered metrics writer.
+値が起動時の設定、外部SDKや接続プール、再利用可能な`httpclient.Client`、またはバッファ付きのメトリクスライタのようなプロセス内の共有状態を必要とする場合は、`services.Services`にフィールドを追加します。
 
-Stateless domain logic does not need a struct or a field on `Services`. Instead of creating a zero-field `OrderService` struct and registering it in `services.New`, write plain functions in a domain package such as `orders` that accept `ctx context.Context` as their first parameter. Those functions can query the database, dispatch events, and call `services.From(ctx)` directly:
+ステートレスなドメインロジックは、構造体も`Services`のフィールドも必要としません。フィールドのない`OrderService`構造体を作って`services.New`で登録する代わりに、`orders`のようなドメインパッケージに、最初の引数として`ctx context.Context`を受け取る普通の関数を書きます。それらの関数は、データベースにクエリし、イベントをディスパッチし、`services.From(ctx)`を直接呼び出せます。
 
 ```go
 // orders/place.go
@@ -338,37 +338,37 @@ func Place(ctx context.Context, userID int64, totalCents int64) (models.Order, e
 }
 ```
 
-Values scoped to a single request, such as the logged-in user or the current tenant, don't belong on `Services` either. Read the user with `r.User` (or `auth.User` from a `ctx`), or attach request-wide values to the request's context as [adding values of your own](context.md#adding-values-of-your-own) describes.
+ログイン中のユーザーや現在のテナントなど、1つのリクエストにスコープされた値も`Services`に置くべきものではありません。ユーザーは`r.User`（または`ctx`から`auth.User`）で読み取るか、[独自の値の追加](context.md#adding-values-of-your-own)で説明しているように、リクエスト全体の値をリクエストのコンテキストにアタッチします。
 
 <a name="avoiding-import-cycles"></a>
-### Avoiding import cycles
+### インポートサイクルの回避
 
-Go forbids circular package imports, so your application's packages follow a one-way dependency flow:
+Goはパッケージの循環インポートを禁止しているため、アプリケーションのパッケージは一方向の依存関係の流れに従います。
 
 ```text
 bootstrap -> handlers, jobs, commands -> orders -> services -> billing, search, geo
 ```
 
-- `bootstrap` imports your routes, handlers, jobs, commands, and `services`.
-- `handlers`, `jobs`, `commands`, `listeners`, and domain packages such as `orders` import `services` to call `services.From(ctx)`.
-- `services` imports integration packages such as `billing`, `search`, and `geo` so `services.New` can construct them.
+- `bootstrap`はルート、ハンドラ、ジョブ、コマンド、`services`をインポートします。
+- `handlers`、`jobs`、`commands`、`listeners`、および`orders`のようなドメインパッケージは、`services.From(ctx)`を呼ぶために`services`をインポートします。
+- `services`は、`services.New`が構築できるように、`billing`、`search`、`geo`のような統合パッケージをインポートします。
 
-Because `services` imports `billing`, the `billing` package must not import `services`. If `billing` needs another service, accept it as a parameter in `billing.NewClient` and pass it in from `services.New`, as [depending on other services](#depending-on-other-services) shows. Keeping integration packages independent of `services` also makes them straightforward to test directly in unit tests.
+`services`が`billing`をインポートしているため、`billing`パッケージは`services`をインポートしてはいけません。`billing`が別のサービスを必要とする場合は、[他のサービスへの依存](#depending-on-other-services)で示すように、`billing.NewClient`のパラメータとして受け取り、`services.New`から渡します。統合パッケージを`services`から独立させることは、単体テストで直接テストしやすくもします。
 
 <a name="shared-state-and-concurrency"></a>
-## Shared state and concurrency
+## 共有状態と並行性
 
-Every HTTP request, queued job, listener, and console command shares the same `*services.Services` instance that `services.New` built. Each service you store on `Services` must therefore be safe to call from several goroutines at once.
+すべてのHTTPリクエスト、キューのジョブ、リスナ、コンソールコマンドは、`services.New`が構築した同じ`*services.Services`インスタンスを共有します。そのため、`Services`に保存する各サービスは、複数のゴルーチンから同時に呼び出しても安全でなければなりません。
 
-Never store per-request values, such as the logged-in user or a request's locale, in fields on a service struct. Pass request-specific values as method arguments or read them from the `ctx` argument instead. If a service holds mutable in-memory state, such as a cache map or a metrics buffer, protect that state with a `sync.Mutex` or atomic values, and run your test suite with `go test -race ./...` to catch data races early.
+ログイン中のユーザーやリクエストのロケールなど、リクエストごとの値をサービス構造体のフィールドに保存しないでください。リクエスト固有の値はメソッドの引数として渡すか、代わりに`ctx`引数から読み取ります。サービスがキャッシュのマップやメトリクスのバッファのような可変のインメモリ状態を持つ場合は、その状態を`sync.Mutex`やアトミック値で保護し、`go test -race ./...`でテストスイートを実行してデータ競合を早期に検出します。
 
 <a name="testing-with-services"></a>
-## Testing with services
+## サービスを使ったテスト
 
-Every test that calls `tests.New(t)` builds its own application with a fresh `*services.Services` instance created from the test's environment (`.env.testing` or `.env`, plus the overrides in `tests/tests.go` and any per-test `laraveltest.Env`). Because no test shares services with another, you have three clean ways to control external dependencies in your feature tests:
+`tests.New(t)`を呼ぶ各テストは、テストの環境（`.env.testing`または`.env`、さらに`tests/tests.go`の上書きとテストごとの`laraveltest.Env`）から作成された新しい`*services.Services`インスタンスで、独自のアプリケーションを構築します。どのテストも他のテストとサービスを共有しないため、機能テストで外部依存関係を制御するクリーンな方法が3つあります。
 
-1. **Supply test environment variables.** Pass `laraveltest.Env` to `tests.New` when a test needs specific settings read by `services.New`, such as `laraveltest.Env(map[string]string{"BILLING_CURRENCY": "eur"})`.
-2. **Replace a field on `services.From(client.Context())`.** Before sending requests, assign a fake implementation or a client pointed at an `httptest.Server` directly onto the test application's `Services` struct, such as `services.From(client.Context()).Geocoder = &fakeGeocoder{}`. Nothing needs to be restored when the test ends.
-3. **Fake HTTP requests with `httpclienttest`.** If a service sends its requests through Laravel's `httpclient` package, fake the outgoing HTTP calls with `httpclienttest.New(t, client)` without replacing the service at all.
+1. **テスト用の環境変数を指定する。** テストが`services.New`で読まれる特定の設定を必要とする場合は、`laraveltest.Env`を`tests.New`に渡します。たとえば`laraveltest.Env(map[string]string{"BILLING_CURRENCY": "eur"})`です。
+2. **`services.From(client.Context())`のフィールドを置き換える。** リクエストを送る前に、フェイク実装や`httptest.Server`を指すクライアントを、テストアプリケーションの`Services`構造体に直接代入します。たとえば`services.From(client.Context()).Geocoder = &fakeGeocoder{}`です。テストが終了したときに復元するものは何もありません。
+3. **`httpclienttest`でHTTPリクエストをフェイクする。** サービスがLaravelの`httpclient`パッケージを通じてリクエストを送る場合は、サービスを置き換えずに、`httpclienttest.New(t, client)`で送信されるHTTP呼び出しをフェイクします。
 
-To see full examples of swapping services and faking HTTP responses in tests, check out the testing guide's section on [replacing dependencies](testing.md#replacing-dependencies) and the HTTP client guide's section on [testing](http-client.md#testing).
+テストでサービスを差し替えたりHTTPレスポンスをフェイクしたりする完全な例は、テストガイドの[依存関係の置き換え](testing.md#replacing-dependencies)のセクションと、HTTPクライアントガイドの[テスト](http-client.md#testing)のセクションを参照してください。

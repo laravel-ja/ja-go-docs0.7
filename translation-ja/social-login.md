@@ -1,35 +1,35 @@
-# Social Login
+# ソーシャルログイン
 
-- [Introduction](#introduction)
-- [Configuration](#configuration)
+- [イントロダクション](#introduction)
+- [設定](#configuration)
     - [Google](#google)
     - [GitHub](#github)
     - [Microsoft](#microsoft)
-- [Preparing your users table](#preparing-your-users-table)
-- [Authentication](#authentication)
-    - [Routing](#routing)
-    - [Logging the user in](#logging-the-user-in)
-    - [Linking existing accounts](#linking-existing-accounts)
-    - [When the user cancels](#when-the-user-cancels)
-    - [Access scopes and optional parameters](#access-scopes-and-optional-parameters)
-    - [Dynamic client credentials](#dynamic-client-credentials)
-- [Retrieving user details](#retrieving-user-details)
-    - [Restricting logins to your organization](#restricting-logins-to-your-organization)
-- [Adding providers](#adding-providers)
-    - [Reading profiles from the provider's API](#reading-profiles-from-the-providers-api)
-- [Testing](#testing)
+- [usersテーブルの準備](#preparing-your-users-table)
+- [認証](#authentication)
+    - [ルーティング](#routing)
+    - [ユーザーのログイン](#logging-the-user-in)
+    - [既存アカウントのリンク](#linking-existing-accounts)
+    - [ユーザーがキャンセルした場合](#when-the-user-cancels)
+    - [アクセススコープと任意のパラメータ](#access-scopes-and-optional-parameters)
+    - [動的なクライアント認証情報](#dynamic-client-credentials)
+- [ユーザー詳細の取得](#retrieving-user-details)
+    - [組織へのログイン制限](#restricting-logins-to-your-organization)
+- [プロバイダの追加](#adding-providers)
+    - [プロバイダAPIからのプロフィール読み取り](#reading-profiles-from-the-providers-api)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Someone trying your application for the first time may not want to make up yet another password. For example, a **Continue with Google** button lets them sign up with an account they already have, and log back in later with one click. The `auth/social` package lets your users log in with their Google, GitHub, or Microsoft accounts, and you may [add other providers](#adding-providers) like GitLab, Okta, or Keycloak. It sends the user to the provider, checks the response that comes back, and gives you the user's ID, name, and email address. You decide what to store, then log the user in with [`auth.Login`](authentication.md#logging-in-a-user-you-already-have), as you would after any other login.
+初めてアプリケーションを試す人は、また新しいパスワードを作りたくないかもしれません。たとえば、**Googleで続行**ボタンがあれば、すでに持っているアカウントでサインアップし、後からワンクリックで再ログインできます。`auth/social`パッケージは、ユーザーがGoogle、GitHub、Microsoftアカウントでログインできるようにし、GitLab、Okta、Keycloakなどの[他のプロバイダを追加](#adding-providers)できます。パッケージはユーザーをプロバイダへ送り、返ってきたレスポンスをチェックし、ユーザーのID、名前、メールアドレスを提供します。保存する内容を決めたら、他のログインと同様に[`auth.Login`](authentication.md#logging-in-a-user-you-already-have)でユーザーをログインさせます。
 
-Because social login keeps each login's state in the [session](session.md), add its routes to `routes/web.go`, whose routes run in the `web` middleware group.
+ソーシャルログインは各ログインの状態を[セッション](session.md)に保存するため、そのルートは`web`ミドルウェアグループで実行される`routes/web.go`に追加してください。
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-Before your users can log in with a provider, create an OAuth application in that provider's developer console. The console gives you a client ID and a client secret, which you add to your `.env` file. Add only the providers your application offers:
+ユーザーがプロバイダでログインできるようにする前に、そのプロバイダの開発者コンソールでOAuthアプリケーションを作成します。コンソールからクライアントIDとクライアントシークレットが提供されるので、それらを`.env`ファイルに追加します。アプリケーションが提供するプロバイダだけを追加してください。
 
 ```ini
 GOOGLE_CLIENT_ID=
@@ -42,9 +42,9 @@ MICROSOFT_CLIENT_ID=
 MICROSOFT_CLIENT_SECRET=
 ```
 
-When you create the application, the console also asks for a callback URL. That's where the provider sends the user after they approve your application. Laravel expects `/auth/{provider}/callback` on your application's host (for example, `https://example.com/auth/google/callback`). For local development, register `http://localhost:8000/auth/google/callback` too.
+アプリケーションを作成するとき、コンソールはコールバックURLも尋ねます。これは、ユーザーがアプリケーションを承認した後にプロバイダがユーザーを送り返す先です。Laravelは、アプリケーションのホスト上の`/auth/{provider}/callback`を期待します（たとえば`https://example.com/auth/google/callback`）。ローカル開発では、`http://localhost:8000/auth/google/callback`も登録してください。
 
-To use another callback URL, set `GOOGLE_REDIRECT_URI`, `GITHUB_REDIRECT_URI`, or `MICROSOFT_REDIRECT_URI` to the URL you registered with the provider, and give your [callback route](#routing) the same path. A path on its own is relative to the request's host:
+別のコールバックURLを使うには、`GOOGLE_REDIRECT_URI`、`GITHUB_REDIRECT_URI`、または`MICROSOFT_REDIRECT_URI`を、プロバイダに登録したURLに設定し、[コールバックルート](#routing)に同じパスを指定します。パスだけを指定した場合は、リクエストのホストを基準にした相対パスとして扱われます。
 
 ```ini
 GOOGLE_REDIRECT_URI=/login/google/callback
@@ -53,14 +53,14 @@ GOOGLE_REDIRECT_URI=/login/google/callback
 <a name="google"></a>
 ### Google
 
-In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an **OAuth client ID** of type **Web application**, and add your callback URL under **Authorized redirect URIs**.
+[Google Cloud コンソール](https://console.cloud.google.com/apis/credentials)で、**Web アプリケーション**タイプの**OAuth クライアント ID**を作成し、**許可されたリダイレクト URI**にコールバックURLを追加します。
 
 <a name="github"></a>
 ### GitHub
 
-In your GitHub settings, open **Developer settings**, then **OAuth Apps**, and create a new application. Its **Authorization callback URL** is your callback URL.
+GitHubの設定で**開発者設定**を開き、次に**OAuth アプリ**を開いて、新しいアプリケーションを作成します。その**認可コールバック URL**がコールバックURLです。
 
-If your organization uses GitHub Enterprise Server, create the OAuth app on your enterprise instance and set `GITHUB_URL` to its base URL. Laravel redirects logins to that server and reads user profiles from `/api/v3`:
+組織がGitHub Enterprise Serverを使用している場合は、エンタープライズインスタンス上でOAuthアプリを作成し、`GITHUB_URL`をそのベースURLに設定します。Laravelはログインをそのサーバへリダイレクトし、`/api/v3`からユーザープロフィールを読み取ります。
 
 ```ini
 GITHUB_URL=https://github.example.com
@@ -69,23 +69,23 @@ GITHUB_URL=https://github.example.com
 <a name="microsoft"></a>
 ### Microsoft
 
-In the Microsoft Entra admin center, open **App registrations** and register a new application. Add your callback URL as a **Web** redirect URI, then create a client secret under **Certificates & secrets**.
+Microsoft Entra管理センターで、**アプリの登録**を開き、新しいアプリケーションを登録します。コールバックURLを**Web**リダイレクトURIとして追加し、次に**証明書とシークレット**でクライアントシークレットを作成します。
 
-The **Supported account types** you pick must match `MICROSOFT_TENANT`:
+選択する**サポートされているアカウントの種類**は、`MICROSOFT_TENANT`と一致している必要があります。
 
-| `MICROSOFT_TENANT` | Who can log in |
+| `MICROSOFT_TENANT` | ログインできるユーザー |
 | --- | --- |
-| `common` | Anyone with a work, school, or personal Microsoft account. The default |
-| `organizations` | Anyone with a work or school account |
-| `consumers` | Anyone with a personal Microsoft account |
-| A tenant ID | Only people in that one organization |
+| `common` | 職場、学校、または個人のMicrosoftアカウントを持つすべてのユーザー。デフォルト |
+| `organizations` | 職場または学校アカウントを持つすべてのユーザー |
+| `consumers` | 個人のMicrosoftアカウントを持つすべてのユーザー |
+| テナントID | その単一組織のユーザーのみ |
 
-Under **Token configuration**, add the `xms_edov` optional claim to the ID token. The claim tells Laravel whether a work or school account's email address belongs to the person logging in. Without it, Laravel reports those addresses as unverified, and your application can't [link the accounts](#linking-existing-accounts) to existing users. Personal Microsoft accounts don't need the claim.
+**トークン構成**で、IDトークンに`xms_edov`オプションクレームを追加します。このクレームは、職場または学校アカウントのメールアドレスがログイン中の本人のものかをLaravelに伝えます。これがないと、Laravelはそれらのアドレスを未検証として扱い、アプリケーションはアカウントを[既存ユーザーにリンク](#linking-existing-accounts)できません。個人のMicrosoftアカウントにはこのクレームは不要です。
 
 <a name="preparing-your-users-table"></a>
-## Preparing your users table
+## usersテーブルの準備
 
-Your users table needs to record which provider account belongs to each user, so add `provider` and `provider_id` columns. Users who sign up through a provider have no password, so make the `password` column nullable too. This migration changes the `users` table that new applications create:
+usersテーブルは、どのプロバイダアカウントが各ユーザーに属するかを記録する必要があるので、`provider`と`provider_id`カラムを追加します。プロバイダ経由でサインアップしたユーザーにはパスワードがないので、`password`カラムもnullableにします。このマイグレーションは、新しいアプリケーションが作成する`users`テーブルを変更します。
 
 ```go
 // database/migrations/2026_11_12_000000_add_social_login_to_users_table.go
@@ -108,13 +108,13 @@ func addSocialLoginToUsersTable(ctx context.Context) error {
 }
 ```
 
-List it in `All`, in `database/migrations/migrations.go`, after the migration that creates the table:
+`database/migrations/migrations.go`の`All`に、テーブルを作成するマイグレーションの後に追加します。
 
 ```go
 {Name: "2026_11_12_000000_add_social_login_to_users_table", Run: addSocialLoginToUsersTable},
 ```
 
-Then add the fields to your `User` model, and make its password a pointer, which is `nil` for a user without one. A `social.Provider` field stores the provider's name (`google` or `github`). Keep any methods you've added to the model, like `MailAddress`, which [password reset](passwords.md) emails need:
+次に、そのフィールドを`User`モデルに追加し、パスワードをポインタにします。パスワードを持たないユーザーの場合は`nil`になります。`social.Provider`フィールドはプロバイダ名（`google`または`github`）を保持します。モデルに追加したメソッド（[パスワードリセット](passwords.md)のメールが必要とする`MailAddress`など）は残してください。
 
 ```go
 // models/user.go
@@ -140,7 +140,7 @@ type User struct {
 }
 ```
 
-`Password` is now a `*string`, so `AuthPassword` returns `""` for a user without one:
+`Password`は`*string`になったので、`AuthPassword`はパスワードを持たないユーザーに対して`""`を返します。
 
 ```go
 func (u User) AuthPassword() string {
@@ -152,15 +152,15 @@ func (u User) AuthPassword() string {
 }
 ```
 
-Your login form keeps working for users who have a password. A user who signed up through a provider can't log in through the form until they set a password with a [password reset](passwords.md).
+ログインフォームは、パスワードを持つユーザーには引き続き機能します。プロバイダ経由でサインアップしたユーザーは、[パスワードリセット](passwords.md)でパスワードを設定するまで、フォームからログインできません。
 
 <a name="authentication"></a>
-## Authentication
+## 認証
 
 <a name="routing"></a>
-### Routing
+### ルーティング
 
-To log users in with a provider, you need two routes: one that sends the user to the provider, and one that receives them when they come back. A `{provider}` parameter lets one pair of routes serve every provider. Add them to `routes/web.go` in a [`RedirectIfAuthenticated`](authentication.md#pages-for-guests-only) group, with your other guest-only pages:
+プロバイダを使ってユーザーをログインさせるには、2つのルートが必要です。ユーザーをプロバイダへ送るルートと、ユーザーが戻ってきたときに受け取るルートです。`{provider}`パラメータにより、1組のルートですべてのプロバイダを扱えます。`routes/web.go`の、他のゲスト専用ページと同様の[`RedirectIfAuthenticated`](authentication.md#pages-for-guests-only)グループに追加します。
 
 ```go
 // routes/web.go
@@ -182,7 +182,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 }
 ```
 
-The redirect handler, in a `sociallogin` package of your own, passes the provider to `social.Redirect`, which sends the user to the provider's login page:
+リダイレクトハンドラは、独自の`sociallogin`パッケージ内にあり、プロバイダを`social.Redirect`に渡します。これはユーザーをプロバイダのログインページへ送ります。
 
 ```go
 // handlers/sociallogin/sociallogin.go
@@ -198,9 +198,9 @@ func Redirect(r *web.Request) *web.Response {
 }
 ```
 
-`social.Redirect` accepts `google`, `github`, `microsoft`, and the names of the [providers you add](#adding-providers), so a request for any other provider name in the URL gets a `404`. A provider whose client ID and secret you haven't set gets a `404` too, and a warning in your log names the variables to set.
+`social.Redirect`は`google`、`github`、`microsoft`、および[追加したプロバイダ](#adding-providers)の名前を受け付けます。したがって、URLにそれ以外のプロバイダ名を指定したリクエストは`404`になります。クライアントIDとシークレットを設定していないプロバイダも`404`になり、ログに警告が出て、設定すべき変数名が示されます。
 
-Link to the redirect route from your login page, with Inertia's `<Link>` or a plain `<a>` tag. `social.Redirect` tells Inertia to leave your application with a full page load:
+ログインページから、Inertiaの`<Link>`または素の`<a>`タグでリダイレクトルートへリンクします。`social.Redirect`は、Inertiaにアプリケーションからフルページロードで離れるよう指示します。
 
 ```tsx
 import { Link } from "@inertiajs/react";
@@ -210,9 +210,9 @@ import { Link } from "@inertiajs/react";
 ```
 
 <a name="logging-the-user-in"></a>
-### Logging the user in
+### ユーザーのログイン
 
-When the user approves your application, the provider sends them back to your callback route. There, `social.User` checks that the callback belongs to a login this user's session started, then asks the provider who the user is. This callback handler, in the same file, creates the user's account on their first visit and logs them in:
+ユーザーがアプリケーションを承認すると、プロバイダはユーザーをコールバックルートへ送り返します。そこで`social.User`は、コールバックがこのユーザーのセッションが開始したログインのものかを検証し、次にプロバイダにユーザーが誰かを問い合わせます。同じファイル内にあるこのコールバックハンドラは、初回訪問時にユーザーのアカウントを作成し、ログインさせます。
 
 ```go
 package sociallogin
@@ -308,25 +308,25 @@ func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.Use
 }
 ```
 
-The handler finds a returning user by their ID at the provider, which stays the same when they change their email address there. Always look users up by `profile.Provider` and `profile.ID` first, and never by email alone.
+ハンドラは、再訪したユーザーをプロバイダ側のIDで見つけます。このIDは、ユーザーがプロバイダ側でメールアドレスを変更しても変わりません。ユーザーは必ず`profile.Provider`と`profile.ID`で検索し、メールアドレスだけで検索しないでください。
 
-The provider confirmed the new user's email address, so the handler marks it verified, and the user doesn't get a [verification email](verification.md). When the provider sends no verified address, `findOrCreateUser` returns no user, and the handler sends the user back to the login page with a message instead. The handler flashes the message with [`inertia.Flash`](inertia.md#flash-data), so the login page receives it.
+プロバイダは新規ユーザーのメールアドレスを確認済みなので、ハンドラはそのアドレスを検証済みにし、ユーザーには[検証メール](verification.md)が送られません。プロバイダが検証済みのアドレスを送らない場合、`findOrCreateUser`はユーザーを返さず、代わりにハンドラはメッセージ付きでユーザーをログインページへ送り返します。ハンドラはメッセージを[`inertia.Flash`](inertia.md#flash-data)でフラッシュするので、ログインページがそれを受け取ります。
 
 <a name="linking-existing-accounts"></a>
-### Linking existing accounts
+### 既存アカウントのリンク
 
-Someone who signed up with a password may later click **Continue with Google**. The handler above finds their account by email address, links it to their Google account, and logs them in.
+パスワードでサインアップした人が、後から**Googleで続行**をクリックすることがあります。上記のハンドラはメールアドレスでそのアカウントを見つけ、Googleアカウントにリンクし、ログインさせます。
 
-Before it links an account whose email address your application never verified, the handler removes the account's password and marks the address verified. Otherwise, someone could sign up with another person's address and a password of their own, and keep using that password after the address's owner links their Google account. Removing the password also logs out every session and remember cookie made with it. If the owner wants a password, they can set one with a [password reset](passwords.md).
+アプリケーションが検証したことのないメールアドレスのアカウントをリンクする前に、ハンドラはそのアカウントのパスワードを削除し、アドレスを検証済みにします。そうしないと、誰かが他人のアドレスと自分で決めたパスワードでサインアップし、そのアドレスの所有者がGoogleアカウントをリンクした後もそのパスワードを使い続けられます。パスワードを削除すると、そのパスワードで作成されたすべてのセッションとrememberクッキーもログアウトされます。所有者がパスワードを希望する場合、[パスワードリセット](passwords.md)で設定できます。
 
-Only link accounts by an email address that `VerifiedEmail` returns. It returns the address only when the provider confirmed that the user controls it. An unverified address could be anyone's. For example, the administrator of any Microsoft organization can give one of their accounts your user's email address. Linking by that address would let them log in as your user.
+アカウントのリンクは、`VerifiedEmail`が返すメールアドレスだけで行ってください。これは、プロバイダがユーザーがそのアドレスを管理していると確認した場合にのみ、アドレスを返します。未検証のアドレスは誰のものでもあり得ます。たとえば、任意のMicrosoft組織の管理者は、自分のアカウントの1つにユーザーのメールアドレスを設定できます。そのアドレスでリンクすると、管理者はそのユーザーとしてログインできるようになります。
 
-When you need the address for something else (like a contact address), read `profile.Email`. It holds the address even when the provider didn't verify it, and `profile.EmailVerified` says whether the provider did.
+連絡先アドレスなど、別の用途でアドレスが必要な場合は、`profile.Email`を読みます。これはプロバイダが検証しなかった場合でもアドレスを保持し、`profile.EmailVerified`はプロバイダが検証したかどうかを示します。
 
 <a name="when-the-user-cancels"></a>
-### When the user cancels
+### ユーザーがキャンセルした場合
 
-When the user declines on the provider's consent screen, `social.User` returns `social.ErrDenied`. Passed to `web.Fail`, it responds with a `403`. Most applications send the user back to the login page instead, by checking for it first in the callback handler:
+ユーザーがプロバイダの同意画面で拒否した場合、`social.User`は`social.ErrDenied`を返します。`web.Fail`に渡すと、`403`で応答します。ほとんどのアプリケーションは代わりにユーザーをログインページへ送り返します。コールバックハンドラで最初にそれをチェックします。
 
 ```go
 profile, err := social.User(r, social.Provider(r.PathValue("provider")))
@@ -338,12 +338,12 @@ if err != nil {
 }
 ```
 
-Pass the other errors to `web.Fail`. `social.ErrInvalidState` is a `403` for a callback that doesn't belong to a login from this session (an old callback URL opened again, for instance). A `*social.ProviderError` is a `502` for a provider that failed, and Laravel reports it, so you'll find the reason in your logs.
+その他のエラーは`web.Fail`に渡します。`social.ErrInvalidState`は、このセッションからのログインに属さないコールバック（たとえば、古いコールバックURLを再度開いた場合）に対して`403`になります。`*social.ProviderError`はプロバイダが失敗した場合の`502`で、Laravelがそれを報告するので、理由はログで確認できます。
 
 <a name="access-scopes-and-optional-parameters"></a>
-### Access scopes and optional parameters
+### アクセススコープと任意のパラメータ
 
-Each provider asks for the user's profile and email address by default. To ask for more, such as access to the user's GitHub repositories, call `social.RedirectWith` with the scopes. They add to the defaults:
+各プロバイダはデフォルトでユーザーのプロフィールとメールアドレスを要求します。ユーザーのGitHubリポジトリへのアクセスなど、さらに多くを要求するには、スコープを指定して`social.RedirectWith`を呼び出します。スコープはデフォルトに追加されます。
 
 ```go
 func ConnectGitHub(r *web.Request) *web.Response {
@@ -351,7 +351,7 @@ func ConnectGitHub(r *web.Request) *web.Response {
 }
 ```
 
-Some providers accept other parameters on the redirect. For example, `prompt=select_account` makes Google and Microsoft show their account chooser, even when the user is logged in to only one account:
+プロバイダによっては、リダイレクトに他のパラメータも受け付けます。たとえば、`prompt=select_account`は、ユーザーが1つのアカウントにしかログインしていなくても、GoogleとMicrosoftにアカウント選択画面を表示させます。
 
 ```go
 return social.RedirectWith(r, social.Google, social.Options{
@@ -359,12 +359,12 @@ return social.RedirectWith(r, social.Google, social.Options{
 })
 ```
 
-Don't put `state`, `scope`, or `redirect_uri` in `Params`. Social login sets them itself, and `RedirectWith` panics on them. Use `Scopes` to ask for scopes.
+`Params`に`state`、`scope`、`redirect_uri`を入れないでください。ソーシャルログインがそれらを自身で設定し、`RedirectWith`はそれらに対してpanicします。スコープを要求するには`Scopes`を使ってください。
 
 <a name="dynamic-client-credentials"></a>
-### Dynamic client credentials
+### 動的なクライアント認証情報
 
-By default, Laravel reads each provider's OAuth credentials from your `.env` file. If each team in your application stores its own OAuth client in the database, you may load the credentials at runtime. Pass the team's `config.OAuthClient` to both `social.RedirectWith` and `social.UserWith`:
+デフォルトでは、Laravelは各プロバイダのOAuth認証情報を`.env`ファイルから読み取ります。アプリケーションの各チームが独自のOAuthクライアントをデータベースに保存している場合は、実行時に認証情報を読み込めます。チームの`config.OAuthClient`を`social.RedirectWith`と`social.UserWith`の両方に渡します。
 
 ```go
 options := social.Options{Client: &config.OAuthClient{
@@ -373,36 +373,36 @@ options := social.Options{Client: &config.OAuthClient{
 	RedirectURI:  fmt.Sprintf("/auth/google/callback?team=%d", team.ID),
 }}
 
-// Redirect...
+// リダイレクト時
 return social.RedirectWith(r, social.Google, options)
 
-// Callback...
+// コールバック時
 profile, err := social.UserWith(r, social.Google, options)
 if err != nil {
 	return web.Fail(err)
 }
 ```
 
-When you supply `Client`, you may leave the provider's client ID, secret, and redirect URI unset in `.env`. Register each callback URL with your OAuth provider, including the query string.
+`Client`を指定する場合、プロバイダのクライアントID、シークレット、リダイレクトURIは`.env`で未設定のままにできます。各コールバックURLは、クエリ文字列も含めてOAuthプロバイダに登録してください。
 
 <a name="retrieving-user-details"></a>
-## Retrieving user details
+## ユーザー詳細の取得
 
-`social.User` returns a `*social.Profile`. These are its fields:
+`social.User`は`*social.Profile`を返します。そのフィールドは次のとおりです。
 
-| Field | Type | What it holds |
+| フィールド | 型 | 保持する内容 |
 | --- | --- | --- |
-| `Provider` | `social.Provider` | The provider the user logged in with |
-| `ID` | `string` | The user's ID at the provider. It never changes |
-| `Name` | `string` | The user's full name |
-| `Nickname` | `string` | The user's username (for example, their GitHub username). Google and Microsoft don't have one |
-| `Email` | `string` | The email address, whether or not the provider verified it |
-| `EmailVerified` | `bool` | Whether the provider verified that the user owns `Email` |
-| `Avatar` | `string` | The URL of the user's picture. Microsoft doesn't send one |
-| `Token` | `social.Token` | The access token, for calling the provider's API on the user's behalf |
-| `Raw` | `map[string]any` | Everything the provider said about the user |
+| `Provider` | `social.Provider` | ユーザーがログインしたプロバイダ |
+| `ID` | `string` | プロバイダ側でのユーザーのID。変わることはありません |
+| `Name` | `string` | ユーザーのフルネーム |
+| `Nickname` | `string` | ユーザーのユーザー名（たとえばGitHubのユーザー名）。GoogleとMicrosoftにはありません |
+| `Email` | `string` | メールアドレス（プロバイダが検証したかどうかに関係なく） |
+| `EmailVerified` | `bool` | プロバイダがユーザーが`Email`を所有していると検証したかどうか |
+| `Avatar` | `string` | ユーザーの画像のURL。Microsoftは送信しません |
+| `Token` | `social.Token` | ユーザーに代わってプロバイダのAPIを呼び出すためのアクセストークン |
+| `Raw` | `map[string]any` | プロバイダがユーザーについて返したすべての情報 |
 
-A field the provider didn't send is empty. The `social.Token` in the `Token` field holds the access token itself in `Access`. Its `Refresh` and `ExpiresAt` fields are set when the provider sends them, and `Scopes` lists the scopes the user granted. Printing a `social.Token` hides the access token, but encoding it as JSON doesn't. If you need to call the provider's API later, store the `social.Token` in an [encrypted column](encryption.md#encrypted-lists-and-structs), which needs a `text` column in its migration (`table.Text("github_token").Nullable()`):
+プロバイダが送らなかったフィールドは空です。`Token`フィールドの`social.Token`は、アクセストークン自体を`Access`に保持します。その`Refresh`と`ExpiresAt`フィールドはプロバイダが送ってきたときに設定され、`Scopes`はユーザーが許可したスコープを列挙します。`social.Token`を表示するとアクセストークンは隠れますが、JSONとしてエンコードすると隠れません。後でプロバイダのAPIを呼び出す必要がある場合は、`social.Token`を[暗号化カラム](encryption.md#encrypted-lists-and-structs)に保存します。これにはマイグレーションで`text`カラムが必要です（`table.Text("github_token").Nullable()`）。
 
 ```go
 // models/user.go
@@ -415,36 +415,36 @@ import (
 
 type User struct {
 	ID int64 `json:"id"`
-	// ...
+	// …
 	GitHubToken *crypt.Encrypted[social.Token] `json:"-" db:"github_token"`
 }
 ```
 
-The `db` tag names the column, since the field's name in snake case would be `git_hub_token`. Save `profile.Token` in your callback, then read the token's `Access` whenever you need to call the provider's API through the [HTTP client](http-client.md):
+`db`タグがカラム名を指定します。フィールド名をスネークケースにすると`git_hub_token`になるからです。コールバックで`profile.Token`を保存し、その後プロバイダのAPIを[HTTPクライアント](http-client.md)で呼び出す必要があるときは、トークンの`Access`を読みます。
 
 ```go
-// Store the encrypted token in your callback...
+// 暗号化したトークンをコールバックで保存する
 err := model.Update(r, user, db.Values{"github_token": profile.Token})
 
-// Later, read the decrypted token to call the provider's API...
+// 後で、プロバイダのAPIを呼び出すために復号したトークンを読む
 if user.GitHubToken != nil {
 	repos, err := httpclient.Token(user.GitHubToken.Value.Access).
 		Get(r, "https://api.github.com/user/repos")
 }
 ```
 
-For anything else the provider sends, read `Raw` in your callback. For Google and Microsoft, `Raw` holds the claims of the user's ID token. For GitHub, it holds the response of GitHub's `/user` API, which includes the user's company:
+プロバイダが送るその他の内容については、コールバックで`Raw`を読みます。GoogleとMicrosoftでは、`Raw`はユーザーのIDトークンのクレームを保持します。GitHubでは、GitHubの`/user` APIのレスポンスを保持し、これにはユーザーの会社も含まれます。
 
 ```go
 company, _ := profile.Raw["company"].(string)
 ```
 
 <a name="restricting-logins-to-your-organization"></a>
-### Restricting logins to your organization
+### 組織へのログイン制限
 
-To let only your own organization's Microsoft accounts log in, set [`MICROSOFT_TENANT`](#microsoft) to your tenant ID. Microsoft then refuses everyone else.
+自組織のMicrosoftアカウントだけにログインを許可するには、[`MICROSOFT_TENANT`](#microsoft)をテナントIDに設定します。するとMicrosoftはそれ以外の全員を拒否します。
 
-Google needs a check in your callback handler, right after `social.User` returns the profile. Google Workspace accounts carry their domain in the `hd` claim, which personal accounts don't have:
+Googleの場合は、`social.User`がプロフィールを返した直後に、コールバックハンドラでチェックが必要です。Google Workspaceアカウントは`hd`クレームにドメインを含みますが、個人アカウントにはありません。
 
 ```go
 if profile.Provider == social.Google && profile.Raw["hd"] != "example.com" {
@@ -452,14 +452,14 @@ if profile.Provider == social.Google && profile.Raw["hd"] != "example.com" {
 }
 ```
 
-You may also pass `"hd": {"example.com"}` in [`Params`](#access-scopes-and-optional-parameters), so Google's account chooser offers only your organization's accounts. Keep the check anyway, since anyone can remove the parameter from the URL.
+[`Params`](#access-scopes-and-optional-parameters)に`"hd": {"example.com"}`を渡して、Googleのアカウント選択画面に自組織のアカウントだけを表示させることもできます。URLからパラメータを誰でも外せるので、チェックは残してください。
 
 <a name="adding-providers"></a>
-## Adding providers
+## プロバイダの追加
 
-In addition to Google, GitHub, and Microsoft, you may register any OAuth 2.0 provider, such as GitLab, Okta, or Keycloak, under a name of your choice. Once registered, `social.Redirect`, `social.User`, and `FakeSocial` accept that provider name with the same state and PKCE verification as the built-in providers, so your routes, callback handler, and tests work without changes. Register `/auth/{provider}/callback` as the callback URL in the provider's developer settings (like `/auth/gitlab/callback`).
+Google、GitHub、Microsoftに加えて、GitLab、Okta、Keycloakなど任意のOAuth 2.0プロバイダを任意の名前で登録できます。登録すると、`social.Redirect`、`social.User`、`FakeSocial`は組み込みプロバイダと同じstateとPKCEの検証でそのプロバイダ名を受け付けるので、ルート、コールバックハンドラ、テストは変更なしで動作します。プロバイダの開発者設定で`/auth/{provider}/callback`（たとえば`/auth/gitlab/callback`）をコールバックURLとして登録してください。
 
-To add a provider, register a `social.OAuth2` entry in your options' `Register` function inside `bootstrap/app.go` with the provider's authorization URL, token URL, and user info URL. Reading settings from `app.Env()` respects `.env.testing` and `laraveltest.Env` in tests. For example, this registers GitLab and lets you point it at a self-hosted GitLab instance with `GITLAB_URL`:
+プロバイダを追加するには、`bootstrap/app.go`内のオプションの`Register`関数で、プロバイダの認可URL、トークンURL、ユーザー情報URLとともに`social.OAuth2`のエントリを登録します。`app.Env()`から設定を読むと、テストで`.env.testing`と`laraveltest.Env`が尊重されます。たとえば、次のコードはGitLabを登録し、`GITLAB_URL`でセルフホストのGitLabインスタンスを指定できるようにします。
 
 ```go
 // bootstrap/app.go
@@ -479,7 +479,7 @@ func Options() laravel.Options {
 
 			return nil
 		},
-		// ...
+		// …
 	}
 }
 ```
@@ -490,19 +490,19 @@ GITLAB_CLIENT_ID=
 GITLAB_CLIENT_SECRET=
 ```
 
-`social.UserInfo` reads standard OpenID Connect user info endpoints, which providers like GitLab, Okta, Keycloak, and Auth0 support. It maps `sub` to `ID`, `preferred_username` to `Nickname`, `picture` to `Avatar`, and `name`, `email`, and `email_verified` to their matching fields on `social.Profile`. Every field the endpoint returns is also available in `Raw` (GitLab's `groups`, for example). Include `"openid"` in `Scopes` so the provider returns standard OpenID Connect claims.
+`social.UserInfo`は標準のOpenID Connectユーザー情報エンドポイントを読み取ります。GitLab、Okta、Keycloak、Auth0などのプロバイダが対応しています。`sub`を`ID`に、`preferred_username`を`Nickname`に、`picture`を`Avatar`に、`name`、`email`、`email_verified`を`social.Profile`の対応するフィールドにマップします。エンドポイントが返すすべてのフィールドは`Raw`でも利用できます（たとえばGitLabの`groups`）。プロバイダが標準のOpenID Connectクレームを返すように、`Scopes`に`"openid"`を含めてください。
 
-If a provider's `ClientID` is empty, its routes return a `404` response unless you supply [dynamic client credentials](#dynamic-client-credentials). To request additional scopes for a single login, pass them to [`social.RedirectWith`](#access-scopes-and-optional-parameters).
+プロバイダの`ClientID`が空の場合、[動的なクライアント認証情報](#dynamic-client-credentials)を指定しない限り、そのルートは`404`レスポンスを返します。単一のログインで追加のスコープを要求するには、[`social.RedirectWith`](#access-scopes-and-optional-parameters)に渡します。
 
-If you're distributing a provider in a [package](packages.md), register it inside the package's `Register` method with `app.SocialProvider("gitlab", provider)`. Providers registered in your application's `Register` function take precedence over both package providers and Laravel's built-in `google`, `github`, and `microsoft` providers.
+[パッケージ](packages.md)でプロバイダを配布する場合は、パッケージの`Register`メソッド内で`app.SocialProvider("gitlab", provider)`を登録します。アプリケーションの`Register`関数で登録したプロバイダは、パッケージのプロバイダとLaravel組み込みの`google`、`github`、`microsoft`プロバイダの両方より優先されます。
 
 > [!WARNING]
-> `VerifiedEmail` trusts the provider's `email_verified` field. On a provider administered by a third party, such as a customer's Okta organization, that administrator controls which addresses count as verified. Only [link existing accounts](#linking-existing-accounts) by email address through providers whose administrators you trust.
+> `VerifiedEmail`はプロバイダの`email_verified`フィールドを信頼します。顧客のOkta組織など、第三者が管理するプロバイダでは、その管理者がどのアドレスを検証済みとみなすかを決めます。[既存アカウントのリンク](#linking-existing-accounts)をメールアドレスで行うのは、管理者を信頼できるプロバイダだけにしてください。
 
 <a name="reading-profiles-from-the-providers-api"></a>
-### Reading profiles from the provider's API
+### プロバイダAPIからのプロフィール読み取り
 
-Some OAuth 2.0 providers don't return standard OpenID Connect fields. For example, Discord returns the user's handle in `username` and their email verification status in `verified`. For these providers, supply a `User` function that fetches the user's profile using the access token:
+標準のOpenID Connectフィールドを返さないOAuth 2.0プロバイダもあります。たとえばDiscordは、ユーザーのハンドルを`username`で、メール検証状態を`verified`で返します。これらのプロバイダでは、アクセストークンを使ってユーザーのプロフィールを取得する`User`関数を指定します。
 
 ```go
 // bootstrap/app.go
@@ -520,7 +520,7 @@ Register: func(app *laravel.Registrar) error {
 },
 ```
 
-The `User` function calls Discord's API with the [HTTP client](http-client.md) and maps the response into a `social.Profile`:
+`User`関数は[HTTPクライアント](http-client.md)でDiscordのAPIを呼び出し、レスポンスを`social.Profile`にマップします。
 
 ```go
 // handlers/sociallogin/discord.go
@@ -563,12 +563,12 @@ func DiscordUser(ctx context.Context, token social.Token) (*social.Profile, erro
 }
 ```
 
-Laravel populates `Provider` and `Token` on the returned profile automatically. If your `User` function returns an error or an empty `ID`, the login fails with a `*social.ProviderError` and returns a `502` response. Only set `EmailVerified` when the provider explicitly confirms that the user owns the email address, since [linking existing accounts](#linking-existing-accounts) relies on it.
+Laravelは返されたプロフィールの`Provider`と`Token`を自動的に設定します。`User`関数がエラーや空の`ID`を返した場合、ログインは`*social.ProviderError`で失敗し、`502`レスポンスを返します。`EmailVerified`は、プロバイダがユーザーがそのメールアドレスを所有していると明示的に確認した場合にのみ設定してください。[既存アカウントのリンク](#linking-existing-accounts)がこれに依存しています。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-Your tests shouldn't log in to Google. The test client's `FakeSocial` method returns a client whose logins with a provider skip it. With that client, `social.Redirect` sends the user to a fake URL, and `social.User` returns the profile you give it, without asking the provider or checking the session:
+テストはGoogleにログインすべきではありません。テストクライアントの`FakeSocial`メソッドは、プロバイダとのログインをスキップするクライアントを返します。そのクライアントでは、`social.Redirect`はユーザーを偽のURLへ送り、`social.User`はプロバイダに問い合わせたりセッションを確認したりせずに、渡したプロフィールを返します。
 
 ```go
 package feature_test
@@ -602,9 +602,9 @@ func TestPeopleCanSignUpWithGoogle(t *testing.T) {
 }
 ```
 
-The fake client shares its cookies with `client`, so the user it logged in stays logged in for `client`'s requests.
+フェイククライアントは`client`とクッキーを共有するので、ログインしたユーザーは`client`のリクエストでもログイン状態のままです。
 
-A fake profile's `Raw` is `nil`, so code that reads it (like the [`hd` check](#restricting-logins-to-your-organization)) finds no claims and refuses the user. Give the fake profile the claims the provider would send in `Raw`:
+フェイクプロフィールの`Raw`は`nil`なので、それを読むコード（[`hd`チェック](#restricting-logins-to-your-organization)など）はクレームを見つけられず、ユーザーを拒否します。プロバイダが送るはずのクレームを`Raw`でフェイクプロフィールに設定してください。
 
 ```go
 google := client.FakeSocial(social.Google, &social.Profile{
@@ -615,7 +615,7 @@ google := client.FakeSocial(social.Google, &social.Profile{
 })
 ```
 
-To test a user who arrives with an unverified email address, leave `EmailVerified` false. To test a user who cancels, use `FakeSocialDenied`. This test expects the callback from [When the user cancels](#when-the-user-cancels), which sends them back to the login page:
+未検証のメールアドレスで届くユーザーをテストするには、`EmailVerified`をfalseのままにします。キャンセルするユーザーをテストするには、`FakeSocialDenied`を使います。このテストは、[ユーザーがキャンセルした場合](#when-the-user-cancels)のコールバックを期待するもので、そのコールバックはユーザーをログインページへ送り返します。
 
 ```go
 client.FakeSocialDenied(social.Microsoft).Get("/auth/microsoft/callback").AssertRedirect("/login")

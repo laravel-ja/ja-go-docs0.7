@@ -1,24 +1,24 @@
-# Views
+# ビュー
 
-- [Introduction](#introduction)
-- [Creating and rendering views](#creating-and-rendering-views)
-    - [Nested view directories](#nested-view-directories)
-    - [Determining if a view exists](#determining-if-a-view-exists)
-    - [Rendering a view to a string](#rendering-a-view-to-a-string)
-- [Passing data to views](#passing-data-to-views)
-    - [Sharing data with all views](#sharing-data-with-all-views)
-    - [Passing markup](#passing-markup)
-- [Rendering fragments](#rendering-fragments)
-- [Reloading and deploying views](#reloading-and-deploying-views)
-- [Views from packages](#views-from-packages)
-- [Testing views](#testing-views)
+- [イントロダクション](#introduction)
+- [ビューの作成とレンダ](#creating-and-rendering-views)
+    - [ネストされたビューディレクトリ](#nested-view-directories)
+    - [ビューの存在確認](#determining-if-a-view-exists)
+    - [ビューを文字列にレンダ](#rendering-a-view-to-a-string)
+- [ビューへのデータ渡し](#passing-data-to-views)
+    - [全ビューとのデータ共有](#sharing-data-with-all-views)
+    - [マークアップの渡し](#passing-markup)
+- [フラグメントのレンダ](#rendering-fragments)
+- [ビューのリロードとデプロイ](#reloading-and-deploying-views)
+- [パッケージからのビュー](#views-from-packages)
+- [ビューのテスト](#testing-views)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Returning entire HTML documents as strings from your route handlers isn't practical. Views separate your HTML into dedicated files under `resources/views`, leaving your handlers focused on loading the data a page needs.
+ルートハンドラからHTMLドキュメント全体を文字列として返すのは実用的ではありません。ビューを使えば、HTMLを`resources/views`配下の専用ファイルに分離でき、ハンドラはページに必要なデータの読み込みに集中できます。
 
-Laravel's views are [templates](templates.md) written with Go's [`html/template`](https://pkg.go.dev/html/template), which escapes every value for the place it appears, such as HTML text, an attribute, or a URL. For example, a simple greeting view in `resources/views/greeting.html` looks like this:
+Laravelのビューは[テンプレート](templates.md)で、Goの[`html/template`](https://pkg.go.dev/html/template)を使って書かれており、HTMLテキスト、属性、URLなど、値が表示される位置に応じてすべての値がエスケープされます。たとえば、`resources/views/greeting.html`にあるシンプルなあいさつビューは次のようになります。
 
 ```html
 <!-- resources/views/greeting.html -->
@@ -30,15 +30,15 @@ Laravel's views are [templates](templates.md) written with Go's [`html/template`
 </html>
 ```
 
-New Laravel applications build most of their UI with [Inertia](inertia.md) and React, which is the best fit for interactive web applications. Views are still useful whenever you want server-rendered HTML pages (including with tools like [htmx](https://htmx.org)), as well as for Inertia's [root view](inertia.md#the-root-view) and HTML [emails](mail.md).
+新しいLaravelアプリケーションはUIの大部分を[Inertia](inertia.md)とReactで構築します。これはインタラクティブなWebアプリケーションに最適です。ビューは、[htmx](https://htmx.org)のようなツールを含め、サーバレンダのHTMLページが必要なときに役立つほか、Inertiaの[ルートビュー](inertia.md#the-root-view)やHTML[メール](mail.md)でも使います。
 
 > [!NOTE]
-> Looking for details on template syntax like loops, layouts, and helpers? Check out the [templates guide](templates.md).
+> ループ、レイアウト、ヘルパなどテンプレート構文の詳細をお探しですか？[テンプレートガイド](templates.md)をご覧ください。
 
 <a name="creating-and-rendering-views"></a>
-## Creating and rendering views
+## ビューの作成とレンダ
 
-To create a view, place a file with the `.html` extension in `resources/views`, then return it from a handler with `web.View`:
+ビューを作成するには、`.html`拡張子のファイルを`resources/views`に置き、ハンドラから`web.View`で返します。
 
 ```go
 package greetings
@@ -50,27 +50,27 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-The first argument is the view's name (its path inside `resources/views` without the `.html` extension), and the second argument is the data to pass to the view, which the view reads as `.`. For a view that needs no data, pass `nil`: `web.View("about", nil)`.
+第1引数はビューの名前（`resources/views`内のパスから`.html`拡張子を除いたもの）、第2引数はビューに渡すデータで、ビューはこれを`.`として読み取ります。データが不要なビューには`nil`を渡します: `web.View("about", nil)`。
 
-The view renders right after your handler returns. If the view doesn't exist, or reads a field that its data doesn't have, Laravel responds with a `500` error. In [debug mode](errors.md#debug-mode), the error page names the view and the line that failed.
+ビューはハンドラが返った直後にレンダされます。ビューが存在しない場合や、データにないフィールドを読み取る場合、Laravelは`500`エラーで応答します。[デバッグモード](errors.md#debug-mode)では、エラーページにビュー名と失敗した行が表示されます。
 
-For a static page that needs no handler logic or data of its own, register it directly in `routes/web.go` with [`route.View("/about", "about", nil)`](routing.md#view-and-inertia-routes).
+ハンドラのロジックや独自のデータが不要な静的ページは、`routes/web.go`で[`route.View("/about", "about", nil)`](routing.md#view-and-inertia-routes)を使って直接登録できます。
 
 <a name="nested-view-directories"></a>
-### Nested view directories
+### ネストされたビューディレクトリ
 
-Views may be organized into subdirectories under `resources/views`. Use "dot" notation to reference nested views, so `resources/views/admin/profile.html` is rendered as `admin.profile`:
+ビューは`resources/views`配下のサブディレクトリに整理できます。ネストされたビューを参照するには「ドット」記法を使うため、`resources/views/admin/profile.html`は`admin.profile`としてレンダされます。
 
 ```go
 return web.View("admin.profile", user)
 ```
 
-Views include other nested views using the same dot notation (`{{template "admin.sidebar" .}}`). Because dots stand for directories, keep them out of your file names.
+ビューは同じドット記法で他のネストされたビューをインクルードします（`{{template "admin.sidebar" .}}`）。ドットはディレクトリを表すため、ファイル名にはドットを含めないでください。
 
 <a name="determining-if-a-view-exists"></a>
-### Determining if a view exists
+### ビューの存在確認
 
-Sometimes a page has a view of its own for some records and a shared view for the rest, like a pricing page with a custom layout for a few plans. To check whether a view exists before rendering it, call `view.Exists` with the request and the view's name. It checks both your application's views and views registered by [packages](#views-from-packages):
+一部のレコードには専用のビューがあり、残りには共通ビューを使うページがあります。たとえば、一部のプランだけ独自レイアウトを持つ料金ページなどです。レンダする前にビューが存在するかを確認するには、リクエストとビュー名を指定して`view.Exists`を呼びます。アプリケーションのビューと[パッケージ](#views-from-packages)が登録したビューの両方を確認します。
 
 ```go
 name := "plans." + plan.Slug
@@ -82,9 +82,9 @@ return web.View(name, plan)
 ```
 
 <a name="rendering-a-view-to-a-string"></a>
-### Rendering a view to a string
+### ビューを文字列にレンダ
 
-Sometimes you need a view's rendered HTML rather than an HTTP response (for example, when saving a generated report to [file storage](filesystem.md)). Call `view.Render` with the request, the view's name, and its data, and it returns the HTML as bytes:
+HTTPレスポンスではなく、ビューのレンダ済みHTMLが必要になることがあります（たとえば、生成したレポートを[ファイルストレージ](filesystem.md)に保存する場合）。リクエスト、ビュー名、データを指定して`view.Render`を呼ぶと、HTMLがバイト列として返ります。
 
 ```go
 package reports
@@ -114,15 +114,15 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-In a [job](queues.md) or a [command](console.md), pass the `ctx` it received instead of `r`. Without a request, the view may still build links with `route` and read `config`, but the helpers that read the request (`csrfField`, `auth`, and `head`) fail the render.
+[ジョブ](queues.md)や[コマンド](console.md)では、`r`の代わりに受け取った`ctx`を渡します。リクエストがない場合でも、ビューは`route`でリンクを組み立て、`config`を読めますが、リクエストを読むヘルパ（`csrfField`、`auth`、`head`）はレンダを失敗させます。
 
 > [!WARNING]
-> Your site's layout usually calls `head`, so a view that extends that layout fails to render from a job or a command. Give such a view a small layout of its own that calls none of the request's helpers.
+> サイトのレイアウトは通常`head`を呼ぶため、そのレイアウトを継承するビューはジョブやコマンドからレンダできません。そのようなビューには、リクエストのヘルパを一切呼ばない専用の小さなレイアウトを用意してください。
 
 <a name="passing-data-to-views"></a>
-## Passing data to views
+## ビューへのデータ渡し
 
-A view receives one value from your handler. Most pages show more than one thing (like a title and a list of users), so pass a struct, and each of its fields becomes a value the view reads by name. For example, this handler loads the users and passes them to the view along with a title, so the view below can loop over `.Users` and render `{{.Title}}`:
+ビューはハンドラから1つの値を受け取ります。ほとんどのページは複数のもの（タイトルとユーザー一覧など）を表示するため、構造体を渡します。そうすると各フィールドがビューから名前で読み取れる値になります。たとえば、次のハンドラはユーザーを読み込んでタイトルと一緒にビューに渡すので、下のビューは`.Users`をループして`{{.Title}}`をレンダできます。
 
 ```go
 package users
@@ -161,20 +161,20 @@ func Index(r *web.Request) *web.Response {
 </ul>
 ```
 
-A view can read only exported fields and methods, so name them with a capital letter. Defining a struct is especially helpful when multiple handlers render the same view, because the compiler checks that every handler supplies the right fields. You may also pass a `map[string]any`, but a misspelled key then renders nothing rather than failing.
+ビューが読み取れるのはエクスポートされたフィールドとメソッドだけなので、大文字で始まる名前にしてください。構造体を定義すると、複数のハンドラが同じビューをレンダするときに、すべてのハンドラが正しいフィールドを渡していることをコンパイラがチェックするため特に便利です。`map[string]any`を渡すこともできますが、キーをスペルミスしてもエラーにならず何もレンダされません。
 
 <a name="sharing-data-with-all-views"></a>
-### Sharing data with all views
+### 全ビューとのデータ共有
 
-When every view in your application needs the same value, like your support email address, read it from your [configuration](configuration.md) with the `config` helper rather than passing it from each handler:
+アプリケーションのすべてのビューが同じ値（たとえばサポート用メールアドレス）を必要とする場合は、各ハンドラから渡す代わりに、`config`ヘルパで[設定](configuration.md)から読み取ります。
 
 ```html
 <a href="mailto:{{config.Mail.FromAddress}}">Contact support</a>
 ```
 
-For a value that your configuration doesn't hold, add a function that returns it to the `ViewFuncs` option in `bootstrap/app.go`. To learn how, check out the templates guide's section on [functions of your own](templates.md#functions-of-your-own).
+設定にない値については、それを返す関数を`bootstrap/app.go`の`ViewFuncs`オプションに追加します。方法はテンプレートガイドの[独自の関数](templates.md#functions-of-your-own)の節をご覧ください。
 
-For data that varies per request, such as the team the user is working in, call `view.Share` inside a [middleware](middleware.md). `view.Share` returns a copy of the request that carries the value, so pass that copy on to `next`. Only views rendered during that request receive the shared value:
+リクエストごとに変わるデータ（たとえばユーザーが作業中のチーム）については、[ミドルウェア](middleware.md)内で`view.Share`を呼びます。`view.Share`は値を持つリクエストのコピーを返すので、そのコピーを`next`に渡します。そのリクエスト中にレンダされるビューだけが共有値を受け取ります。
 
 ```go
 package teams
@@ -202,18 +202,18 @@ func ShareCurrent(r *web.Request, next web.Next) *web.Response {
 }
 ```
 
-Add `ShareCurrent` to the `web` middleware group in `bootstrap/app.go` with `m.Web.Append(web.MiddlewareFunc(teams.ShareCurrent))`. Every view the request renders, including your layout, may then read the team with `shared`, which returns nothing when the request didn't share that name:
+`ShareCurrent`を`bootstrap/app.go`の`web`ミドルウェアグループに`m.Web.Append(web.MiddlewareFunc(teams.ShareCurrent))`で追加します。これで、そのリクエストがレンダするすべてのビュー（レイアウトを含む）が`shared`でチームを読めるようになります。これは、そのリクエストがその名前を共有していない場合には何も返しません。
 
 ```html
 {{with shared "team"}}<span>{{.Name}}</span>{{end}}
 ```
 
-When two middleware share a value under the same name, views receive the value from the middleware closer to the handler. You don't need to share the logged-in user, because `{{user}}` returns it in any view, or nothing for a guest.
+2つのミドルウェアが同じ名前で値を共有する場合、ビューはハンドラに近い方のミドルウェアの値を受け取ります。ログイン中のユーザーは共有する必要はありません。`{{user}}`がどのビューでもそれを返し、ゲストの場合は何も返さないからです。
 
 <a name="passing-markup"></a>
-### Passing markup
+### マークアップの渡し
 
-Because views escape every string they output, raw HTML built in your handler would appear as literal text. When you want to render trusted HTML markup (like a post body converted from Markdown), pass it to the view as a `template.HTML`. Here, `renderMarkdown` is your own function that converts Markdown with the library you choose:
+ビューは出力するすべての文字列をエスケープするため、ハンドラで構築した生のHTMLは文字どおりのテキストとして表示されます。信頼できるHTMLマークアップ（Markdownから変換した投稿本文など）をレンダしたい場合は、`template.HTML`としてビューに渡します。ここで`renderMarkdown`は、選択したライブラリでMarkdownを変換する独自の関数です。
 
 ```go
 package posts
@@ -242,15 +242,15 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-The view then outputs `{{.Body}}` as markup.
+するとビューは`{{.Body}}`をマークアップとして出力します。
 
 > [!WARNING]
-> Never convert untrusted user input to `template.HTML` without escaping or sanitizing it first. Unescaped HTML is rendered as written and can allow cross-site scripting (XSS) attacks.
+> 信頼できないユーザー入力を、まずエスケープまたはサニタイズせずに`template.HTML`へ変換しないでください。エスケープされていないHTMLは書かれたとおりにレンダされ、クロスサイトスクリプティング（XSS）攻撃を許す可能性があります。
 
 <a name="rendering-fragments"></a>
-## Rendering fragments
+## フラグメントのレンダ
 
-Sometimes a request only needs one section of a page, like a form that [htmx](https://htmx.org) swaps in place after a submission. Instead of duplicating markup in a second view, render a single named block from the existing view. For example, this view defines its form as a `form` block:
+リクエストがページの一部のセクションだけを必要とすることがあります。たとえば、送信後に[htmx](https://htmx.org)がその場で差し替えるフォームなどです。2つ目のビューでマークアップを重複させる代わりに、既存のビューから名前付きブロックを1つレンダします。たとえば、このビューはフォームを`form`ブロックとして定義しています。
 
 ```html
 <!-- resources/views/posts/create.html -->
@@ -268,13 +268,13 @@ Sometimes a request only needs one section of a page, like a form that [htmx](ht
 {{end}}
 ```
 
-Call `Fragment` on the response to render only the `form` block, without the layout or the rest of the page:
+レスポンスの`Fragment`を呼ぶと、レイアウトやページの残りは含めず、`form`ブロックだけをレンダします。
 
 ```go
 return web.View("posts.create", "").Fragment("form")
 ```
 
-If a single handler serves both full page loads and partial updates, call `Fragment` only when the request asks for a piece of the page. htmx sends an `HX-Request` header with each of its requests:
+1つのハンドラがページ全体の読み込みと部分更新の両方を扱う場合は、リクエストがページの一部を要求したときだけ`Fragment`を呼びます。htmxは自身のリクエストごとに`HX-Request`ヘッダを送信します。
 
 ```go
 res := web.View("posts.create", "")
@@ -285,9 +285,9 @@ if r.Header.Get("HX-Request") != "" {
 return res
 ```
 
-Now a normal visit to `/posts/create` renders the full page, while htmx receives only the `form` block.
+これで`/posts/create`への通常のアクセスはページ全体をレンダし、htmxは`form`ブロックのみを受け取ります。
 
-When a form that htmx swaps in place fails [validation](validation.md), send the form back with its errors instead of redirecting. Catch the validation error with `errors.AsType`, and pass it to the view with `WithErrors`, so the view's `error` and `errors` helpers show it:
+htmxがその場で差し替えるフォームが[バリデーション](validation.md)に失敗した場合は、リダイレクトする代わりにエラー付きでフォームを送り返します。バリデーションエラーは`errors.AsType`で取り出し、`WithErrors`でビューに渡すと、ビューの`error`および`errors`ヘルパがそれを表示します。
 
 ```go
 package posts
@@ -323,25 +323,25 @@ func Store(r *web.Request) *web.Response {
 			WithStatus(http.StatusUnprocessableEntity)
 	}
 
-	// Store the post...
+	// 投稿を保存
 
 	return web.Redirect("/posts")
 }
 ```
 
-Because the handler doesn't redirect, Laravel flashes no old input. Pass what the user typed to the view yourself, as this handler does with `form.Title`, and the view gives it to `old` as the default value. By default, htmx doesn't swap in a `422` response, so [configure it to](https://htmx.org/docs/#response-handling).
+ハンドラがリダイレクトしないため、Laravelは旧入力をフラッシュしません。このハンドラが`form.Title`でしているように、ユーザーが入力した値を自分でビューに渡すと、ビューがそれを`old`のデフォルト値として使います。デフォルトでは、htmxは`422`レスポンスを差し替えないので、[設定してください](https://htmx.org/docs/#response-handling)。
 
 <a name="reloading-and-deploying-views"></a>
-## Reloading and deploying views
+## ビューのリロードとデプロイ
 
-In [debug mode](configuration.md#debug-mode), Laravel reads your views from `resources/views` on disk and reads them again when one changes, so your edits appear without restarting the application. While `npm run dev` runs, saving a view also reloads the page in your browser.
+[デバッグモード](configuration.md#debug-mode)では、Laravelは`resources/views`のビューをディスクから読み込み、変更されると再度読み込むため、編集内容はアプリケーションを再起動しなくても反映されます。`npm run dev`の実行中は、ビューを保存するとブラウザでもページがリロードされます。
 
-Outside debug mode, Laravel uses views compiled into your application's binary. New applications embed the `resources/views` directory in `resources/resources.go` and pass it to Laravel as the `Views` option in `bootstrap/app.go`, so your servers don't need a copy of `resources/views`. Laravel parses every view when the application starts, so a view with a syntax error stops the application with an error that names the file.
+デバッグモード以外では、Laravelはアプリケーションのバイナリにコンパイルされたビューを使います。新しいアプリケーションは`resources/resources.go`で`resources/views`ディレクトリを埋め込み、`bootstrap/app.go`の`Views`オプションとしてLaravelに渡すため、サーバに`resources/views`のコピーは不要です。Laravelはアプリケーションの起動時にすべてのビューを解析するので、構文エラーを含むビューがあると、ファイル名を示すエラーでアプリケーションが停止します。
 
 <a name="views-from-packages"></a>
-## Views from packages
+## パッケージからのビュー
 
-A [package](packages.md) that provides pages or emails ships its own views by embedding them in its module, then registering them under a namespace with `app.Views` in its `Register` method:
+ページやメールを提供する[パッケージ](packages.md)は、独自のビューをモジュールに埋め込んで同梱し、`Register`メソッドの`app.Views`で名前空間に登録します。
 
 ```go
 //go:embed views
@@ -358,18 +358,18 @@ func (q *Quotes) Register(app *laravel.Registrar) error {
 }
 ```
 
-Package views are referenced with a `namespace::` prefix, so `inspire::quote` resolves to the package's `views/quote.html`. Laravel's own [mail components](mail.md#mail-components) live in the `mail` namespace.
+パッケージのビューは`namespace::`接頭辞で参照するため、`inspire::quote`はパッケージの`views/quote.html`に解決されます。Laravel自身の[メールコンポーネント](mail.md#mail-components)は`mail`名前空間にあります。
 
-To override a package's view in your application, place your customized view at `resources/views/vendor/inspire/quote.html`, which Laravel checks before falling back to the package's copy. To start from the package's copy, run `vendor:publish` with the namespace and the view's name, then edit the file it writes:
+アプリケーションでパッケージのビューを上書きするには、カスタマイズしたビューを`resources/views/vendor/inspire/quote.html`に置きます。Laravelはパッケージのコピーにフォールバックする前にこのファイルを確認します。パッケージのコピーから始めるには、名前空間とビュー名を指定して`vendor:publish`を実行し、書き出されたファイルを編集します。
 
 ```shell
 laravel vendor:publish inspire quote
 ```
 
 <a name="testing-views"></a>
-## Testing views
+## ビューのテスト
 
-In your [HTTP tests](testing.md), you may assert which view a response rendered and inspect the data passed to it:
+[HTTPテスト](testing.md)では、レスポンスがレンダしたビューをアサートし、渡されたデータを検査できます。
 
 ```go
 package feature_test
@@ -394,9 +394,9 @@ func TestTheUsersPageListsUsers(t *testing.T) {
 }
 ```
 
-`AssertViewHas`, `AssertViewMissing`, `AssertViewPresent`, and `AssertViewWhere` take a path of struct fields, map keys, and list indexes separated by dots, and inspect the data passed directly to `web.View` (not data [shared](#sharing-data-with-all-views) by a middleware). To assert on the rendered HTML output itself, use `AssertSee`, which matches text whether or not the view escaped it, so `AssertSee("Tom & Jerry")` matches `Tom &amp; Jerry`.
+`AssertViewHas`、`AssertViewMissing`、`AssertViewPresent`、`AssertViewWhere`はドット区切りの構造体フィールド、マップキー、リストインデックスのパスを受け取り、`web.View`に直接渡されたデータ（ミドルウェアが[共有](#sharing-data-with-all-views)したデータではない）を検査します。レンダされたHTML出力自体をアサートするには`AssertSee`を使います。これはビューがエスケープしたかどうかに関係なくテキストと一致するため、`AssertSee("Tom & Jerry")`は`Tom &amp; Jerry`に一致します。
 
-To check the whole page at once, pass `AssertRenders` the view's name and the data you expect. Laravel renders that view with the response's request and session and compares the HTML, showing where the two differ:
+ページ全体を一度に確認するには、ビュー名と期待するデータを`AssertRenders`に渡します。Laravelはそのビューをレスポンスのリクエストとセッションでレンダし、HTMLを比較して、差分の場所を表示します。
 
 ```go
 client.Get("/greeting").AssertOK().AssertRenders("greeting", "James")

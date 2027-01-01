@@ -1,29 +1,29 @@
-# Request Lifecycle
+# リクエストライフサイクル
 
-- [Introduction](#introduction)
-- [Starting up](#starting-up)
-    - [Creating the application](#creating-the-application)
-    - [Running a command](#running-a-command)
-- [Handling a request](#handling-a-request)
-    - [The kernel](#the-kernel)
-    - [Global middleware and routing](#global-middleware-and-routing)
-    - [The route](#the-route)
-    - [Sending the response](#sending-the-response)
-- [Shutting down](#shutting-down)
-- [Where your startup code goes](#where-your-startup-code-goes)
+- [イントロダクション](#introduction)
+- [起動](#starting-up)
+    - [アプリケーションの作成](#creating-the-application)
+    - [コマンドの実行](#running-a-command)
+- [リクエストの処理](#handling-a-request)
+    - [カーネル](#the-kernel)
+    - [グローバルミドルウェアとルーティング](#global-middleware-and-routing)
+    - [ルート](#the-route)
+    - [レスポンスの送信](#sending-the-response)
+- [シャットダウン](#shutting-down)
+- [スタートアップコードを置く場所](#where-your-startup-code-goes)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-You feel more confident with a tool when you understand how it works. This guide gives you a high-level tour of a Laravel application: how it starts, what happens to a request on its way to your handler, and how the response gets back to the browser. Along the way, you'll see where to build services, add middleware, and handle errors. If some of the terms are new, don't worry. Each one links to the guide that covers it, and a rough picture of the whole is enough to start.
+ツールの仕組みを理解すると、そのツールを自信を持って使えるようになります。このガイドでは、Laravelアプリケーションを高レベルで一通り案内します：どのように起動するのか、リクエストがハンドラに届くまでに何が起きるのか、そしてレスポンスがどのようにブラウザへ戻るのかを説明します。その過程で、サービスを構築する場所、ミドルウェアを追加する場所、エラーを処理する場所も確認できます。聞き慣れない用語があっても心配はいりません。各用語はそれを解説するガイドへリンクしており、全体をざっと把握するだけで始められます。
 
 <a name="starting-up"></a>
-## Starting up
+## 起動
 
 <a name="creating-the-application"></a>
-### Creating the application
+### アプリケーションの作成
 
-You describe your application in `bootstrap/app.go`, where the `Options` function returns a `laravel.Options` value. The options list your routes, middleware, migrations, commands, and other settings, but nothing runs yet. The `main` function in `main.go` passes them to `laravel.Run`:
+アプリケーションは`bootstrap/app.go`で記述します。その中で`Options`関数が`laravel.Options`の値を返します。オプションにはルート、ミドルウェア、マイグレーション、コマンド、その他の設定を並べますが、まだ何も実行されません。`main.go`の`main`関数がそれらを`laravel.Run`へ渡します。
 
 ```go
 func main() {
@@ -31,71 +31,71 @@ func main() {
 }
 ```
 
-Before it builds your application, `laravel.Run` copies variables from your `.env` file into the process's environment. That way, a library that calls `os.Getenv` can read them as soon as `services.New` runs.
+アプリケーションを構築する前に、`laravel.Run`は`.env`ファイルの変数をプロセスの環境へコピーします。これにより、`os.Getenv`を呼び出すライブラリは`services.New`が実行されるとすぐにそれらを読み取れます。
 
-Your tests build the same application from the same options, through the `tests.New` function in `tests/tests.go`.
+テストでは、`tests/tests.go`の`tests.New`関数を通じて、同じオプションから同じアプリケーションを構築します。
 
-Whether your application is serving requests or running a test, Laravel puts it together in this order:
+アプリケーションがリクエストを処理している場合でもテストを実行している場合でも、Laravelは次の順序でアプリケーションを組み立てます。
 
-1. **Configuration.** Laravel finds your application's root directory, reads your [configuration](configuration.md) from the environment and your `.env` file, and runs your [`Configure`](configuration.md#changing-laravels-configuration) function, if you have one, for settings an environment variable can't hold well, such as a second database.
-2. **Packages register.** Each of your [packages](packages.md) sees your final configuration and adds its routes, middleware, views, migrations, and commands.
-3. **Your application registers.** If you provide a `Register` function in `bootstrap/app.go`, Laravel calls it after your packages so you can add custom stores, mailers, queue connections, or OAuth providers using `app.Env()`. Laravel then builds its [default middleware](middleware.md#laravels-default-middleware), lets your packages change the lists, and passes them to your `Middleware` function, so your changes come last. Your route files in `routes/` run after your packages' routes. Laravel also prepares the [database](database.md), cache, sessions, and queue that your configuration describes, though it doesn't connect to the database until the first query.
-4. **Laravel checks the result.** A mistake such as an invalid environment variable or two routes that answer the same request stops the application. Laravel lists every problem at once, and `laravel.Run` prints them and exits before your application accepts a single request.
+1. **設定。** Laravelはアプリケーションのルートディレクトリを見つけ、環境と`.env`ファイルから[設定](configuration.md)を読み込み、2つ目のデータベースのように環境変数ではうまく扱えない設定のために、[`Configure`](configuration.md#changing-laravels-configuration)関数があればそれを実行します。
+2. **パッケージの登録。** 各[パッケージ](packages.md)が最終的な設定を読み取り、ルート、ミドルウェア、ビュー、マイグレーション、コマンドを追加します。
+3. **アプリケーションの登録。** `bootstrap/app.go`に`Register`関数を用意すると、Laravelはパッケージの後にそれを呼び出すので、`app.Env()`を使ってカスタムのストア、メーラ、キュー接続、OAuthプロバイダを追加できます。次にLaravelは[デフォルトミドルウェア](middleware.md#laravels-default-middleware)を構築し、パッケージにそのリストを修正させ、それを`Middleware`関数へ渡すので、あなたの変更が最後に来ます。`routes/`のルートファイルはパッケージのルートの後に実行されます。Laravelはまた、設定が記述する[データベース](database.md)、キャッシュ、セッション、キューを準備しますが、最初のクエリまでデータベースには接続しません。
+4. **Laravelによる結果の確認。** 無効な環境変数や、同じリクエストに応答する2つのルートなどの誤りがあると、アプリケーションは停止します。Laravelはすべての問題を一度に列挙し、`laravel.Run`はそれらを出力して、アプリケーションが1つのリクエストも受け付ける前に終了します。
 
-Finally, Laravel calls `services.New`, which builds your application's own [services](services.md), such as the clients for the APIs it calls. It builds them once, and every request, job, and command shares them from then on.
+最後に、Laravelは`services.New`を呼び出します。これはアプリケーション自身の[サービス](services.md)（呼び出すAPIのクライアントなど）を構築します。サービスは一度だけ構築され、それ以降はすべてのリクエスト、ジョブ、コマンドがそれらを共有します。
 
-Laravel keeps none of the application's state in global variables. Instead, it puts the application in the [context](context.md) of each request, job, and command it runs. That's why each of your tests may build an application of its own, with its own routes, sessions, and configuration, and run in parallel with the others.
+Laravelはアプリケーションの状態をグローバル変数に一切保持しません。代わりに、実行する各リクエスト、ジョブ、コマンドの[コンテキスト](context.md)にアプリケーションを入れます。そのため、各テストは独自のルート、セッション、設定を持つ独自のアプリケーションを構築でき、他のテストと並行して実行できます。
 
 <a name="running-a-command"></a>
-### Running a command
+### コマンドの実行
 
-Once the application is built, `laravel.Run` makes your application's logger the default `slog` logger and reads the command name from the command line.
+アプリケーションが構築されると、`laravel.Run`はアプリケーションのロガーをデフォルトの`slog`ロガーにし、コマンドラインからコマンド名を読み取ります。
 
-With no command name, `laravel.Run` runs `serve`, which serves your application on `127.0.0.1:8000` by default. When you name a [console command](console.md), such as `laravel route:list` or one your application defines, `laravel.Run` runs that command instead, with the same configuration, database, and services.
+コマンド名がなければ、`laravel.Run`は`serve`を実行し、デフォルトでは`127.0.0.1:8000`でアプリケーションを提供します。`laravel route:list`やアプリケーションが定義する[コンソールコマンド](console.md)を指定すると、`laravel.Run`は同じ設定、データベース、サービスを使って代わりにそのコマンドを実行します。
 
 <a name="handling-a-request"></a>
-## Handling a request
+## リクエストの処理
 
 <a name="the-kernel"></a>
-### The kernel
+### カーネル
 
-Every request first enters Laravel's HTTP kernel. Go's HTTP server calls your application with a standard `*http.Request`, and the kernel wraps it in a [`web.Request`](requests.md). The kernel reads the visitor's address and scheme from the `X-Forwarded-*` headers only when the request came through a [trusted proxy](middleware.md#trusting-proxies). It gives the request a [request ID](logging.md#request-ids) for your logs, and drops a trailing slash from the path, so `/users/` reaches the route for `/users`. It also puts the application in the request's [context](context.md#where-each-context-comes-from), so the code you pass `r` to reaches your configuration, database, and services.
+すべてのリクエストはまずLaravelのHTTPカーネルに入ります。GoのHTTPサーバは標準の`*http.Request`でアプリケーションを呼び出し、カーネルはそれを[`web.Request`](requests.md)でラップします。カーネルは、リクエストが[信頼できるプロキシ](middleware.md#trusting-proxies)を通ってきた場合にだけ、訪問者のアドレスとスキームを`X-Forwarded-*`ヘッダから読み取ります。リクエストにはログ用の[リクエストID](logging.md#request-ids)を付与し、パスから末尾のスラッシュを取り除くので、`/users/`は`/users`のルートに届きます。また、アプリケーションをリクエストの[コンテキスト](context.md#where-each-context-comes-from)に入れるので、`r`を渡すコードは設定、データベース、サービスに到達できます。
 
-If your application has a [health route](routing.md#the-health-route), such as `/up`, the kernel answers it at this point, before any middleware runs.
+アプリケーションに`/up`のような[ヘルスルート](routing.md#the-health-route)がある場合、カーネルはこの時点で、ミドルウェアが実行される前にそれに応答します。
 
 <a name="global-middleware-and-routing"></a>
-### Global middleware and routing
+### グローバルミドルウェアとルーティング
 
-Next, the request passes through the global [middleware](middleware.md), which run on every request. They add security headers, reject hosts your application doesn't serve, answer CORS requests, and trim the strings in form input. They run before routing, so [method spoofing](routing.md#form-method-spoofing) can turn an HTML form's `POST` into the `PUT` or `DELETE` your route expects.
+次に、リクエストはすべてのリクエストで実行されるグローバル[ミドルウェア](middleware.md)を通過します。これらはセキュリティヘッダを追加し、アプリケーションが提供しないホストを拒否し、CORSリクエストに応答し、フォーム入力の文字列をトリムします。ルーティングの前に実行されるため、[メソッドスプーフィング](routing.md#form-method-spoofing)によってHTMLフォームの`POST`を、ルートが期待する`PUT`や`DELETE`に変換できます。
 
-Then the router finds the route that matches the request. If routes match the path but none of them accepts the request's method, the response is a `405`. If no route matches at all, Laravel serves the matching file from `public/`. If no file matches either, your [fallback route](routing.md#fallback-routes) handles the request, or the response is a `404`.
+次に、ルータがリクエストに一致するルートを見つけます。パスに一致するルートがあっても、そのどれもがリクエストのメソッドを受け付けない場合、レスポンスは`405`です。一致するルートがまったくない場合、Laravelは`public/`から一致するファイルを提供します。一致するファイルもない場合は、[フォールバックルート](routing.md#fallback-routes)がリクエストを処理するか、`404`のレスポンスになります。
 
 <a name="the-route"></a>
-### The route
+### ルート
 
-Once Laravel has the route, the route's [timeout](routing.md#timeouts) starts, and the request runs through the route's middleware, then its handler:
+Laravelがルートを見つけると、ルートの[タイムアウト](routing.md#timeouts)が始まり、リクエストはルートのミドルウェアを通り、次にそのハンドラを通ります。
 
-1. **The route file's middleware group.** Routes in `routes/web.go` run the middleware in the `web` [middleware group](middleware.md#laravels-default-middleware), which decrypt cookies, start the session, and check the CSRF token. Your application also adds session authentication and the Inertia middleware to the `web` group in `bootstrap/app.go`. Routes in `routes/api.go` run the `api` middleware group instead.
-2. **The route's own middleware.** These are the [middleware you assign](middleware.md#assigning-middleware-to-routes) to the route or to a route group that contains it, such as `auth.Authenticate`.
-3. **The handler.** Laravel reads the request's body first, so a body that's malformed or [too large](routing.md#request-limits) fails before your code sees it. Then your [handler](handlers.md) does your application's work and returns a `*web.Response`.
+1. **ルートファイルのミドルウェアグループ。** `routes/web.go`のルートは`web`[ミドルウェアグループ](middleware.md#laravels-default-middleware)のミドルウェアを実行します。これらはクッキーを復号し、セッションを開始し、CSRFトークンを検証します。アプリケーションはさらに、セッション認証とInertiaミドルウェアを`bootstrap/app.go`の`web`グループに追加します。`routes/api.go`のルートは代わりに`api`ミドルウェアグループを実行します。
+2. **ルート自身のミドルウェア。** ルートや、それを含むルートグループに[割り当てたミドルウェア](middleware.md#assigning-middleware-to-routes)で、`auth.Authenticate`などです。
+3. **ハンドラ。** Laravelは最初にリクエストのボディを読み取るので、壊れていたり[大きすぎたり](routing.md#request-limits)するボディは、あなたのコードが見る前に失敗します。次に[ハンドラ](handlers.md)がアプリケーションの作業を行い、`*web.Response`を返します。
 
 <a name="sending-the-response"></a>
-### Sending the response
+### レスポンスの送信
 
-The response travels back out through the route's middleware in reverse order, so each one may inspect or change its status, headers, and cookies. When a handler returns `web.Fail(err)` or panics, Laravel [renders the error](errors.md) as a response first. The route's middleware then see an ordinary response, such as a `404` or `500` page, the same as when the handler succeeds.
+レスポンスは逆順でルートのミドルウェアを通って外へ戻るので、各ミドルウェアはそのステータス、ヘッダ、クッキーを検査したり変更したりできます。ハンドラが`web.Fail(err)`を返すかパニックを起こすと、Laravelはまずエラーをレスポンスとして[レンダ](errors.md)します。するとルートのミドルウェアは、ハンドラが成功したときと同じように、`404`や`500`ページなどの通常のレスポンスを受け取ります。
 
-If a middleware fails or panics instead, Laravel turns that into an error response too. One failing request never takes down the server.
+代わりにミドルウェアが失敗したりパニックを起こしたりした場合も、Laravelはそれをエラーレスポンスに変換します。失敗した1つのリクエストがサーバを停止させることはありません。
 
-Once the outermost middleware returns, the kernel runs any registered [`laravel.OnFinish`](context.md#finish-callbacks) callbacks and writes the response. The session has been saved by then, so a [streamed response](responses.md#streamed-responses) or a file starts sending only after that. Finally, the kernel runs the functions the handler registered with [`r.AfterResponse`](context.md#running-work-after-the-response), and logs the request with its status and duration.
+最も外側のミドルウェアが戻ると、カーネルは登録された[`laravel.OnFinish`](context.md#finish-callbacks)コールバックを実行し、レスポンスを書き込みます。この時点でセッションは保存済みなので、[ストリームレスポンス](responses.md#streamed-responses)やファイルはそれ以降に送信を開始します。最後に、カーネルはハンドラが[`r.AfterResponse`](context.md#running-work-after-the-response)で登録した関数を実行し、リクエストをそのステータスと所要時間とともにログに記録します。
 
 <a name="shutting-down"></a>
-## Shutting down
+## シャットダウン
 
-When the server receives `SIGTERM`, or you press Ctrl+C, it stops accepting new connections, closes open [event streams](responses.md#event-streams), and waits up to `SERVER_SHUTDOWN_TIMEOUT` (20 seconds by default) for requests, [ticks](tasks.md#ticks), and [background work](context.md#background-work) to finish before running ticks marked `RunOnShutdown`. To learn more, check out the deployment guide's section on [stopping gracefully](deployment.md#stopping-gracefully).
+サーバが`SIGTERM`を受け取るか、Ctrl+Cを押すと、新しい接続の受け付けを停止し、開いている[イベントストリーム](responses.md#event-streams)を閉じ、リクエスト、[ティック](tasks.md#ticks)、[バックグラウンド処理](context.md#background-work)が完了するまで最大`SERVER_SHUTDOWN_TIMEOUT`（デフォルトでは20秒）待ってから、`RunOnShutdown`が指定されたティックを実行します。詳しくは、デプロイガイドの[グレースフルな停止](deployment.md#stopping-gracefully)のセクションを参照してください。
 
 <a name="where-your-startup-code-goes"></a>
-## Where your startup code goes
+## スタートアップコードを置く場所
 
-Packages take part in each step above through their `Register` method, which adds their routes, middleware, services, and commands, and can [check their setup](packages.md#checks-at-startup) when the application starts. Your application doesn't need a package of its own, because the options in `bootstrap/app.go` have the same hooks, such as `Configure`, `Register`, `Middleware`, and `Services`, and Laravel always applies them after every package. Put your application's own startup code there.
+パッケージは上記の各ステップに、その`Register`メソッドを通じて参加します。このメソッドはルート、ミドルウェア、サービス、コマンドを追加し、アプリケーションが起動するときに[セットアップを確認](packages.md#checks-at-startup)できます。アプリケーションは独自のパッケージを持つ必要はありません。`bootstrap/app.go`のオプションに`Configure`、`Register`、`Middleware`、`Services`など同じフックがあり、Laravelはそれらを常にすべてのパッケージの後に適用するからです。アプリケーション自身のスタートアップコードはそこに置いてください。
 
-If you write a Laravel package that you want to publish and share with the community, you'll implement `Register` to read the package's settings from the environment, add its routes, middleware, and commands, and do anything else your application would do in `bootstrap/app.go`. The [package development guide](packages.md) shows you how.
+公開してコミュニティと共有したいLaravelパッケージを書く場合は、`Register`を実装して、環境からパッケージの設定を読み、ルート、ミドルウェア、コマンドを追加し、アプリケーションが`bootstrap/app.go`で行うその他のことをすべて行います。[パッケージ開発ガイド](packages.md)でその方法を説明しています。

@@ -1,38 +1,38 @@
-# Dates and Time
+# 日付と時刻
 
-- [Introduction](#introduction)
-- [The current time](#the-current-time)
-    - [Timezones](#timezones)
-- [Formatting dates](#formatting-dates)
-    - [Dates in views](#dates-in-views)
-- [Date arithmetic](#date-arithmetic)
-    - [Comparing dates](#comparing-dates)
-    - [The time between dates](#the-time-between-dates)
-- [Calendar dates](#calendar-dates)
-- [Lengths of time](#lengths-of-time)
-- [Parsing dates](#parsing-dates)
-- [Storing dates](#storing-dates)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [現在の時刻](#the-current-time)
+    - [タイムゾーン](#timezones)
+- [日付のフォーマット](#formatting-dates)
+    - [ビューでの日付](#dates-in-views)
+- [日付の計算](#date-arithmetic)
+    - [日付の比較](#comparing-dates)
+    - [日付間の時間](#the-time-between-dates)
+- [カレンダーの日付](#calendar-dates)
+- [時間の長さ](#lengths-of-time)
+- [日付のパース](#parsing-dates)
+- [日付の保存](#storing-dates)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Web applications constantly work with dates and timestamps, from displaying when a post was published to expiring invitations and trials. Dates in Laravel are the standard library's `time` values, so they work with every Go library you already use, and you don't need a separate dependency.
+Webアプリケーションは、投稿が公開された日時の表示から招待やトライアルの期限切れまで、常に日付とタイムスタンプを扱います。Laravelの日付は標準ライブラリの`time`値なので、すでに使っているあらゆるGoライブラリと連携でき、別途依存を追加する必要はありません。
 
-Most application code works with three types:
+ほとんどのアプリケーションコードは3つの型を扱います。
 
-| Type | Use it for |
+| 型 | 用途 |
 | --- | --- |
-| `time.Time` | A moment paired with a location, used for formatting, comparisons, and storage (`date.Now` returns one). |
-| `time.Duration` | A length of time, like a cache entry's lifetime or a job's delay. |
-| `date.Date` | A [calendar date](#calendar-dates) without a time of day, like an invoice's due date. |
+| `time.Time` | ロケーションと対になった時点。フォーマット、比較、保存に使います（`date.Now`はこれを返します）。 |
+| `time.Duration` | 期間。キャッシュエントリの有効期間やジョブの遅延などに使います。 |
+| `date.Date` | 時刻を持たない[カレンダーの日付](#calendar-dates)。請求書の支払期限などに使います。 |
 
-The `date` package adds what the standard library leaves out: the current time on a clock your tests can move, checks like `date.IsPast` and `date.IsToday`, month arithmetic that stops at the end of a short month, and relative times like "3 minutes ago".
+`date`パッケージは、標準ライブラリにない機能を追加します。テストで進められるクロックから取得する現在時刻、`date.IsPast`や`date.IsToday`のような判定、短い月の終わりで止まる月の計算、そして"3 minutes ago"のような相対時刻です。
 
 <a name="the-current-time"></a>
-## The current time
+## 現在の時刻
 
-`date.Now` returns the current time as a `time.Time`. It reads the application's clock from the context you pass, which in a handler is `r`, and in a command or a job is its `ctx`:
+`date.Now`は現在時刻を`time.Time`として返します。渡したコンテキストからアプリケーションのクロックを読み取ります。ハンドラでは`r`、コマンドやジョブではその`ctx`です。
 
 ```go
 import "go.laravel.com/date"
@@ -44,12 +44,12 @@ now.Month()   // October
 now.Weekday() // Monday
 ```
 
-Always read the time with `date.Now`, not the standard library's `time.Now`, so your [tests](#testing) can move the clock. For today's date without a time, call `date.Today`, which returns a [`date.Date`](#calendar-dates) in the server's location, usually UTC. For today's date in a user's location, call `date.TodayIn(r, chicago)` instead.
+時刻は常に`date.Now`で読み取ってください。標準ライブラリの`time.Now`ではなく、[テスト](#testing)でクロックを進められるようにするためです。時刻を持たない今日の日付が必要な場合は、`date.Today`を呼びます。これはサーバのロケーション（通常はUTC）の[`date.Date`](#calendar-dates)を返します。ユーザーのロケーションでの今日の日付が必要な場合は、代わりに`date.TodayIn(r, chicago)`を呼びます。
 
 <a name="timezones"></a>
-### Timezones
+### タイムゾーン
 
-Laravel has no application-wide timezone setting. `date.Now` returns the time in the server's location, which is usually UTC. Keep your dates in UTC while you calculate and store them, and convert them with the time's `In` method when you show a user their local time:
+Laravelにはアプリケーション全体のタイムゾーン設定がありません。`date.Now`はサーバのロケーション（通常はUTC）の時刻を返します。日付は計算や保存の間はUTCのままにし、ユーザーのローカル時刻を表示するときは、時刻の`In`メソッドで変換してください。
 
 ```go
 chicago, err := time.LoadLocation("America/Chicago")
@@ -60,12 +60,12 @@ if err != nil {
 local := post.CreatedAt.In(chicago)
 ```
 
-Laravel includes the IANA time zone database in your application's binary, so names like `America/Chicago` load even on a server or container that doesn't have one installed.
+LaravelはIANAタイムゾーンデータベースをアプリケーションのバイナリに含めているため、`America/Chicago`のような名前は、それがインストールされていないサーバやコンテナでも読み込まれます。
 
 <a name="formatting-dates"></a>
-## Formatting dates
+## 日付のフォーマット
 
-To show a date, call its `Format` method with a layout. A layout is the date January 2, 2006 at 3:04:05 PM, written the way you'd like your date to look:
+日付を表示するには、レイアウトを指定して`Format`メソッドを呼びます。レイアウトとは、表示したい形式で書かれた、2006年1月2日午後3時04分05秒の日付のことです。
 
 ```go
 now := date.Now(r)
@@ -76,12 +76,12 @@ now.Format("Monday, 3:04 PM") // Monday, 2:30 PM
 now.Format(time.DateOnly)     // 2026-10-05
 ```
 
-The `time` package's documentation lists every [layout element](https://pkg.go.dev/time#pkg-constants) and the predefined layouts, including `time.DateOnly` and `time.RFC3339`. A time formats in its own location, so convert it with `In` first to show a user's local time.
+`time`パッケージのドキュメントには、[すべてのレイアウト要素](https://pkg.go.dev/time#pkg-constants)と、`time.DateOnly`や`time.RFC3339`を含む定義済みレイアウトが記載されています。時刻は自身のロケーションでフォーマットされるため、ユーザーのローカル時刻を表示するには、まず`In`で変換してください。
 
 <a name="dates-in-views"></a>
-### Dates in views
+### ビューでの日付
 
-In [templates](templates.md), the `date` function formats a time with the same layouts, and the `forHumans` function describes it relative to now, as [`date.ForHumans`](#the-time-between-dates) does in Go code. Without a layout, `date` renders times like `October 5, 2026`. Times display in their own location unless you give a location's name after the layout:
+[テンプレート](templates.md)では、`date`関数が同じレイアウトで時刻をフォーマットし、`forHumans`関数が現在との相対時刻を記述します。これはGoコードの[`date.ForHumans`](#the-time-between-dates)と同じです。レイアウトを指定しない場合、`date`は`October 5, 2026`のように時刻をレンダします。レイアウトの後にロケーション名を指定しない限り、時刻は自身のロケーションで表示されます。
 
 ```html
 {{/* October 5, 2026 */}}
@@ -93,27 +93,27 @@ In [templates](templates.md), the `date` function formats a time with the same l
 ```
 
 <a name="date-arithmetic"></a>
-## Date arithmetic
+## 日付の計算
 
-To find the time two hours from now, call the time's `Add` method with a `time.Duration`. For days, call `AddDate` instead, so adding a day across a daylight saving change keeps the same time of day. Each returns a new time and leaves the original as it was:
+2時間後の時刻を求めるには、`time.Duration`を指定して時刻の`Add`メソッドを呼びます。日数の場合は、夏時間の切り替わりをまたいで1日を加えても同じ時刻が保たれるよう、代わりに`AddDate`を呼びます。どちらも新しい時刻を返し、元の時刻はそのままにします。
 
 ```go
 now := date.Now(r)
 
 now.Add(2*time.Hour + 30*time.Minute)
 now.Add(-15 * time.Minute)
-now.AddDate(0, 0, 7)  // A week from now
-now.AddDate(0, 0, -3) // Three days ago
+now.AddDate(0, 0, 7)  // 1週間後
+now.AddDate(0, 0, -3) // 3日前
 ```
 
-For months and years, use `date.AddMonths` and `date.AddYears`. When the new month is too short for the day, they stop at its last day, so a monthly subscription that started on January 31 renews on February 28. `AddDate` would overflow into March instead:
+月と年には、`date.AddMonths`と`date.AddYears`を使います。新しい月がその日に足りない場合、それらは月の最終日で止まるため、1月31日に始まった月額サブスクリプションは2月28日に更新されます。`AddDate`は代わりに3月へあふれてしまいます。
 
 ```go
 renewsAt := date.AddMonths(subscription.StartedAt, 1)
 anniversary := date.AddYears(user.CreatedAt, 1)
 ```
 
-To move a time to the start or end of a period (for example, to count the orders placed today), use these functions. Each keeps the time's location, and the time's `Truncate` method rounds it down to a unit:
+時刻を期間の開始または終了へ移動するには（たとえば、今日の注文を数える場合）、これらの関数を使います。どれも時刻のロケーションを保ち、時刻の`Truncate`メソッドは時刻を指定した単位へ切り捨てます。
 
 ```go
 date.StartOfDay(now)      // October 5, 00:00:00
@@ -125,9 +125,9 @@ now.Truncate(time.Minute) // October 5, 14:30:00
 ```
 
 <a name="comparing-dates"></a>
-### Comparing dates
+### 日付の比較
 
-To check whether a date has passed, use `date.IsPast`, or `date.IsFuture` for one that hasn't come yet. Both compare with `date.Now`, so they take the context. This handler sends users to the billing page once their 30-day trial is over:
+日付が過ぎたかどうかを確認するには`date.IsPast`を、まだ来ていない日付には`date.IsFuture`を使います。どちらも`date.Now`と比較するため、コンテキストを受け取ります。このハンドラは、30日間のトライアルが終了するとユーザーを請求ページへ送ります。
 
 ```go
 func Show(r *web.Request) *web.Response {
@@ -140,35 +140,35 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-The other checks are `date.IsToday`, `date.IsTomorrow`, `date.IsYesterday`, `date.IsWeekend`, and `date.IsWeekday`. They use the time's own location. Just after midnight UTC, it's still yesterday in Chicago, so convert the time before you ask about a user's day:
+その他の判定には、`date.IsToday`、`date.IsTomorrow`、`date.IsYesterday`、`date.IsWeekend`、`date.IsWeekday`があります。これらは時刻自身のロケーションを使います。UTCの深夜直後はシカゴではまだ昨日なので、ユーザーの日付について判定する前に時刻を変換してください。
 
 ```go
 date.IsToday(r, user.CreatedAt.In(chicago))
 ```
 
-To compare two times, use their `Before`, `After`, and `Equal` methods, or `date.IsSameDay` and `date.IsBetween` (`date.IsBetween` includes both ends). Compare times with `Equal` rather than `==`, which also compares their locations:
+2つの時刻を比較するには、それらの`Before`、`After`、`Equal`メソッド、または`date.IsSameDay`と`date.IsBetween`（`date.IsBetween`は両端を含む）を使います。時刻の比較には`Equal`を使ってください。`==`はロケーションも比較するためです。
 
 ```go
 startsAt := date.Now(r)
 endsAt := startsAt.AddDate(0, 0, 7)
 
 if invoice.PaidAt.Before(invoice.DueAt) {
-	// Paid before the due date...
+	// 期限前に支払われた
 }
 
 if date.IsSameDay(event.StartsAt, event.EndsAt) {
-	// Single-day event...
+	// 1日だけのイベント
 }
 
 if date.IsBetween(date.Now(r), startsAt, endsAt) {
-	// Promotion is currently active...
+	// プロモーションは現在有効
 }
 ```
 
 <a name="the-time-between-dates"></a>
-### The time between dates
+### 日付間の時間
 
-To show how many days a trial has left, count the whole days until it ends with `date.DiffInDays`, or the whole months with `date.DiffInMonths`. The result is negative when the second time is earlier. Both follow the calendar rather than counting hours, so a 23-hour day across a daylight saving change still counts as one day:
+トライアルの残り日数を表示するには、終了までの日数を`date.DiffInDays`で、月数を`date.DiffInMonths`で数えます。2番目の時刻が前の場合は、結果は負になります。どちらも時間数を数えるのではなくカレンダーに従うため、夏時間の切り替わりをまたぐ23時間の日も1日と数えます。
 
 ```go
 trialEndsAt := user.CreatedAt.AddDate(0, 0, 30)
@@ -176,7 +176,7 @@ trialEndsAt := user.CreatedAt.AddDate(0, 0, 30)
 daysLeft := date.DiffInDays(date.Now(r), trialEndsAt)
 ```
 
-For hours, minutes, and seconds, subtract the times with `Sub`, which returns a `time.Duration`:
+時間、分、秒には、`Sub`で時刻を減算します。これは`time.Duration`を返します。
 
 ```go
 elapsed := finishedAt.Sub(startedAt)
@@ -185,29 +185,29 @@ elapsed.Hours()   // 2.5
 elapsed.Minutes() // 150
 ```
 
-`date.ForHumans` formats a time as a human-readable relative string, in its largest whole unit:
+`date.ForHumans`は、時刻を人間が読める相対文字列に、最も大きい整数単位でフォーマットします。
 
 ```go
 date.ForHumans(r, user.CreatedAt)                   // 3 minutes ago
 date.ForHumans(r, user.CreatedAt.AddDate(0, 0, 30)) // in 4 weeks
 ```
 
-In a table or activity feed, use `date.CompactForHumans` to shorten the unit while keeping `ago` or `in`:
+表やアクティビティフィードでは、`date.CompactForHumans`を使って、`ago`や`in`を残したまま単位を短縮します。
 
 ```go
 date.CompactForHumans(r, user.CreatedAt) // 3m ago
 ```
 
-To describe a length of time instead, like how long an outage lasted, pass a `time.Duration` to `date.DurationForHumans`:
+代わりに期間を記述するには（たとえば障害がどれだけ続いたか）、`time.Duration`を`date.DurationForHumans`に渡します。
 
 ```go
 date.DurationForHumans(incident.ResolvedAt.Sub(incident.StartedAt)) // 4 minutes
 ```
 
 <a name="calendar-dates"></a>
-## Calendar dates
+## カレンダーの日付
 
-Sometimes you need a day on the calendar with no time of day, such as an invoice's due date or a user's birthday. A `time.Time` would give the date a time and a location, and converting it to a user's location could move November 20 to the evening of November 19. Use a `date.Date` instead, which holds only a year, a month, and a day:
+請求書の支払期限やユーザーの誕生日のように、時刻を持たないカレンダー上の日付が必要になることがあります。`time.Time`は日付に時刻とロケーションを持たせるため、ユーザーのロケーションへ変換すると11月20日が11月19日の夜になる可能性があります。代わりに`date.Date`を使ってください。これは年、月、日だけを保持します。
 
 ```go
 type Invoice struct {
@@ -217,7 +217,7 @@ type Invoice struct {
 }
 ```
 
-To ask whether an invoice is overdue for a user, compare its date with today's date in the user's location. Compare dates with `==`, `Before`, and `After`, and count the days between them with `DaysUntil`, which is negative when the other date is earlier:
+ユーザーに対して請求書が期限切れかどうかを調べるには、その日付をユーザーのロケーションでの今日の日付と比較します。日付の比較には`==`、`Before`、`After`を使い、日付間の日数は`DaysUntil`で数えます。もう一方の日付が前の場合は負になります。
 
 ```go
 today := date.TodayIn(r, chicago)
@@ -227,7 +227,7 @@ dueToday := invoice.DueOn == today
 daysLeft := today.DaysUntil(invoice.DueOn)
 ```
 
-To move a date, call its `AddDays`, `AddMonths`, or `AddYears` method. `AddMonths` stops at the end of a short month, as `date.AddMonths` does for a time. To show a date, call `Format` with a layout, `String` for `2026-11-20`, or `ForHumans` for a string like `in 3 days`:
+日付を移動するには、その`AddDays`、`AddMonths`、`AddYears`メソッドを呼びます。`AddMonths`は、`date.AddMonths`が時刻に対して行うのと同様に、短い月の終わりで止まります。日付を表示するには、レイアウトを指定して`Format`を、`2026-11-20`の形式なら`String`を、`in 3 days`のような文字列なら`ForHumans`を呼びます。
 
 ```go
 invoice.DueOn.AddDays(-3)               // 2026-11-17
@@ -235,12 +235,12 @@ invoice.DueOn.Format("January 2, 2006") // November 20, 2026
 invoice.DueOn.ForHumans(r)              // in 3 days
 ```
 
-To get the date of a time, call `date.Of(t.In(chicago))`, which takes the date in the time's own location. To go the other way, for example to query the orders placed on a day, `invoice.DueOn.In(chicago)` returns midnight at the start of the date in Chicago.
+時刻の日付を取得するには、`date.Of(t.In(chicago))`を呼びます。これは時刻自身のロケーションでの日付を取得します。逆方向、たとえばある日に注文された注文をクエリする場合は、`invoice.DueOn.In(chicago)`がシカゴでのその日付の開始時点である深夜0時を返します。
 
 <a name="lengths-of-time"></a>
-## Lengths of time
+## 時間の長さ
 
-Whenever a Laravel function accepts a length of time, such as a cache entry's lifetime or a job's delay, pass a `time.Duration` like `10 * time.Minute`. For example, this handler caches the user count for ten minutes:
+Laravelの関数がキャッシュエントリの有効期間やジョブの遅延などの期間を受け付けるときは、`10 * time.Minute`のような`time.Duration`を渡します。たとえば、このハンドラはユーザー数を10分間キャッシュします。
 
 ```go
 import (
@@ -258,9 +258,9 @@ if err != nil {
 err = cache.Put(r, "users:count", count, 10*time.Minute)
 ```
 
-Job delays and temporary signed URLs also accept an explicit target time through their `Until` forms, including `queue.DelayUntil` and `urls.TemporarySignedRouteUntil`.
+ジョブの遅延や一時署名付きURLは、`queue.DelayUntil`や`urls.TemporarySignedRouteUntil`など、`Until`形式の関数を通じて明示的な対象時刻も受け付けます。
 
-Configuration holds lengths of time as `time.Duration` values too, like your session lifetime, which most applications set in minutes with `SESSION_LIFETIME`. To set one in code, change its field in your options' `Configure` function in `bootstrap/app.go`:
+設定も期間を`time.Duration`値として保持しており、たとえばセッションの有効期間は、ほとんどのアプリケーションが`SESSION_LIFETIME`で分単位に設定します。コードで設定するには、`bootstrap/app.go`のオプションの`Configure`関数でそのフィールドを変更します。
 
 ```go
 func Options() laravel.Options {
@@ -268,17 +268,17 @@ func Options() laravel.Options {
 		Configure: func(cfg *config.Config, env *config.Env) {
 			cfg.Session.Lifetime = 2 * time.Hour
 		},
-		// ...
+		// …
 	}
 }
 ```
 
-To learn more, check out the configuration guide's section on [changing Laravel's configuration](configuration.md#changing-laravels-configuration).
+詳しくは、設定ガイドの[Laravelの設定を変更する](configuration.md#changing-laravels-configuration)セクションを参照してください。
 
 <a name="parsing-dates"></a>
-## Parsing dates
+## 日付のパース
 
-When dates arrive as text from a form, an API, or a file, parse them with `time.Parse` and a layout. For a time written without a UTC offset, use `time.ParseInLocation` with the location the text was written in. For a calendar date, use `date.Parse`:
+フォーム、API、またはファイルから日付がテキストとして届く場合は、レイアウトを指定して`time.Parse`でパースします。UTCオフセットなしで書かれた時刻には、そのテキストが書かれたロケーションを指定して`time.ParseInLocation`を使います。カレンダーの日付には`date.Parse`を使います。
 
 ```go
 publishedAt, err := time.Parse(time.RFC3339, "2026-10-05T19:30:00Z")
@@ -286,18 +286,18 @@ meetingAt, err := time.ParseInLocation("01/02/2006 3:04 PM", "10/05/2026 2:30 PM
 dueOn, err := date.Parse("2026-10-05")
 ```
 
-To build a time from its calendar parts (for example, a meeting scheduled for 2:30 PM in Chicago), use `time.Date`:
+カレンダーの要素から時刻を組み立てるには（たとえば、シカゴの午後2時30分に予定された会議）、`time.Date`を使います。
 
 ```go
 meeting := time.Date(2026, time.October, 5, 14, 30, 0, 0, chicago)
 ```
 
-Request input [binds](requests.md#retrieving-input) directly into these types: a `time.Time` field reads a timestamp with a UTC offset (`2026-10-05T19:30:00Z`), and a `date.Date` field reads a calendar date (`2026-10-05`). In a validated form, the [date rules](validation.md#dates-and-times) check a field's text: `Date` for a calendar date, `DateTime` for a timestamp, and `DateFormat` for text in a layout of your own, which you then parse with `time.ParseInLocation`.
+リクエストの入力はこれらの型へ直接[バインド](requests.md#retrieving-input)されます。`time.Time`フィールドはUTCオフセット付きのタイムスタンプ（`2026-10-05T19:30:00Z`）を読み取り、`date.Date`フィールドはカレンダーの日付（`2026-10-05`）を読み取ります。バリデーションされたフォームでは、[日付ルール](validation.md#dates-and-times)がフィールドのテキストを検証します。カレンダーの日付には`Date`、タイムスタンプには`DateTime`、独自のレイアウトのテキストには`DateFormat`を使い、そのテキストは後で`time.ParseInLocation`でパースします。
 
 <a name="storing-dates"></a>
-## Storing dates
+## 日付の保存
 
-Store moments like a post's `created_at` as `time.Time`, and convert them to a user's location when you show them. A `time.Time` field maps to the columns created by [`Timestamps()`](schema.md#column-types) and `SoftDeletes()`, in UTC, and a `date.Date` field maps to `date` columns. A column that may be NULL (like `published_at`) is a pointer, which reads NULL as `nil`:
+投稿の`created_at`のような時点は`time.Time`として保存し、表示するときにユーザーのロケーションへ変換します。`time.Time`フィールドは、[`Timestamps()`](schema.md#column-types)と`SoftDeletes()`が作成するUTCのカラムに対応し、`date.Date`フィールドは`date`カラムに対応します。NULLになりうるカラム（`published_at`など）はポインタで、NULLを`nil`として読み取ります。
 
 ```go
 type Post struct {
@@ -312,14 +312,14 @@ recent, err := model.Query[models.Post]().
 	Get(r)
 ```
 
-By default, Laravel stores times with microsecond precision and truncates outgoing times to that precision before writing them to the database. You may change this with `DB_TIME_PRECISION`. To learn more, check out the database guide's section on [time precision](database.md#time-precision).
+デフォルトでは、Laravelは時刻をマイクロ秒精度で保存し、送信する時刻をデータベースへ書き込む前にその精度へ切り捨てます。これは`DB_TIME_PRECISION`で変更できます。詳しくは、データベースガイドの[時間精度](database.md#time-precision)セクションを参照してください。
 
-A `time.Time` encodes to JSON as RFC 3339 text (for example, `"2026-10-05T19:30:00Z"`), so it round-trips through JSON and [Inertia](inertia.md) props. To learn how each database stores dates and times, check out the database guide's section on [dates, times, and decimals](database.md#dates-times-and-decimals).
+`time.Time`はRFC 3339テキスト（たとえば`"2026-10-05T19:30:00Z"`）としてJSONにエンコードされるため、JSONや[Inertia](inertia.md)のpropsを往復できます。各データベースが日付と時刻をどのように保存するかについては、データベースガイドの[日付、時刻、小数](database.md#dates-times-and-decimals)セクションを確認してください。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-To test code that depends on the time, such as the trial in [Comparing dates](#comparing-dates), move the application's clock forward with the test client's `Travel` method instead of waiting:
+時刻に依存するコード、たとえば[日付の比較](#comparing-dates)のトライアルをテストするには、待つ代わりにテストクライアントの`Travel`メソッドでアプリケーションのクロックを進めます。
 
 ```go
 package feature_test
@@ -342,4 +342,4 @@ func TestTheDashboardRedirectsToBillingAfterTheTrial(t *testing.T) {
 }
 ```
 
-For the other clock methods, such as `TravelTo` and `Freeze`, and details on how the time stands still after it travels, check out the testing guide's section on [time travel](testing.md#time-travel).
+`TravelTo`や`Freeze`などのほかのクロックメソッドや、タイムトラベル後に時刻が止まる仕組みの詳細については、テストガイドの[タイムトラベル](testing.md#time-travel)セクションを確認してください。

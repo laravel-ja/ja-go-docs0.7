@@ -1,28 +1,28 @@
-# Concurrency and Tasks
+# 並行性とタスク
 
-- [Introduction](#introduction)
-- [Running work concurrently](#running-work-concurrently)
-    - [Taking the first result](#taking-the-first-result)
-    - [Limiting how many run at once](#limiting-how-many-run-at-once)
-- [Time limits and pauses](#time-limits-and-pauses)
-- [Background work](#background-work)
-- [Starting a task](#starting-a-task)
-- [Tasks in a transaction](#tasks-in-a-transaction)
-- [Ticks](#ticks)
-    - [Choosing where ticks run](#choosing-where-ticks-run)
-    - [Testing ticks](#testing-ticks)
+- [イントロダクション](#introduction)
+- [処理を並行して実行する](#running-work-concurrently)
+    - [最初の結果を取得する](#taking-the-first-result)
+    - [同時に実行する数を制限する](#limiting-how-many-run-at-once)
+- [時間制限と一時停止](#time-limits-and-pauses)
+- [バックグラウンド処理](#background-work)
+- [タスクを開始する](#starting-a-task)
+- [トランザクション内のタスク](#tasks-in-a-transaction)
+- [ティック](#ticks)
+    - [ティックを実行する場所を選ぶ](#choosing-where-ticks-run)
+    - [ティックのテスト](#testing-ticks)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Requests often need several independent pieces of data, such as the number of users and the number of orders for a dashboard. If you load them concurrently, the response is only as slow as the slowest query, rather than the sum of them all. Other work, like telling a webhook that an order shipped, doesn't need to hold up the response at all.
+リクエストでは、ダッシュボードのためにユーザー数と注文数の両方など、複数の独立したデータが必要になることがよくあります。これらを並行して読み込めば、レスポンスはすべての合計ではなく、最も遅いクエリの分だけ遅くなります。注文が発送されたことをWebhookに伝えるような他の作業は、レスポンスをまったく遅らせる必要がありません。
 
-The `task` package runs work concurrently, gives work a time limit, and starts work in a goroutine whose result you collect later. Prefer it to a bare `go` statement. Each function you pass receives a context that carries the caller's application, logged-in user, and trace, so queries, the cache, the HTTP client, and logging work in it as they do in your handler. A panic in the function comes back to you as an error that responds with a `500`, where a panic in a goroutine of your own ends the whole process.
+`task`パッケージは、処理を並行して実行し、処理に時間制限を与え、結果を後で受け取るゴルーチンで処理を開始します。裸の`go`文よりこれを使うべきです。渡した各関数は、呼び出し元のアプリケーション、ログイン済みユーザー、トレースを運ぶコンテキストを受け取るので、その中のクエリ、キャッシュ、HTTPクライアント、ログはハンドラ内と同じように動作します。関数内のパニックは`500`で応答するエラーとして返ってきますが、自分で作ったゴルーチン内のパニックはプロセス全体を終了させます。
 
 <a name="running-work-concurrently"></a>
-## Running work concurrently
+## 処理を並行して実行する
 
-To run several functions at once and wait for all of them, pass them to `task.Run`. Each function writes its own result, and `Run` returns once every function has returned, so the handler may read the results after it. For example, this dashboard handler counts users and orders concurrently:
+複数の関数を同時に実行し、すべてを待つには、それらを`task.Run`に渡します。各関数は自分の結果を書き込み、`Run`はすべての関数が返ったときに返るので、ハンドラはその後で結果を読めます。たとえば、このダッシュボードのハンドラはユーザーと注文を並行して数えます。
 
 ```go
 package dashboard
@@ -56,9 +56,9 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-Pass each function's `ctx` to its work, not `r`. When one function fails, `Run` returns that function's error, and the other functions' contexts end with it as the cause, so a query or HTTP request still in flight stops early rather than doing work nobody will read.
+各関数の`ctx`をその作業に渡し、`r`は渡さないでください。1つの関数が失敗すると、`Run`はその関数のエラーを返し、他の関数のコンテキストはそれを原因として終了するので、実行中のクエリやHTTPリクエストは、誰も読まない作業をする代わりに早く停止します。
 
-When you have two functions that each return a value, `task.Both` runs them concurrently and returns both values without declaring outer variables:
+値を返す2つの関数がある場合は、`task.Both`がそれらを並行して実行し、外部の変数を宣言せずに両方の値を返します。
 
 ```go
 users, orders, err := task.Both(r,
@@ -67,7 +67,7 @@ users, orders, err := task.Both(r,
 )
 ```
 
-When the set of tasks is decided dynamically (in a loop or behind conditionals, for example), create a group with `task.NewGroup`, start each function with `g.Go`, and wait for all of them with `g.Wait`:
+タスクの集合が動的に決まる場合（たとえばループ内や条件分岐の背後）は、`task.NewGroup`でグループを作り、`g.Go`で各関数を開始し、`g.Wait`ですべてを待ちます。
 
 ```go
 g := task.NewGroup(r)
@@ -81,9 +81,9 @@ if err := g.Wait(); err != nil {
 ```
 
 <a name="taking-the-first-result"></a>
-### Taking the first result
+### 最初の結果を取得する
 
-Sometimes two services can answer the same question, and you only need whichever answers first. To race several functions and continue as soon as one finishes, pass them to `task.First`, which returns the result of the first function to return. For example, this handler queries two exchange-rate providers and responds with whichever answers first:
+同じ問いに答えられるサービスが2つあり、最初に答えた方だけが必要なことがあります。複数の関数を競わせ、1つが終わったらすぐに続行するには、それらを`task.First`に渡します。これは最初に返った関数の結果を返します。たとえば、このハンドラは2つの為替レートプロバイダに問い合わせ、最初に答えた方で応答します。
 
 ```go
 package rates
@@ -113,12 +113,12 @@ func Latest(r *web.Request) *web.Response {
 }
 ```
 
-The first function to return wins, even when it returns an error. Once one function wins, `First` ends the other functions' contexts and returns without waiting for them, so their requests are canceled and their results are dropped. Queries and HTTP requests stop when their context ends, but a function of your own should check its `ctx` too, so it doesn't keep running after it has lost.
+最初に返った関数が勝ち、それはエラーを返した場合でも同じです。1つの関数が勝つと、`First`は他の関数のコンテキストを終了させ、それらを待たずに返るので、そのリクエストはキャンセルされ、結果は破棄されます。クエリとHTTPリクエストはコンテキストが終了したときに停止しますが、自分で書いた関数も`ctx`を確認し、負けた後に走り続けないようにすべきです。
 
 <a name="limiting-how-many-run-at-once"></a>
-### Limiting how many run at once
+### 同時に実行する数を制限する
 
-Sometimes you have a list of things to fetch, like the profile of each organization a user belongs to, and the API you call limits how many requests you may send at once. `task.Map` calls a function for each item, with at most the number of calls you give it running at the same time, and returns the results in the order of the items. For example, this handler fetches each organization's profile, five at a time:
+ユーザーが所属する各組織のプロフィールのように、取得する対象の一覧があり、呼び出すAPIが同時に送れるリクエスト数を制限していることがあります。`task.Map`は各項目に対して関数を呼び出し、渡した数までを同時に実行し、項目の順序で結果を返します。たとえば、このハンドラは各組織のプロフィールを5件ずつ取得します。
 
 ```go
 package organizations
@@ -159,9 +159,9 @@ func Index(r *web.Request) *web.Response {
 }
 ```
 
-`responses[0]` is the response for `laravel`, whichever request finished first. When one call fails, `Map` returns that call's error, starts no more calls, and ends the context of the calls still running, as `task.Run` does.
+`responses[0]`は`laravel`のレスポンスで、どのリクエストが先に終わっても変わりません。1つの呼び出しが失敗すると、`Map`はその呼び出しのエラーを返し、それ以上呼び出しを開始せず、実行中の呼び出しのコンテキストを`task.Run`と同じように終了させます。
 
-When you don't need a result from each call, use `task.Each` instead. For example, you may send a welcome [mailable](mail.md) to a list of email addresses, sending up to five messages at a time:
+各呼び出しの結果が必要ない場合は、代わりに`task.Each`を使用します。たとえば、メールアドレスの一覧にウェルカム[Mailable](mail.md)を送り、一度に最大5通送る場合です。
 
 ```go
 err := task.Each(r, emails, 5, func(ctx context.Context, email string) error {
@@ -170,9 +170,9 @@ err := task.Each(r, emails, 5, func(ctx context.Context, email string) error {
 ```
 
 <a name="time-limits-and-pauses"></a>
-## Time limits and pauses
+## 時間制限と一時停止
 
-An outgoing request waits as long as the remote service takes, which can tie up your handler if the service hangs. To enforce a deadline, pass a limit and a function to `task.Timeout`. The function's context ends at the limit, and `Timeout` returns the function's result, or a `*task.TimeoutError` when the limit passes first:
+送信するリクエストはリモートサービスがかかるだけ待つので、サービスがハングするとハンドラが詰まる可能性があります。期限を強制するには、上限値と関数を`task.Timeout`に渡します。関数のコンテキストは上限値で終了し、`Timeout`は関数の結果を返すか、上限が先に過ぎた場合は`*task.TimeoutError`を返します。
 
 ```go
 package rates
@@ -198,7 +198,7 @@ func Latest(r *web.Request) *web.Response {
 }
 ```
 
-`Timeout` returns as soon as the limit passes, even if the function ignores its context, and a handler that fails with a `*task.TimeoutError` responds with a `504 Gateway Timeout`. When the work has a fallback, check for the error with `errors.AsType` and use the fallback instead (like the rates you last stored in the [cache](cache.md)):
+`Timeout`は、関数がコンテキストを無視しても、上限が過ぎるとすぐに返り、`*task.TimeoutError`で失敗するハンドラは`504 Gateway Timeout`で応答します。その処理にフォールバックがある場合は、`errors.AsType`でエラーを確認し、代わりにフォールバックを使ってください（[キャッシュ](cache.md)に最後に保存したレートなど）。
 
 ```go
 func Latest(r *web.Request) *web.Response {
@@ -221,7 +221,7 @@ func Latest(r *web.Request) *web.Response {
 }
 ```
 
-To pause (for instance, between calls to a rate-limited API), use `task.Sleep`. Unlike `time.Sleep`, it returns early with an error when its context ends, like when the visitor leaves or the server shuts down, so a long pause doesn't keep work running that nobody needs:
+一時停止するには（たとえば、レート制限のあるAPIへの呼び出しの合間）、`task.Sleep`を使用します。`time.Sleep`と違い、コンテキストが終了するとエラーで早く返ります（たとえば訪問者が離れたりサーバがシャットダウンしたとき）。そのため、長い一時停止が誰も必要としない処理を走らせ続けることはありません。
 
 ```go
 if err := task.Sleep(ctx, 500*time.Millisecond); err != nil {
@@ -230,9 +230,9 @@ if err := task.Sleep(ctx, 500*time.Millisecond); err != nil {
 ```
 
 <a name="background-work"></a>
-## Background work
+## バックグラウンド処理
 
-When the user doesn't need to wait for some work to finish, start it with `r.Background`. The work starts right away in a goroutine of its own while your handler returns its response. For example, this handler marks an order as shipped and tells a webhook in the background:
+ユーザーが処理の完了を待つ必要がない場合は、`r.Background`で開始します。処理は独自のゴルーチンですぐに始まり、ハンドラはレスポンスを返します。たとえば、このハンドラは注文を発送済みにして、バックグラウンドでWebhookに通知します。
 
 ```go
 package orders
@@ -250,7 +250,7 @@ func Ship(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Mark the order as shipped...
+	// 注文を発送済みにする
 
 	r.Background(func(ctx context.Context) error {
 		_, err := httpclient.JSON(map[string]int64{"order_id": id}).
@@ -264,17 +264,17 @@ func Ship(r *web.Request) *web.Response {
 }
 ```
 
-The work's context carries the application, but not the request's cancellation or transaction, so the work carries on once the response has been sent. Read what the work needs from the request before you start it (like the order's ID above), since the request's body and uploads are gone once the handler returns. Laravel [reports](errors.md#reporting-errors) the work's error or panic as it reports a handler's. Inside a transaction, the work starts once the transaction commits, so a webhook never hears about an order that was rolled back.
+処理のコンテキストはアプリケーションを運びますが、リクエストのキャンセルやトランザクションは運ばないので、レスポンスが送られた後も処理は続きます。リクエストのボディとアップロードはハンドラが返った時点で失われるので、処理が必要とするもの（上の注文のIDなど）は開始する前にリクエストから読み取ってください。Laravelは、ハンドラのエラーやパニックを報告するのと同じように、処理のエラーやパニックを[報告](errors.md#reporting-errors)します。トランザクション内では、処理はトランザクションがコミットした後に始まるので、Webhookがロールバックされた注文について知ることは決してありません。
 
-During a graceful shutdown, the server waits for background work in progress, up to `SERVER_SHUTDOWN_TIMEOUT`. Commands and jobs start background work by passing their `ctx` to `laravel.Background`, and a command waits for its background work before the process exits. To learn more, check out the console guide's section on [background work](console.md#background-work).
+グレースフルシャットダウン中、サーバは実行中のバックグラウンド処理を最大`SERVER_SHUTDOWN_TIMEOUT`まで待ちます。コマンドとジョブは、`ctx`を`laravel.Background`に渡してバックグラウンド処理を開始し、コマンドはプロセスが終了する前にそのバックグラウンド処理を待ちます。詳しくは、コンソールガイドの[バックグラウンド処理](console.md#background-work)の節を確認してください。
 
 > [!WARNING]
-> Background work isn't a replacement for a [queue](queues.md). Nothing retries it when it fails, and a crash loses the work that hasn't finished. For work that must succeed, such as charging a card or sending a receipt, dispatch a queued job instead.
+> バックグラウンド処理は[キュー](queues.md)の代わりにはなりません。失敗してもリトライするものはなく、クラッシュすると終わっていない処理は失われます。カードの請求や領収書の送信など、必ず成功しなければならない処理には、代わりにキューに入ったジョブをディスパッチしてください。
 
 <a name="starting-a-task"></a>
-## Starting a task
+## タスクを開始する
 
-Sometimes you want to start some work, do something else in the meantime, and collect the work's result later in the same handler. `task.Go` starts a function in a goroutine of its own and returns a `*task.Task` at once, and the task's `Wait` method waits for the function and returns its result. A method value like `db.Table("orders").Count` is already a function of a context, so you may pass it directly:
+処理を開始し、その間に別のことをして、同じハンドラ内で後から処理の結果を受け取りたいことがあります。`task.Go`は関数を独自のゴルーチンで開始し、すぐに`*task.Task`を返します。タスクの`Wait`メソッドは関数を待ち、その結果を返します。`db.Table("orders").Count`のようなメソッド値はすでにコンテキストを取る関数なので、直接渡せます。
 
 ```go
 package dashboard
@@ -302,24 +302,24 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-`Wait` returns the function's error, or a panic in it as an error. Laravel doesn't report a task's error on its own, so return it from your handler or [report](errors.md#reporting-errors) it yourself.
+`Wait`は関数のエラーを、あるいはその中のパニックをエラーとして返します。Laravelはタスクのエラーを自分からは報告しないので、ハンドラから返すか、自分で[報告](errors.md#reporting-errors)してください。
 
-The function's context ends when the request does. If you never call `Wait`, the function still runs, but the server doesn't wait for it when it shuts down. For work that a graceful shutdown should wait for, use [background work](#background-work).
+関数のコンテキストはリクエストが終わるときに終了します。`Wait`を呼ばなくても関数は実行されますが、サーバはシャットダウン時にそれを待ちません。グレースフルシャットダウンが待つべき処理には、[バックグラウンド処理](#background-work)を使用してください。
 
 <a name="tasks-in-a-transaction"></a>
-## Tasks in a transaction
+## トランザクション内のタスク
 
-Inside a transaction (inside `db.Transaction`, or in a test that uses [`RefreshDatabase`](testing.md#refreshing-the-database)), the functions you pass to the `task` package still run at the same time, and their queries run in the transaction. A transaction runs one query at a time, so the functions' queries take turns on its connection, while their other work, like HTTP requests, runs at once. This means a handler that loads its data with `task.Run` works the same in your tests as it does in production. To run goroutines of your own inside a transaction, check out the database guide's section on [concurrent work in a transaction](database.md#concurrent-work-in-a-transaction).
+トランザクション内（`db.Transaction`内、または[`RefreshDatabase`](testing.md#refreshing-the-database)を使うテスト内）でも、`task`パッケージに渡した関数は同時に実行され、そのクエリはトランザクション内で実行されます。トランザクションは一度に1つのクエリを実行するので、関数のクエリはその接続上で順番に実行されますが、HTTPリクエストのような他の処理は同時に実行されます。つまり、`task.Run`でデータを読み込むハンドラは、本番環境と同じようにテストでも動作します。トランザクション内で独自のゴルーチンを実行するには、データベースガイドの[トランザクションでの並行処理](database.md#concurrent-work-in-a-transaction)の節を確認してください。
 
 <a name="ticks"></a>
-## Ticks
+## ティック
 
-Sometimes each process of your application keeps state in memory, such as view counts that you buffer and flush every few seconds, rather than writing to the database on every request. A tick runs a function at an interval inside each running server process and each [queue worker](queues.md#running-the-worker). List your ticks in `Options.Ticks` in `bootstrap/app.go`:
+アプリケーションの各プロセスが、リクエストごとにデータベースへ書き込むのではなく、メモリに状態を保持することがあります（たとえば、数秒ごとにバッファしてフラッシュする閲覧数など）。ティックは、実行中の各サーバプロセスと各[キューワーカ](queues.md#running-the-worker)の中で、一定の間隔で関数を実行します。ティックは`Options.Ticks`を`bootstrap/app.go`で列挙します。
 
 ```go
 func Options() laravel.Options {
 	return laravel.Options{
-		// ...
+		// …
 		Ticks: []laravel.Tick{
 			{
 				Name:          "flush-view-counts",
@@ -337,27 +337,27 @@ func flushViewCounts(ctx context.Context) error {
 }
 ```
 
-Here `ViewCounts` stands for a service of your own that buffers the counts in memory. A tick's `Run` function receives a context that carries the application, so your services, configuration, queries, and logging work in it as they do in a handler. Laravel [reports](errors.md#reporting-errors) a tick's error or panic, as it reports a handler's, and the next tick runs as usual. A [package](packages.md) adds ticks with `app.Ticks` in its `Register` method.
+ここで`ViewCounts`は、カウントをメモリにバッファする独自のサービスを表します。ティックの`Run`関数はアプリケーションを運ぶコンテキストを受け取るので、その中のサービス、設定、クエリ、ログはハンドラ内と同じように動作します。Laravelはハンドラのエラーやパニックを報告するのと同じように、ティックのエラーやパニックを[報告](errors.md#reporting-errors)し、次のティックはいつもどおり実行されます。[パッケージ](packages.md)は`app.Ticks`でティックを追加します（`Register`メソッド内で）。
 
-The interval counts from when the previous tick finishes, so ticks never overlap. You may configure a tick with these fields:
+間隔は前のティックが終わったときから数えるので、ティックは決して重なりません。ティックは次のフィールドで設定できます。
 
-| Field | Effect |
+| フィールド | 効果 |
 | --- | --- |
-| `Name` | Names the tick in its log lines and in [tests](#testing-ticks). Every tick needs a name of its own. |
-| `Immediately` | Runs the first tick as soon as the process starts, rather than one interval later. |
-| `Jitter` | Waits up to this much longer or shorter than the interval, at random, so processes started together don't tick in lockstep. It must be shorter than `Every`. |
-| `RunOnShutdown` | Runs the tick one final time when the process stops, after the requests, jobs, and background work in progress finish, so what they buffered isn't lost. |
-| `When` | Runs the tick only in the [hosts](#choosing-where-ticks-run) for which the function returns `true`. |
+| `Name` | ログ行と[テスト](#testing-ticks)でティックに名前を付ける。各ティックは独自の名前が必要。 |
+| `Immediately` | 最初のティックを、1間隔後ではなく、プロセスが開始するとすぐに実行する。 |
+| `Jitter` | 間隔より最大でこの分だけ長くまたは短く、ランダムに待つ。これにより、一緒に開始されたプロセスが足並みを揃えてティックすることがなくなる。`Every`より短くする必要がある。 |
+| `RunOnShutdown` | プロセスが停止するときに、実行中のリクエスト、ジョブ、バックグラウンド処理が終わった後、最後にもう一度ティックを実行する。これにより、それらがバッファしたものが失われない。 |
+| `When` | 関数が`true`を返す[ホスト](#choosing-where-ticks-run)でのみティックを実行する。 |
 
-Ticks run in `serve`, in every [queue worker](queues.md#running-the-worker) (`queue:work`), and in [long-running console commands](console.md#long-running-commands) that implement `WithTicks() bool`. Other commands, the scheduler, and tests don't run them on their own.
+ティックは`serve`、すべての[キューワーカ](queues.md#running-the-worker)（`queue:work`）、および`WithTicks() bool`を実装する[長時間実行コンソールコマンド](console.md#long-running-commands)で実行されます。他のコマンド、スケジューラ、テストは、自分ではティックを実行しません。
 
 > [!NOTE]
-> Every matching process runs every tick independently. For work that should run once across all your servers, or at a time of day, use the [scheduler](scheduling.md) instead.
+> 一致する各プロセスは、各ティックを独立に実行します。すべてのサーバにわたって一度だけ実行すべき処理や、特定の時刻に実行すべき処理には、代わりに[スケジューラ](scheduling.md)を使用してください。
 
 <a name="choosing-where-ticks-run"></a>
-### Choosing where ticks run
+### ティックを実行する場所を選ぶ
 
-Some ticks only apply to one kind of process. For example, if only HTTP requests increment your buffered view counts, queue workers have nothing to flush. Set `When` on a tick to inspect the current `laravel.Host` and return `true` when the tick should run (Laravel calls `When` before each tick, so you may also check configuration values):
+ティックの中には、1種類のプロセスにしか当てはまらないものがあります。たとえば、HTTPリクエストだけがバッファした閲覧数を増やすなら、キューワーカにはフラッシュするものがありません。ティックに`When`を設定して現在の`laravel.Host`を調べ、ティックを実行すべきときに`true`を返します（Laravelは各ティックの前に`When`を呼ぶので、設定値も確認できます）。
 
 ```go
 Ticks: []laravel.Tick{
@@ -384,20 +384,20 @@ Ticks: []laravel.Tick{
 }
 ```
 
-`host.IsServer()` matches the HTTP server, `host.IsWorker()` matches `queue:work` (with `host.Connection` and `host.Queues`), and `host.IsCommand()` matches a [long-running command](console.md#long-running-commands) that enables ticks (with `host.Command`).
+`host.IsServer()`はHTTPサーバに、`host.IsWorker()`は`queue:work`に一致し（`host.Connection`と`host.Queues`を伴う）、`host.IsCommand()`はティックを有効にした[長時間実行コマンド](console.md#long-running-commands)に一致します（`host.Command`を伴う）。
 
-You may also inspect the current host anywhere in your application (inside a job or service, for example) by calling `laravel.CurrentHost(ctx)`. It returns `false` in one-off console commands and tests:
+アプリケーションのどこからでも（たとえばジョブやサービス内で）`laravel.CurrentHost(ctx)`を呼んで現在のホストを調べることもできます。単発のコンソールコマンドとテストでは`false`を返します。
 
 ```go
 if host, ok := laravel.CurrentHost(ctx); ok && host.IsWorker() {
-	// Running in a queue worker...
+	// キューワーカで実行中
 }
 ```
 
 <a name="testing-ticks"></a>
-### Testing ticks
+### ティックのテスト
 
-Tests don't run ticks on a timer. To run a tick in a test, call the client's `Tick` method with the tick's name, then assert on what the tick did. With [`RefreshDatabase`](testing.md#refreshing-the-database), the tick's queries run in the client's transaction:
+テストはティックをタイマーで実行しません。テストでティックを実行するには、クライアントの`Tick`メソッドをティックの名前で呼び、次にティックが行ったことをアサートします。[`RefreshDatabase`](testing.md#refreshing-the-database)を使うと、ティックのクエリはクライアントのトランザクション内で実行されます。
 
 ```go
 func TestFlushingSavesViewCounts(t *testing.T) {
@@ -407,6 +407,6 @@ func TestFlushingSavesViewCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Assert on what the tick saved...
+	// ティックが保存したことをアサートする
 }
 ```

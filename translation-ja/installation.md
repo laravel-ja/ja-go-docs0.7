@@ -1,144 +1,144 @@
-# Installation
+# インストール
 
-- [Meet Laravel](#meet-laravel)
-- [Creating an application](#creating-an-application)
-    - [Installing the Laravel CLI](#installing-the-laravel-cli)
-    - [Creating your application](#creating-your-application)
-    - [Databases and migrations](#databases-and-migrations)
-    - [Running the application](#running-the-application)
-- [Running in production](#running-in-production)
-    - [Health checks](#health-checks)
-- [Deploying to Laravel Cloud](#deploying-to-laravel-cloud)
-- [Next steps](#next-steps)
+- [Laravel について](#meet-laravel)
+- [アプリケーションの作成](#creating-an-application)
+    - [Laravel CLI のインストール](#installing-the-laravel-cli)
+    - [アプリケーションの作成](#creating-your-application)
+    - [データベースとマイグレーション](#databases-and-migrations)
+    - [アプリケーションの実行](#running-the-application)
+- [本番環境での実行](#running-in-production)
+    - [ヘルスチェック](#health-checks)
+- [Laravel Cloud へのデプロイ](#deploying-to-laravel-cloud)
+- [次のステップ](#next-steps)
 
 <a name="meet-laravel"></a>
-## Meet Laravel
+## Laravel について
 
 > [!WARNING]
-> Laravel for Go is currently in beta. Releases before 1.0 may include breaking changes to APIs and configuration.
+> Laravel for Go は現在ベータ版です。1.0 より前のリリースには、API や設定に対するブレイキングチェンジが含まれる場合があります。
 
-Laravel for Go is a full-stack web application framework. It includes the routing, middleware, sessions, database tools, queues, and testing helpers that every web application needs, so you can spend your time on what your application does.
+Laravel for Go はフルスタック Web アプリケーションフレームワークです。すべての Web アプリケーションが必要とするルーティング、ミドルウェア、セッション、データベースツール、キュー、テストヘルパを備えているので、アプリケーションの機能に時間を使えます。
 
-Laravel is built directly on Go's standard `net/http` package. Your application is an `http.Handler`, each request embeds the standard `*http.Request`, and you can use standard [handlers](handlers.md#standard-handlers) and [middleware](middleware.md#standard-middleware) from the rest of the Go ecosystem. On top of `net/http`, Laravel provides the full-stack features you need to build ambitious applications, from authentication and validation to queues, mail, notifications, and broadcasting.
+Laravel は Go の標準 `net/http` パッケージの上に直接構築されています。アプリケーションは `http.Handler` であり、各リクエストは標準の `*http.Request` を埋め込んでおり、Go エコシステムの他の部分にある標準の[ハンドラ](handlers.md#standard-handlers)や[ミドルウェア](middleware.md#standard-middleware)を使えます。`net/http` の上に、Laravel は認証やバリデーションからキュー、メール、通知、ブロードキャストまで、野心的なアプリケーションを構築するために必要なフルスタック機能を提供します。
 
 <a name="creating-an-application"></a>
-## Creating an application
+## アプリケーションの作成
 
-Before you create your first Laravel application, install Go, Node.js, and Git on your machine.
+最初の Laravel アプリケーションを作成する前に、マシンに Go、Node.js、Git をインストールしてください。
 
-Laravel needs Go 1.27 or later. If you don't have Go yet, download the installer for your operating system from the [Go website](https://go.dev/dl/). If you already have Go, run `go version` to check which release you have.
+Laravel には Go 1.27 以降が必要です。Go をまだ持っていない場合は、[Go の Web サイト](https://go.dev/dl/) からお使いのオペレーティングシステム用のインストーラをダウンロードしてください。Go がすでにある場合は、`go version` を実行してどのリリースを持っているか確認してください。
 
-Your application's frontend is built with Node.js. Download the LTS release from the [Node.js website](https://nodejs.org/en/download), which offers graphical installers for macOS and Windows. Most machines already have Git. If yours doesn't, download it from the [Git website](https://git-scm.com/downloads).
+アプリケーションのフロントエンドは Node.js でビルドされます。[Node.js の Web サイト](https://nodejs.org/en/download) から LTS リリースをダウンロードしてください。macOS と Windows 向けのグラフィカルインストーラが用意されています。ほとんどのマシンには Git がすでにインストールされています。ない場合は、[Git の Web サイト](https://git-scm.com/downloads) からダウンロードしてください。
 
 <a name="installing-the-laravel-cli"></a>
-### Installing the Laravel CLI
+### Laravel CLI のインストール
 
-The Laravel CLI creates new applications and runs your application's commands. On macOS and Linux, install it with this command:
+Laravel CLI は新しいアプリケーションを作成し、アプリケーションのコマンドを実行します。macOS と Linux では、次のコマンドでインストールします。
 
 ```shell
 curl -fsSL https://laravel.com/install.sh | sh
 ```
 
-On Windows, run this command in PowerShell instead:
+Windows では、代わりに PowerShell でこのコマンドを実行します。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -c "irm https://laravel.com/install.ps1 | iex"
 ```
 
-The installer puts the `laravel` command in `~/.laravel/bin` and adds that directory to your `PATH`, so open a new terminal before you use it. When a newer version of the CLI comes out, `laravel new` tells you and offers to update it for you.
+インストーラは `laravel` コマンドを `~/.laravel/bin` に置き、そのディレクトリを `PATH` に追加するので、使用する前に新しいターミナルを開いてください。CLI の新しいバージョンがリリースされると、`laravel new` がそれを伝え、更新を提案します。
 
-#### Resolving PATH conflicts
+#### PATH の競合の解決
 
-[Laravel Herd](https://herd.laravel.com) and the older Composer-based Laravel installer also provide a `laravel` command. If you have either installed, open a new terminal and check which binary your shell finds first:
+[Laravel Herd](https://herd.laravel.com) や、Composer ベースの旧 Laravel インストーラも `laravel` コマンドを提供しています。いずれかをインストールしている場合は、新しいターミナルを開き、シェルが最初に見つけるバイナリを確認してください。
 
 ```shell
 laravel --version
 ```
 
-The output should start with `Laravel CLI`. If it prints a different installer's version, another directory appears ahead of `~/.laravel/bin` on your `PATH`. You can inspect every `laravel` binary on your `PATH` by running `which -a laravel` on macOS and Linux, or `Get-Command laravel -All` in PowerShell on Windows.
+出力は `Laravel CLI` で始まるはずです。別のインストーラのバージョンが表示される場合、`PATH` 上で `~/.laravel/bin` より前に別のディレクトリがあります。macOS と Linux では `which -a laravel` を、Windows の PowerShell では `Get-Command laravel -All` を実行すると、`PATH` 上のすべての `laravel` バイナリを確認できます。
 
-To put the new Laravel CLI first on macOS and Linux, move the `PATH` line the installer added to your shell profile (such as `~/.zshrc` or `~/.bashrc`) below any Herd or Composer `PATH` entries. If you installed the older installer with Composer and no longer need it, you may also remove it with `composer global remove laravel/installer`. On Windows, move `%USERPROFILE%\.laravel\bin` above Herd's or Composer's directory in your user `Path` environment variable. Then open a new terminal and run `laravel --version` again to confirm.
+macOS と Linux で新しい Laravel CLI を先頭に置くには、インストーラがシェルプロファイル（`~/.zshrc` や `~/.bashrc` など）に追加した `PATH` 行を、Herd や Composer の `PATH` エントリより下に移動します。旧インストーラを Composer でインストールしていてもう必要ない場合は、`composer global remove laravel/installer` で削除することもできます。Windows では、ユーザーの `Path` 環境変数で `%USERPROFILE%\.laravel\bin` を Herd や Composer のディレクトリより上に移動します。その後、新しいターミナルを開いて `laravel --version` をもう一度実行し、確認してください。
 
 <a name="creating-your-application"></a>
-### Creating your application
+### アプリケーションの作成
 
-Now create your application with `laravel new`. When it asks which language you'd like to use, choose Go. If you'd rather skip the question, such as in a script, pass `--go`:
+次に、`laravel new` でアプリケーションを作成します。使用する言語を尋ねられたら、Go を選択してください。スクリプト内などで質問をスキップしたい場合は、`--go` を渡します。
 
 ```shell
 laravel new example-app
 cd example-app
 ```
 
-The CLI downloads a new application into the `example-app` directory, creates its `.env` file, installs its frontend dependencies, and compiles it, so your first command starts right away. Your new application comes set up with [Inertia](inertia.md), React, TypeScript, Tailwind, and [Vite Plus](https://viteplus.dev/).
+CLI は新しいアプリケーションを `example-app` ディレクトリにダウンロードし、`.env` ファイルを作成し、フロントエンドの依存関係をインストールしてコンパイルするので、最初のコマンドはすぐに起動します。新しいアプリケーションには [Inertia](inertia.md)、React、TypeScript、Tailwind、[Vite Plus](https://viteplus.dev/) が設定済みで含まれます。
 
-The CLI also generates your application's encryption key and sets it as `APP_KEY` in `.env`. This key encrypts your cookies and sessions, so keep it secret. To change it later, follow the [key rotation guide](encryption.md#rotating-your-encryption-key).
+CLI はアプリケーションの暗号化キーも生成し、`.env` の `APP_KEY` として設定します。このキーは Cookie とセッションを暗号化するので、秘密に保ってください。後で変更する場合は、[キーローテーションガイド](encryption.md#rotating-your-encryption-key) に従ってください。
 
-Your `.env` file holds the settings that change between your machine and your servers, such as database URLs and API keys. Since it holds your secrets, don't commit it to source control. To learn more about `.env` and the settings Laravel reads from it, check out the [configuration guide](configuration.md).
+`.env` ファイルには、マシンとサーバの間で変わる設定（データベースの URL や API キーなど）が保存されます。秘密情報が含まれるので、ソース管理にコミットしないでください。`.env` と Laravel がそこから読み取る設定について詳しく知りたい場合は、[設定ガイド](configuration.md) を参照してください。
 
 > [!NOTE]
-> Your application's Go module is always named `app`, whatever you call your project, so imports of your own packages start with `app/`, such as `app/models`.
+> アプリケーションの Go モジュールは、プロジェクトを何と名付けても常に `app` という名前なので、独自パッケージのインポートは `app/` で始まります（例：`app/models`）。
 
 <a name="databases-and-migrations"></a>
-### Databases and migrations
+### データベースとマイグレーション
 
-Your application stores its users, queued jobs, and other data in a database, so set one up before you start the application. New applications default to PostgreSQL, and we recommend developing against the same database you plan to run in production so your queries, migrations, and tests behave the same way. By default, your `.env` file connects to a local PostgreSQL database named `laravel`:
+アプリケーションはユーザー、キューに入ったジョブ、その他のデータをデータベースに保存するので、アプリケーションを起動する前にデータベースを用意してください。新しいアプリケーションはデフォルトで PostgreSQL を使用し、クエリ、マイグレーション、テストが本番と同じように動作するよう、本番で使用する予定のデータベースと同じデータベースで開発することをおすすめします。デフォルトでは、`.env` ファイルは `laravel` という名前のローカル PostgreSQL データベースに接続します。
 
 ```ini
 DATABASE_URL=postgres://postgres@127.0.0.1/laravel
 ```
 
 > [!NOTE]
-> If you don't have PostgreSQL installed locally yet, [DBngin](https://dbngin.com/) (macOS and Windows) and [Postgres.app](https://postgresapp.com/) (macOS) let you start a local PostgreSQL server in a few clicks.
+> PostgreSQL をローカルにまだインストールしていない場合は、[DBngin](https://dbngin.com/)（macOS と Windows）や [Postgres.app](https://postgresapp.com/)（macOS）を使うと、数クリックでローカル PostgreSQL サーバを起動できます。
 
-If your PostgreSQL server uses another user, password, or port, change this URL to match. To learn more about this setting, check out the database guide's section on [configuration](database.md#configuration). Then run your [migrations](migrations.md) from your application's directory to create the `users`, `sessions`, cache, and queue tables:
+PostgreSQL サーバが別のユーザー、パスワード、ポートを使っている場合は、この URL を一致するよう変更してください。この設定について詳しく知りたい場合は、データベースガイドの[設定](database.md#configuration)のセクションを参照してください。次に、アプリケーションのディレクトリで[マイグレーション](migrations.md)を実行し、`users`、`sessions`、キャッシュ、キューのテーブルを作成します。
 
 ```shell
 laravel migrate
 ```
 
-If the database doesn't exist yet, `migrate` offers to create it.
+データベースがまだ存在しない場合、`migrate` が作成を提案します。
 
-You may use SQLite, MySQL, or MariaDB instead. In `bootstrap/app.go`, replace `postgres.Driver` in the `Drivers` list with `sqlite.Driver` or `mysql.Driver`, and import that driver's package, `go.laravel.com/db/sqlite` or `go.laravel.com/db/mysql`, in place of `db/postgres`. Your new application's `go.sum` only lists the PostgreSQL driver's dependencies, so run `go mod tidy` to add the new driver's:
+代わりに SQLite、MySQL、MariaDB を使っても構いません。`bootstrap/app.go` で、`Drivers` リストの `postgres.Driver` を `sqlite.Driver` または `mysql.Driver` に置き換え、`db/postgres` の代わりにそのドライバのパッケージ `go.laravel.com/db/sqlite` または `go.laravel.com/db/mysql` をインポートします。新しいアプリケーションの `go.sum` には PostgreSQL ドライバの依存関係しか含まれていないので、`go mod tidy` を実行して新しいドライバの依存関係を追加します。
 
 ```shell
 go mod tidy
 ```
 
-Then point `.env` at your database:
+次に、`.env` をデータベースに向けます。
 
 ```ini
 DATABASE_URL=sqlite:storage/database.sqlite
 ```
 
-Laravel creates the SQLite file the first time your application connects. Your application's migrations work on every supported database.
+Laravel はアプリケーションが最初に接続したときに SQLite ファイルを作成します。アプリケーションのマイグレーションは、サポートされているすべてのデータベースで動作します。
 
 <a name="running-the-application"></a>
-### Running the application
+### アプリケーションの実行
 
-Next, start your application with `laravel dev`, which starts your application, a [queue worker](queues.md#running-the-worker), and Vite Plus all at once:
+次に、`laravel dev` でアプリケーションを起動します。これはアプリケーション、[キューワーカ](queues.md#running-the-worker)、Vite Plus をまとめて起動します。
 
 ```shell
 laravel dev
 ```
 
-Once the application starts, visit `http://127.0.0.1:8000` in your browser to see its welcome page. When you change a `.go` file or your `.env` file, your application rebuilds and restarts, and the page in your browser refreshes once the server is back.
+アプリケーションが起動したら、ブラウザで `http://127.0.0.1:8000` にアクセスしてウェルカムページを確認してください。`.go` ファイルや `.env` ファイルを変更すると、アプリケーションは再ビルド・再起動し、サーバが復帰するとブラウザのページが更新されます。
 
-While Vite runs, your frontend edits appear in the browser through hot reloading, and the page refreshes when you edit a [view](views.md#reloading-and-deploying-views) in `resources/views/`.
+Vite の実行中は、フロントエンドの編集がホットリロードでブラウザに反映され、`resources/views/` の[ビュー](views.md#reloading-and-deploying-views)を編集するとページが更新されます。
 
-Your application has console commands of its own, such as `route:list`, which [lists your routes](routing.md#listing-your-routes). Run them through `laravel` from your application's directory or any directory inside it. The CLI compiles your application first, and only shows the compiler's output when the build fails:
+アプリケーションには、[ルートを一覧表示する](routing.md#listing-your-routes) `route:list` など、独自のコンソールコマンドがあります。アプリケーションのディレクトリまたはその内側の任意のディレクトリから、`laravel` を通じて実行します。CLI は最初にアプリケーションをコンパイルし、ビルドが失敗したときにのみコンパイラの出力を表示します。
 
 ```shell
 laravel route:list
 ```
 
-To see every command your application has, run `laravel list`.
+アプリケーションが持つすべてのコマンドを確認するには、`laravel list` を実行します。
 
-To check your frontend's formatting, lint rules, and types, run `npm run check`. To apply the fixes it can make, run `npm run check:fix`.
+フロントエンドのフォーマット、リントルール、型をチェックするには、`npm run check` を実行します。修正可能なものを適用するには、`npm run check:fix` を実行します。
 
 <a name="running-in-production"></a>
-## Running in production
+## 本番環境での実行
 
-When you're ready to see how your application runs in production, stop `laravel dev`, build your frontend assets, and build your application into a single binary. Then run the binary:
+アプリケーションが本番環境でどのように動作するか確認する準備ができたら、`laravel dev` を停止し、フロントエンドのアセットをビルドし、アプリケーションを単一のバイナリにビルドします。その後、そのバイナリを実行します。
 
 ```shell
 npm run build
@@ -146,17 +146,17 @@ go build -o app .
 ./app
 ```
 
-If you use Inertia [server-side rendering](inertia.md#server-side-rendering), set `INERTIA_SSR=true` and build with `npm run build:ssr` instead. Then run `node bootstrap/ssr/app.js` alongside your application.
+Inertia の[サーバサイドレンダリング](inertia.md#server-side-rendering)を使用する場合は、`INERTIA_SSR=true` を設定し、代わりに `npm run build:ssr` でビルドします。その後、アプリケーションと並行して `node bootstrap/ssr/app.js` を実行します。
 
-When you're ready to put your application on a server, the [deployment guide](deployment.md) walks you through building, configuring, and running it in production.
+アプリケーションをサーバに配置する準備ができたら、[デプロイガイド](deployment.md) が本番環境でのビルド、設定、実行を案内します。
 
 > [!WARNING]
-> Before you deploy, check that `APP_ENV` is `production` and `APP_DEBUG` is `false`. With debug mode on, a server error's page shows the error's message and a panic's stack trace, for anyone to see.
+> デプロイ前に、`APP_ENV` が `production` であり、`APP_DEBUG` が `false` であることを確認してください。デバッグモードがオンの場合、サーバエラーのページはエラーのメッセージとパニックのスタックトレースを誰にでも見える形で表示します。
 
 <a name="health-checks"></a>
-### Health checks
+### ヘルスチェック
 
-Load balancers and uptime monitors often need a way to tell whether your application is running. Your application answers these health checks at `/up`, which responds with a `200` once your application has started. The route's path is set in `bootstrap/app.go`, where you may change it:
+ロードバランサや稼働監視は、アプリケーションが実行中かどうかを知る方法を必要とすることがよくあります。アプリケーションは `/up` でこれらのヘルスチェックに応答し、アプリケーションの起動後に `200` で応答します。このルートのパスは `bootstrap/app.go` で設定されており、変更できます。
 
 ```go
 Routes: laravel.Routes{
@@ -167,38 +167,38 @@ Routes: laravel.Routes{
 },
 ```
 
-Point your load balancer or monitoring service at this URL. To learn more about how the health route answers, check out the routing guide's section on [the health route](routing.md#the-health-route).
+ロードバランサや監視サービスをこの URL に向けてください。ルーティングガイドの[ヘルスルート](routing.md#the-health-route)のセクションを参照してください。
 
 <a name="deploying-to-laravel-cloud"></a>
-## Deploying to Laravel Cloud
+## Laravel Cloud へのデプロイ
 
-When you're ready to put your Laravel Go application in front of real users, [Laravel Cloud](https://laravel.com/cloud) is the best place to run it. Laravel Cloud is a fully managed deployment platform from the team behind Laravel. It deploys your application each time you push to Git and includes:
+Laravel Go アプリケーションを実際のユーザーに公開する準備ができたら、[Laravel Cloud](https://laravel.com/cloud) が実行に最適な場所です。Laravel Cloud は Laravel チームによるフルマネージドのデプロイプラットフォームです。Git にプッシュするたびにアプリケーションをデプロイし、次を備えています。
 
-- [Autoscaling](https://laravel.com/cloud/docs/compute#autoscaling) that follows your traffic, and [scale-to-zero](https://laravel.com/cloud/docs/compute#scale-to-zero) when your application is idle, so you only pay for what you use
-- [Preview environments](https://laravel.com/cloud/docs/preview-environments) for every pull request
-- Managed [MySQL](https://laravel.com/cloud/docs/resources/databases/laravel-mysql) and [Postgres](https://laravel.com/cloud/docs/resources/databases/postgres) databases, and [Valkey](https://laravel.com/cloud/docs/resources/caches/valkey) caches
-- [Managed queues](https://laravel.com/cloud/docs/queues) whose workers scale with the jobs waiting
-- [Object storage](https://laravel.com/cloud/docs/resources/object-storage) for your application's files
-- Managed [WebSocket servers](https://laravel.com/cloud/docs/resources/websockets)
+- トラフィックに追従する[オートスケーリング](https://laravel.com/cloud/docs/compute#autoscaling)と、アプリケーションがアイドル状態のときの[ゼロへのスケール](https://laravel.com/cloud/docs/compute#scale-to-zero)により、使用した分だけ支払います
+- すべてのプルリクエスト用の[プレビュー環境](https://laravel.com/cloud/docs/preview-environments)
+- マネージド [MySQL](https://laravel.com/cloud/docs/resources/databases/laravel-mysql) と [Postgres](https://laravel.com/cloud/docs/resources/databases/postgres) データベース、および [Valkey](https://laravel.com/cloud/docs/resources/caches/valkey) キャッシュ
+- 待機中のジョブに合わせてワーカがスケールする[マネージドキュー](https://laravel.com/cloud/docs/queues)
+- アプリケーションのファイル用の[オブジェクトストレージ](https://laravel.com/cloud/docs/resources/object-storage)
+- マネージド [WebSocket サーバ](https://laravel.com/cloud/docs/resources/websockets)
 
-To deploy your application, [get started with Laravel Cloud](https://laravel.com/cloud).
+アプリケーションをデプロイするには、[Laravel Cloud を始める](https://laravel.com/cloud) をご覧ください。
 
 <a name="next-steps"></a>
-## Next steps
+## 次のステップ
 
-Now that your application is running, you may be wondering what to learn next. Start with these guides to see how a Laravel application fits together:
+アプリケーションが動くようになったので、次に何を学ぶか気になるかもしれません。Laravel アプリケーションがどのように組み立てられているかを知るには、次のガイドから始めてください。
 
-- [Development](development.md)
-- [Configuration](configuration.md)
-- [Directory structure](structure.md)
-- [Request lifecycle](lifecycle.md)
-- [The context](context.md)
+- [開発](development.md)
+- [設定](configuration.md)
+- [ディレクトリ構造](structure.md)
+- [リクエストライフサイクル](lifecycle.md)
+- [コンテキスト](context.md)
 
-Once you're comfortable with the basics, you're ready to start building. These guides walk you through the pieces most applications use first, from defining routes and validating input to storing data and testing your work:
+基本を理解したら、構築を始める準備ができています。次のガイドでは、ルートの定義や入力のバリデーションから、データの保存やテストまで、ほとんどのアプリケーションが最初に使う要素を順に説明します。
 
-- [Routing](routing.md)
-- [Validation](validation.md)
-- [Database](database.md)
-- [Models](models.md)
+- [ルーティング](routing.md)
+- [バリデーション](validation.md)
+- [データベース](database.md)
+- [モデル](models.md)
 - [Inertia](inertia.md)
-- [Testing](testing.md)
+- [テスト](testing.md)

@@ -1,46 +1,46 @@
-# Hashing
+# ハッシュ
 
-- [Introduction](#introduction)
-- [Configuration](#configuration)
-    - [Bcrypt options](#bcrypt-options)
-    - [Argon2 options](#argon2-options)
-- [Basic usage](#basic-usage)
-    - [Hashing passwords](#hashing-passwords)
-    - [Storing hashes](#storing-hashes)
-    - [Verifying that a password matches a hash](#verifying-that-a-password-matches-a-hash)
-    - [Determining if a password needs to be rehashed](#determining-if-a-password-needs-to-be-rehashed)
+- [イントロダクション](#introduction)
+- [設定](#configuration)
+    - [Bcryptオプション](#bcrypt-options)
+    - [Argon2オプション](#argon2-options)
+- [基本的な使い方](#basic-usage)
+    - [パスワードのハッシュ](#hashing-passwords)
+    - [ハッシュの保存](#storing-hashes)
+    - [パスワードがハッシュと一致するか検証する](#verifying-that-a-password-matches-a-hash)
+    - [パスワードの再ハッシュが必要か判断する](#determining-if-a-password-needs-to-be-rehashed)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-The `hash` package hashes your users' passwords with bcrypt, Argon2i, or Argon2id. These algorithms are a great choice for passwords because you can tune how much work each hash takes, and raise it as hardware gets faster. Slow is good when hashing passwords: the longer each guess takes, the longer an attacker needs to crack a stolen hash.
+`hash`パッケージは、bcrypt、Argon2i、Argon2idでユーザーのパスワードをハッシュします。これらのアルゴリズムはパスワードに最適です。各ハッシュにかかる計算量を調整でき、ハードウェアが速くなるにつれてそれを引き上げられるからです。パスワードのハッシュでは遅さが重要です。推測1回にかかる時間が長いほど、攻撃者が盗んだハッシュを解読するのに必要な時間も長くなります。
 
-In most applications, you won't need to call the `hash` package often. [Authentication](authentication.md) checks password hashes when users log in, upgrades them automatically, and hashes new passwords when users change them. Call `hash.Make` yourself when you create a user, such as in a sign-up handler or a seeder.
+ほとんどのアプリケーションでは、`hash`パッケージを頻繁に呼び出す必要はありません。[認証](authentication.md)が、ユーザーのログイン時にパスワードハッシュを検証し、自動的にアップグレードし、ユーザーがパスワードを変更したときに新しいパスワードをハッシュします。ユーザーを作成するとき、たとえばサインアップハンドラやシーダでは、`hash.Make`を自分で呼び出してください。
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-By default, Laravel hashes passwords with the `bcrypt` driver, which is fine for most applications. You may switch to Argon2id or Argon2i with the `HASH_DRIVER` environment variable, setting it to `bcrypt`, `argon2id`, or `argon`:
+デフォルトでは、Laravelは`bcrypt`ドライバでパスワードをハッシュします。これはほとんどのアプリケーションに適しています。`HASH_DRIVER`環境変数を`bcrypt`、`argon2id`、`argon`のいずれかに設定することで、Argon2idやArgon2iに切り替えられます。
 
 ```ini
 HASH_DRIVER=argon2id
 ```
 
-Tests that use [`laraveltest.New`](testing.md#configuring-your-tests), as the tests in new applications do, automatically lower both bcrypt and Argon2 cost settings so password hashing stays fast.
+[`laraveltest.New`](testing.md#configuring-your-tests)を使用するテストは、新しいアプリケーションのテストがそうであるように、パスワードハッシュが高速なままになるよう、bcryptとArgon2の両方のコスト設定を自動的に引き下げます。
 
 <a name="bcrypt-options"></a>
-### Bcrypt options
+### Bcryptオプション
 
-When using the `bcrypt` driver, Laravel hashes passwords with 12 rounds by default. You may change the work factor with `BCRYPT_ROUNDS` (between `4` and `31`). Each extra round doubles the time a hash takes:
+`bcrypt`ドライバを使用する場合、Laravelはデフォルトで12ラウンドでパスワードをハッシュします。`BCRYPT_ROUNDS`（`4`から`31`の間）でワークファクタを変更できます。ラウンドが1増えるごとにハッシュにかかる時間は2倍になります。
 
 ```ini
 BCRYPT_ROUNDS=12
 ```
 
 <a name="argon2-options"></a>
-### Argon2 options
+### Argon2オプション
 
-When using the `argon2id` or `argon` driver, you may tune the memory cost (in kibibytes), iteration count, and thread count with environment variables:
+`argon2id`または`argon`ドライバを使用する場合、環境変数でメモリコスト（キビバイト単位）、反復回数、スレッド数を調整できます。
 
 ```ini
 HASH_DRIVER=argon2id
@@ -50,15 +50,15 @@ ARGON_THREADS=1
 ```
 
 > [!NOTE]
-> Each concurrent Argon2 hash allocates `ARGON_MEMORY` kibibytes while it runs. At the default of `65536` (64 MiB), 16 simultaneous logins use about 1 GiB of memory. Lower `ARGON_MEMORY` if your server runs with tight memory limits.
+> 同時に実行される各Argon2ハッシュは、実行中に`ARGON_MEMORY`キビバイトを割り当てます。デフォルトの`65536`（64 MiB）では、16件の同時ログインが約1 GiBのメモリを使用します。サーバのメモリ上限が厳しい場合は`ARGON_MEMORY`を下げてください。
 
 <a name="basic-usage"></a>
-## Basic usage
+## 基本的な使い方
 
 <a name="hashing-passwords"></a>
-### Hashing passwords
+### パスワードのハッシュ
 
-You may hash a password by calling `hash.Make` with the context and the password. It hashes with the configured driver and cost settings, and returns the hash to store in your users table. This sign-up handler hashes the password from its form and creates the user:
+コンテキストとパスワードを渡して`hash.Make`を呼び出すことで、パスワードをハッシュできます。設定されたドライバとコスト設定でハッシュし、ユーザーテーブルに保存するハッシュを返します。このサインアップハンドラはフォームのパスワードをハッシュし、ユーザーを作成します。
 
 ```go
 package registrations
@@ -107,19 +107,19 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-A handler passes `r`. A [seeder](seeding.md), a [command](console.md), or a [queued job](queues.md) passes the `ctx` it received: `hash.Make(ctx, "password")`.
+ハンドラは`r`を渡します。[シーダ](seeding.md)、[コマンド](console.md)、[キューに入ったジョブ](queues.md)は、受け取った`ctx`を渡します：`hash.Make(ctx, "password")`。
 
 <a name="password-length"></a>
-#### Password length
+#### パスワードの長さ
 
-Bcrypt uses only the first 72 bytes of a password, so `Make` refuses a longer one with `hash.ErrTooLong` when using the `bcrypt` driver, which responds with a `422` error page rather than sending the user back to the form. Give your password fields the `hash.Password` rule, as the sign-up form above does. Under `bcrypt`, a long password then fails validation instead, and the user sees "The password field must not be greater than 72 bytes." on the password field. Under `argon` and `argon2id`, `hash.Password` accepts passwords of any length.
+Bcryptはパスワードの最初の72バイトのみを使用するため、`bcrypt`ドライバを使用するときは、`Make`はそれより長いパスワードを`hash.ErrTooLong`で拒否し、ユーザーをフォームに戻すのではなく`422`エラーページで応答します。上のサインアップフォームのように、パスワードフィールドに`hash.Password`ルールを指定してください。すると`bcrypt`では長いパスワードは代わりにバリデーションで失敗し、ユーザーのパスワードフィールドに "The password field must not be greater than 72 bytes." と表示されます。`argon`と`argon2id`では、`hash.Password`は任意の長さのパスワードを受け付けます。
 
-`rule.Max(72)` isn't enough for bcrypt, because it counts characters, and a character outside ASCII takes more than one byte. For example, a passphrase of 25 Japanese characters passes `rule.Max(72)`, but it takes 75 bytes.
+`rule.Max(72)`はbcryptには不十分です。文字数を数えるからであり、ASCII以外の文字は1バイトより多くを占有します。たとえば25文字の日本語のパスフレーズは`rule.Max(72)`を通過しますが、75バイトになります。
 
 <a name="storing-hashes"></a>
-### Storing hashes
+### ハッシュの保存
 
-Store a hash in a `string` field of your user model, and tag the field `json:"-"`. The `User` model in new applications, in `models/user.go`, already does. Here it is with its other fields left out:
+ハッシュはユーザーモデルの`string`フィールドに保存し、そのフィールドに`json:"-"`タグを付けます。新しいアプリケーションの`User`モデル（`models/user.go`）は、すでにそうなっています。他のフィールドを省略した状態は次のとおりです。
 
 ```go
 package models
@@ -132,27 +132,27 @@ type User struct {
 }
 ```
 
-The `json:"-"` tag keeps the hash out of every Inertia page and JSON response that includes the user. Without it, those responses would send the user's password hash to the browser, so keep the tag on any field that holds a hash.
+`json:"-"`タグは、ユーザーを含むすべてのInertiaページとJSONレスポンスからハッシュを締め出します。このタグがなければ、それらのレスポンスはユーザーのパスワードハッシュをブラウザに送信してしまうので、ハッシュを保持するフィールドには必ずこのタグを付けてください。
 
 <a name="verifying-that-a-password-matches-a-hash"></a>
-### Verifying that a password matches a hash
+### パスワードがハッシュと一致するか検証する
 
-`hash.Check` verifies that a plain-text password, such as the one from your form, matches the user's stored hash. It verifies bcrypt, Argon2i, and Argon2id hashes regardless of your current `HASH_DRIVER`, and returns `false` for a wrong password or a hash it can't read:
+`hash.Check`は、フォームから受け取ったような平文のパスワードが、ユーザーの保存済みハッシュと一致するかを検証します。現在の`HASH_DRIVER`に関係なくbcrypt、Argon2i、Argon2idのハッシュを検証し、パスワードが一致しない場合や読み取れないハッシュの場合は`false`を返します。
 
 ```go
 import "go.laravel.com/hash"
 
 if hash.Check(form.Password, user.Password) {
-	// The passwords match...
+	// パスワードが一致した場合
 }
 ```
 
-To log a user in, use [`auth.Attempt`](authentication.md#attempting-a-login) instead. It checks the password for you, and takes as long to fail whether or not the account exists.
+ユーザーをログインさせるには、代わりに[`auth.Attempt`](authentication.md#attempting-a-login)を使用してください。パスワードの検証を代行し、アカウントが存在するかどうかにかかわらず、失敗するまで同じだけ時間がかかります。
 
 <a name="determining-if-a-password-needs-to-be-rehashed"></a>
-### Determining if a password needs to be rehashed
+### パスワードの再ハッシュが必要か判断する
 
-When you switch `HASH_DRIVER` or change cost settings such as `BCRYPT_ROUNDS` or `ARGON_MEMORY`, the hashes already in your database keep their old algorithm and parameters. `hash.NeedsRehash` returns `true` for a hash that doesn't match your current configuration. Hash the password again right after `Check` accepts it, while you still have the plain text:
+`HASH_DRIVER`を切り替えたり、`BCRYPT_ROUNDS`や`ARGON_MEMORY`などのコスト設定を変更したりしても、データベースにすでにあるハッシュは古いアルゴリズムとパラメータを保持したままです。`hash.NeedsRehash`は、現在の設定と一致しないハッシュに対して`true`を返します。`Check`がパスワードを受け入れた直後、平文をまだ保持しているうちに、パスワードを再度ハッシュしてください。
 
 ```go
 import (
@@ -174,8 +174,8 @@ if hash.Check(form.Password, user.Password) {
 		}
 	}
 
-	// Log the user in...
+	// ユーザーをログインさせる
 }
 ```
 
-`auth.Attempt` does this for you, so after you change `HASH_DRIVER` or raise your cost settings, each user's hash upgrades the next time they log in. A new hash also logs the user out of their [other devices](authentication.md#changing-a-password), so changing your hashing configuration logs each user out of their other devices once.
+`auth.Attempt`がこれを代行するため、`HASH_DRIVER`を変更したりコスト設定を引き上げたりすると、各ユーザーのハッシュは次回ログイン時にアップグレードされます。新しいハッシュはユーザーを[他のデバイス](authentication.md#changing-a-password)からもログアウトさせるため、ハッシュ設定を変更すると、各ユーザーは他のデバイスから一度ログアウトされます。

@@ -1,54 +1,54 @@
-# Validation
+# バリデーション
 
-- [Introduction](#introduction)
-- [Validation quickstart](#validation-quickstart)
-    - [Defining the input](#defining-the-input)
-    - [Handling the request](#handling-the-request)
-    - [Optional fields](#optional-fields)
-    - [Fields a request may leave out](#fields-a-request-may-leave-out)
-    - [Transforming input fields](#transforming-input-fields)
-    - [Stopping on a field's first failure](#bail)
-    - [Validation responses](#validation-responses)
-- [Displaying errors and old input](#errors-and-old-input)
-    - [Pages with several forms](#pages-with-several-forms)
-- [Authorization and rules from the request](#request-hooks)
-    - [Authorizing the request](#authorizing-the-request)
-    - [Adding rules from the request](#adding-rules-from-the-request)
-- [Live validation with Precognition](#precognition)
-- [Validating in a handler](#validating-in-a-handler)
-    - [Adding rules in the handler](#adding-rules-in-the-handler)
-    - [Adding errors after validation](#adding-errors-after-validation)
-- [Available rules](#rules)
-    - [Text and choices](#text-and-choices)
-    - [Sizes and numbers](#sizes-and-numbers)
-    - [Dates and times](#dates-and-times)
-    - [Formats](#formats)
-    - [Presence and acceptance](#presence-and-acceptance)
-    - [Database records](#database-records)
-    - [Passwords](#passwords)
-    - [Current password](#current-password)
-    - [Files](#files)
-- [Conditional rules](#conditional-rules)
-- [Nested objects](#nested-objects)
-- [Validating lists](#validating-lists)
-    - [Contains and distinct](#contains-and-distinct)
-- [Custom messages and labels](#custom-messages-and-labels)
-- [Custom rules](#custom-rules)
-    - [Querying the database](#querying-the-database)
-- [Validating data without a request](#validating-data-without-a-request)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [バリデーションクイックスタート](#validation-quickstart)
+    - [入力の定義](#defining-the-input)
+    - [リクエストの処理](#handling-the-request)
+    - [オプションのフィールド](#optional-fields)
+    - [リクエストが省略できるフィールド](#fields-a-request-may-leave-out)
+    - [入力フィールドの変換](#transforming-input-fields)
+    - [フィールドの最初の失敗で停止する](#bail)
+    - [バリデーションのレスポンス](#validation-responses)
+- [エラーと以前の入力の表示](#errors-and-old-input)
+    - [複数のフォームがあるページ](#pages-with-several-forms)
+- [リクエストからの認可とルール](#request-hooks)
+    - [リクエストの認可](#authorizing-the-request)
+    - [リクエストからのルール追加](#adding-rules-from-the-request)
+- [Precognitionによるライブバリデーション](#precognition)
+- [ハンドラ内でのバリデーション](#validating-in-a-handler)
+    - [ハンドラ内でのルール追加](#adding-rules-in-the-handler)
+    - [バリデーション後のエラー追加](#adding-errors-after-validation)
+- [利用できるルール](#rules)
+    - [テキストと選択肢](#text-and-choices)
+    - [サイズと数値](#sizes-and-numbers)
+    - [日付と時刻](#dates-and-times)
+    - [フォーマット](#formats)
+    - [存在と承諾](#presence-and-acceptance)
+    - [データベースレコード](#database-records)
+    - [パスワード](#passwords)
+    - [現在のパスワード](#current-password)
+    - [ファイル](#files)
+- [条件付きルール](#conditional-rules)
+- [ネストされたオブジェクト](#nested-objects)
+- [リストのバリデーション](#validating-lists)
+    - [ContainsとDistinct](#contains-and-distinct)
+- [カスタムメッセージとラベル](#custom-messages-and-labels)
+- [カスタムルール](#custom-rules)
+    - [データベースへのクエリ](#querying-the-database)
+- [リクエストを使わないデータのバリデーション](#validating-data-without-a-request)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Validation lets you check the input your application receives before you use it. For example, a sign-up form should arrive with an email address, and an API client shouldn't be able to order `-3` of a product. With Laravel, you describe the input you expect as a Go struct and give its fields rules. Your handler fills the struct from the request in one call, and only carries on once the input passes every rule. If it doesn't, Laravel redirects the user back to the form and shows them what needs fixing. An API client gets a JSON response that lists the errors instead.
+バリデーションを使うと、アプリケーションが受け取る入力を使う前にチェックできます。たとえば、会員登録フォームにはメールアドレスが含まれているべきですし、APIクライアントが商品を`-3`個注文できるべきではありません。Laravelでは、期待する入力をGoの構造体として記述し、そのフィールドにルールを設定します。ハンドラは1回の呼び出しでリクエストから構造体を埋め、入力がすべてのルールを通過した後だけ処理を続けます。通過しない場合、Laravelはユーザーをフォームにリダイレクトして修正が必要な箇所を表示します。APIクライアントには代わりにエラーを列挙したJSONレスポンスが返ります。
 
-Laravel includes rules for text, numbers, dates, formats such as email addresses, files, and database records, and you may write rules of your own. To see how the pieces fit together, let's look at a complete example of validating a form.
+Laravelにはテキスト、数値、日付、メールアドレスのようなフォーマット、ファイル、データベースレコードのためのルールが用意されており、独自のルールも書けます。各部分がどのように組み合わさるかを見るために、フォームをバリデーションする完全な例を見てみましょう。
 
 <a name="validation-quickstart"></a>
-## Validation quickstart
+## バリデーションクイックスタート
 
-For example, say your application lets users write blog posts. In `routes/web.go`, one route shows the form for a new post, and another stores the post once the user submits the form:
+たとえば、アプリケーションでユーザーがブログ投稿を書けるとします。`routes/web.go`では、あるルートが新規投稿のフォームを表示し、別のルートがユーザーがフォームを送信した後に投稿を保存します。
 
 ```go
 package routes
@@ -67,9 +67,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 ```
 
 <a name="defining-the-input"></a>
-### Defining the input
+### 入力の定義
 
-Next, in the package that holds your post handlers, describe the form's input as a struct with `json` tags, as you would for [`r.Bind`](requests.md#retrieving-input). Then give the struct a `Rules` method that attaches rules to its fields with `validation.For` and `rule.Field`:
+次に、投稿用のハンドラを保持するパッケージで、フォームの入力を`json`タグ付きの構造体として記述します。[`r.Bind`](requests.md#retrieving-input)の場合と同じです。続いて、`validation.For`と`rule.Field`でフィールドにルールを関連付ける`Rules`メソッドを構造体に定義します。
 
 ```go
 package posts
@@ -95,14 +95,14 @@ func (f *StorePost) Rules() validation.Rules {
 }
 ```
 
-Laravel checks each field's rules in the order you write them, and matches each field pointer to its `json` tag name when reading input and reporting errors. Because each field is referenced by its struct pointer (`&f.Title`), misspelled field names fail to compile. To learn more about the rules you may use, check out the [available rules](#rules).
+Laravelは記述した順序で各フィールドのルールをチェックし、入力を読み取るときとエラーを報告するときに、各フィールドポインタをその`json`タグ名と対応付けます。各フィールドはその構造体ポインタ（`&f.Title`）で参照されるため、フィールド名を打ち間違えるとコンパイルに失敗します。利用できるルールについて詳しくは、[利用できるルール](#rules)をご覧ください。
 
-You don't need a rule for a field's Go type, because Laravel checks the type for you. A `string` field accepts only text, and an `int` field accepts only whole numbers. For example, `age=abc` fails with "The age field must be an integer.", and the field's other rules don't run.
+フィールドのGoの型に対してルールを書く必要はありません。Laravelが型をチェックしてくれるからです。`string`フィールドはテキストのみを受け付け、`int`フィールドは整数のみを受け付けます。たとえば、`age=abc`は"The age field must be an integer."で失敗し、そのフィールドの他のルールは実行されません。
 
 <a name="handling-the-request"></a>
-### Handling the request
+### リクエストの処理
 
-Now call `r.Validate` with the struct's type in your `Store` handler. `Validate` fills the struct from the request and checks the input against the rules. If the input fails, `Validate` returns an error that you pass to `web.Fail` as it is:
+続いて、`Store`ハンドラで構造体の型を指定して`r.Validate`を呼び出します。`Validate`はリクエストから構造体を埋め、ルールに対して入力をチェックします。入力が失敗した場合、`Validate`はエラーを返すので、それをそのまま`web.Fail`に渡します。
 
 ```go
 package posts
@@ -129,14 +129,14 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-The rest of your `Store` handler only runs when the input fits the struct and passes every rule. If it doesn't, `web.Fail` sends the user back to the form with the errors, and your handler never creates the post.
+`Store`ハンドラの残りの部分は、入力が構造体に適合しすべてのルールを通過したときだけ実行されます。適合しない場合、`web.Fail`はエラーを添えてユーザーをフォームに戻し、ハンドラは投稿を決して作成しません。
 
-Copy each field you allow into the model yourself, as this handler does with `Title` and `Body`. The struct literal you write lists the only columns a request may set, so a user can't add `is_admin=1` to the form and change a column you never showed them. Don't validate input into the model struct itself, because then the request may set every field of the model. To learn more, check out the models guide's section on [taking values from a form](models.md#taking-values-from-a-form).
+許可する各フィールドは、このハンドラが`Title`と`Body`に対して行うように、自分でモデルにコピーしてください。書いた構造体リテラルが、リクエストが設定できる唯一のカラムを列挙するので、ユーザーがフォームに`is_admin=1`を追加して、表示したこともないカラムを変更することはできません。モデル構造体そのものにバリデーションして入力してはいけません。そうすると、リクエストがモデルのすべてのフィールドを設定できてしまいます。詳しくは、モデルガイドの[フォームからの値の取得](models.md#taking-values-from-a-form)の節をご覧ください。
 
 <a name="optional-fields"></a>
-### Optional fields
+### オプションフィールド
 
-If the user may leave a field empty (like a post's excerpt), leave out `rule.Required`. Laravel's default `TrimStrings` and `ConvertEmptyStrings` [middleware](middleware.md#laravels-default-middleware) turn an empty text input into `null` before validation runs. If the user does fill in the field, the field's other rules still check the value:
+ユーザーがフィールドを空のままにできる場合（投稿の抜粋など）、`rule.Required`を省略します。Laravelのデフォルトの`TrimStrings`と`ConvertEmptyStrings`[ミドルウェア](middleware.md#laravels-default-middleware)は、バリデーションが実行される前に空のテキスト入力を`null`に変換します。ユーザーが実際にフィールドへ入力した場合は、そのフィールドの他のルールが引き続き値をチェックします。
 
 ```go
 type StorePost struct {
@@ -152,14 +152,14 @@ func (f *StorePost) Rules() validation.Rules {
 }
 ```
 
-Ordinary rules like `Max` and `Date` skip a field that's missing, blank, or `null`. Add `rule.Required` when an empty value should fail. If your handler needs to tell a field the user left empty from an empty string, declare the field as a pointer, as `Excerpt` is. The pointer is `nil` when the user left the field empty.
+`Max`や`Date`のような通常のルールは、存在しない、空、または`null`のフィールドをスキップします。空の値を失敗させる場合は`rule.Required`を追加します。ハンドラで、ユーザーが空のままにしたフィールドと空文字列を区別する必要がある場合は、`Excerpt`のようにフィールドをポインタとして宣言します。ユーザーがフィールドを空のままにした場合、ポインタは`nil`です。
 
 <a name="fields-a-request-may-leave-out"></a>
-### Fields a request may leave out
+### リクエストが省略できるフィールド
 
-A pointer can't tell a field the request left out from one it sent empty. An HTML form sends every field, so that's usually fine. A JSON `PATCH` request, or an Inertia form that sends only what changed, leaves out the fields the user didn't touch. There, a missing field typically means "keep the current value", and `null` means "clear it".
+ポインタでは、リクエストが省略したフィールドと、空で送信したフィールドを区別できません。HTMLフォームはすべてのフィールドを送信するので、通常は問題ありません。JSONの`PATCH`リクエストや、変更されたものだけを送信するInertiaフォームは、ユーザーが触っていないフィールドを省略します。その場合、存在しないフィールドは一般に「現在の値を保持する」ことを意味し、`null`は「クリアする」ことを意味します。
 
-Declare those fields as `validation.Sometimes[T]`. When the request leaves a field out, its `Present` is `false`, and validation skips all of its rules, `rule.Required` included. When the request sends the field, `Present` is `true`, `Value` holds what it sent, and its rules run as usual:
+そのようなフィールドは`validation.Sometimes[T]`として宣言します。リクエストがフィールドを省略した場合、その`Present`は`false`で、バリデーションは`rule.Required`を含むすべてのルールをスキップします。リクエストがフィールドを送信した場合、`Present`は`true`、`Value`は送信された値を持ち、ルールは通常どおり実行されます。
 
 ```go
 package profile
@@ -204,19 +204,19 @@ func Update(r *web.Request) *web.Response {
 }
 ```
 
-| The request | `Name` | `Bio` |
+| リクエスト | `Name` | `Bio` |
 | --- | --- | --- |
-| Leaves out both fields | Not present | Not present |
-| Sends `name` as `"Taylor"` | Present, `"Taylor"` | Not present |
-| Sends `bio` as `null` or blank | Not present | Present, `nil` |
-| Sends `name` as `null` or blank | Fails: "The name field is required." | Not present |
+| 両方のフィールドを省略 | 存在しない | 存在しない |
+| `name`を`"Taylor"`として送信 | 存在する、`"Taylor"` | 存在しない |
+| `bio`を`null`または空で送信 | 存在しない | 存在する、`nil` |
+| `name`を`null`または空で送信 | 失敗: "The name field is required." | 存在しない |
 
-So `rule.Required` on a `Sometimes` field means "not empty, if sent". A field that can't hold `null` (for example, a `Sometimes[int]` quantity) fails as required when the request sends `null`, because the rules would otherwise skip the `null` and your handler would write a `0` that `Min` never checked. If `null` should clear the field, declare it as a pointer, as `Bio` is. You may pass `Sometimes` fields directly into [`db.Values`](models.md#updating-only-the-fields-a-request-sends): Laravel writes the fields the request sent and leaves out the ones it didn't. When you need to inspect a field yourself, `Get` returns its value and whether the request sent it. When a `Sometimes` field holds a struct, a missing field also skips that struct's rules, so an `Address`'s rules apply only when the request sends an `address`.
+したがって、`Sometimes`フィールドの`rule.Required`は「送信された場合、空でないこと」を意味します。`null`を保持できないフィールド（たとえば`Sometimes[int]`の数量）は、リクエストが`null`を送信したときに必須として失敗します。そうでなければルールは`null`をスキップし、ハンドラが`Min`で一度もチェックしていない`0`を書き込んでしまうからです。`null`でフィールドをクリアしたい場合は、`Bio`のようにポインタとして宣言します。`Sometimes`フィールドは[`db.Values`](models.md#updating-only-the-fields-a-request-sends)に直接渡せます。Laravelはリクエストが送信したフィールドを書き込み、送信しなかったフィールドを省略します。フィールドを自分で調べる必要がある場合、`Get`はその値と、リクエストがそのフィールドを送信したかどうかを返します。`Sometimes`フィールドが構造体を保持している場合、フィールドが欠けていればその構造体のルールもスキップされるので、`Address`のルールはリクエストが`address`を送信したときにだけ適用されます。
 
 <a name="transforming-input-fields"></a>
-### Transforming input fields
+### 入力フィールドの変換
 
-Sometimes you'll want to normalize a field's casing before you validate or store it: lowercasing email addresses so database unique indexes match regardless of how the user typed them, or uppercasing country and coupon codes. You may add a `transform:"lowercase"` or `transform:"uppercase"` tag to any string field on an input struct:
+フィールドの大文字小文字をバリデーションや保存の前に正規化したい場合があります。たとえば、データベースのユニークインデックスがユーザーの入力方法に関係なく一致するようにメールアドレスを小文字にする、国コードやクーポンコードを大文字にする、などです。入力構造体の任意の文字列フィールドに`transform:"lowercase"`または`transform:"uppercase"`タグを追加できます。
 
 ```go
 package auth
@@ -244,14 +244,14 @@ func (f *RegisterUser) Rules() validation.Rules {
 }
 ```
 
-Laravel runs the `transform` tag while binding the request into the struct, before `Rules`, validation rules, and your handler see the value. If a user submits `Taylor@Example.com`, `model.Unique` queries the database for `taylor@example.com`, and your handler receives `taylor@example.com`. When a browser form fails validation, old input keeps what the user originally typed.
+Laravelはリクエストを構造体へバインドする間に`transform`タグを実行します。`Rules`、バリデーションルール、そしてハンドラが値を見るのはその前です。ユーザーが`Taylor@Example.com`を送信した場合、`model.Unique`はデータベースに`taylor@example.com`を問い合わせ、ハンドラは`taylor@example.com`を受け取ります。ブラウザフォームがバリデーションに失敗した場合、以前の入力はユーザーが最初に入力した内容を保持します。
 
-The `transform` tag supports `string` fields (and defined string types), as well as pointers, `validation.Sometimes`, slices, arrays, and maps of strings. It applies across `r.Validate`, `r.Bind`, `r.Query`, and their `*Into` variants. To transform a field across every request regardless of which struct binds it, use a middleware with [`r.Transform`](requests.md#transforming-input) instead.
+`transform`タグは`string`フィールド（および定義された文字列型）のほか、ポインタ、`validation.Sometimes`、スライス、配列、文字列のマップをサポートします。`r.Validate`、`r.Bind`、`r.Query`とそれぞれの`*Into`バリアントに適用されます。バインドする構造体に関係なくすべてのリクエストでフィールドを変換するには、代わりに[`r.Transform`](requests.md#transforming-input)を使うミドルウェアを使用してください。
 
 <a name="bail"></a>
-### Stopping on a field's first failure
+### フィールドの最初の失敗で停止する
 
-Sometimes you'll want to stop checking a field after its first failure, to skip a database query for a title that's already too long. To do so, put `rule.Bail` first in the field's rules. In this example, if the title is longer than 255 characters, the `Unique` rule never queries the database:
+フィールドの最初の失敗後にチェックを止めて、すでに長すぎるタイトルに対するデータベースクエリをスキップしたい場合があります。そのためには、フィールドのルールの先頭に`rule.Bail`を置きます。この例では、タイトルが255文字を超えている場合、`Unique`ルールはデータベースに問い合わせません。
 
 ```go
 rule.Field(&f.Title,
@@ -262,19 +262,19 @@ rule.Field(&f.Title,
 )
 ```
 
-`Bail` stops only its own field. Other fields keep validating, so the user still sees every field that needs fixing. When a [presence rule](#presence-and-acceptance) such as `rule.Required` fails, Laravel skips the rest of that field's rules even without `Bail`.
+`Bail`はそのフィールドだけを停止します。他のフィールドはバリデーションを続けるので、ユーザーは修正が必要なすべてのフィールドを引き続き見られます。`rule.Required`のような[存在ルール](#presence-and-acceptance)が失敗した場合、Laravelは`Bail`がなくてもそのフィールドの残りのルールをスキップします。
 
 <a name="validation-responses"></a>
-### Validation responses
+### バリデーションのレスポンス
 
-When validation fails and you pass the error to `web.Fail`, Laravel responds based on the kind of request:
+バリデーションが失敗し、エラーを`web.Fail`に渡すと、Laravelはリクエストの種類に基づいて応答します。
 
-- A browser form on a route in the `web` group gets a redirect back to the previous page. The errors and the submitted input go in the session, so the form can [show them](#errors-and-old-input).
-- An [Inertia](inertia.md#validation-errors) form gets the same redirect, and the page receives the errors in its `errors` prop.
-- A request that [expects JSON](requests.md#content-negotiation), or a route in the `api` group, gets a `422 Unprocessable Content` with the errors as JSON.
-- A browser request to a route without a session can't carry errors through a redirect, so it gets the `422` error page.
+- `web`グループのルートへのブラウザからのフォーム送信には、前のページへ戻るリダイレクトが返ります。エラーと送信された入力はセッションに入るので、フォームはそれらを[表示できます](#errors-and-old-input)。
+- [Inertia](inertia.md#validation-errors)フォームにも同じリダイレクトが返り、ページは`errors`プロップでエラーを受け取ります。
+- [JSONを期待する](requests.md#content-negotiation)リクエスト、または`api`グループのルートには、エラーをJSONとして含む`422 Unprocessable Content`が返ります。
+- セッションを持たないルートへのブラウザリクエストは、リダイレクトでエラーを運べないので、`422`エラーページが返ります。
 
-The JSON response has a `message` with the first error and a count of the rest, and an `errors` object with each field's messages. Nested fields use dots in their keys:
+JSONレスポンスは、最初のエラーと残りの件数を含む`message`と、各フィールドのメッセージを含む`errors`オブジェクトを持ちます。ネストされたフィールドはキーにドットを使います。
 
 ```json
 {
@@ -287,13 +287,13 @@ The JSON response has a `message` with the first error and a count of the rest, 
 ```
 
 <a name="errors-and-old-input"></a>
-## Displaying errors and old input
+## エラーと以前の入力の表示
 
-When validation fails on a web route, Laravel redirects the user back with the validation errors so your page can display them next to each field or in a summary above the form.
+Webルートでバリデーションが失敗すると、Laravelはバリデーションエラーとともにユーザーを元のページへリダイレクトするので、ページは各フィールドの隣やフォームの上の要約にエラーを表示できます。
 
 #### Inertia
 
-If your application uses [Inertia](inertia.md#validation-errors), Laravel populates the page's `errors` prop automatically while keeping the user's input intact. Inertia's `<Form>` component exposes `errors` through its render prop, so you can show an individual field's message or loop through every error on the form:
+アプリケーションが[Inertia](inertia.md#validation-errors)を使用している場合、Laravelはユーザーの入力をそのまま保持しつつ、ページの`errors`プロップに自動的に値を設定します。Inertiaの`<Form>`コンポーネントはrenderプロップを通じて`errors`を公開するので、個々のフィールドのメッセージを表示したり、フォームのすべてのエラーをループしたりできます。
 
 ```tsx
 import { Form } from "@inertiajs/react";
@@ -321,9 +321,9 @@ export default function CreatePost() {
 }
 ```
 
-#### Templates
+#### テンプレート
 
-When rendering server-side [views](views.md), Laravel flashes the errors and the submitted input to the session for the next request. Use `error` to read a field's first error and `old` to fill the field back in with what the user typed:
+サーバ側の[ビュー](views.md)をレンダするとき、Laravelはエラーと送信された入力を次のリクエスト用にセッションへフラッシュします。`error`でフィールドの最初のエラーを読み取り、`old`でユーザーが入力した内容をフィールドへ戻します。
 
 ```html
 <!-- resources/views/posts/create.html -->
@@ -340,7 +340,7 @@ When rendering server-side [views](views.md), Laravel flashes the errors and the
 </form>
 ```
 
-Views read the errors and old input from the session, so the handler that shows the form doesn't pass them to the view:
+ビューはセッションからエラーと以前の入力を読むので、フォームを表示するハンドラはそれらをビューに渡しません。
 
 ```go
 func Create(r *web.Request) *web.Response {
@@ -348,9 +348,9 @@ func Create(r *web.Request) *web.Response {
 }
 ```
 
-`old` takes a default value as its second argument, which an edit form uses for the record's current value, as in `{{old "title" .Post.Title}}`. The field shows that value until the user submits the form, and what the user typed after a failed submission.
+`old`は2番目の引数としてデフォルト値を受け取ります。編集フォームはこれを使ってレコードの現在の値を使います。`{{old "title" .Post.Title}}`のようにです。フィールドはユーザーがフォームを送信するまでその値を表示し、失敗した送信の後はユーザーが入力した内容を表示します。
 
-Your views may also read every error with `errors`, in the order your form's struct declares the fields. To list every message above the form, loop over the fields and their messages:
+ビューでは`errors`で、フォームの構造体がフィールドを宣言した順序のまま、すべてのエラーを読むこともできます。フォームの上にすべてのメッセージを列挙するには、フィールドとそのメッセージをループします。
 
 ```html
 {{with errors}}
@@ -360,16 +360,16 @@ Your views may also read every error with `errors`, in the order your form's str
 {{end}}
 ```
 
-To see a complete form that shows its errors, including select menus and checkboxes, check out the templates guide's section on [validation errors and old input](templates.md#validation-errors-and-old-input).
+エラーを表示する完全なフォーム（selectメニューやチェックボックスを含む）を見るには、テンプレートガイドの[バリデーションエラーと以前の入力](templates.md#validation-errors-and-old-input)の節をご覧ください。
 
-If you need the errors or old input in a handler, `r.Session().Errors("")` returns the errors, and `r.Session().OldInput("title")` returns a field's submitted value and whether the request sent it.
+ハンドラでエラーや以前の入力が必要な場合、`r.Session().Errors("")`がエラーを返し、`r.Session().OldInput("title")`がフィールドの送信された値とリクエストがそれを送信したかどうかを返します。
 
-Old input never includes passwords or uploaded files, so the user enters those again. Laravel leaves out any field named `password`, `password_confirmation`, or `current_password`. To keep other fields out of the session (like a card number), list them in [`DontFlash`](errors.md#keeping-input-out-of-old-input).
+以前の入力にパスワードやアップロードされたファイルが含まれることはないので、ユーザーはそれらを再度入力します。Laravelは`password`、`password_confirmation`、`current_password`という名前のフィールドを除外します。カード番号のような他のフィールドをセッションに残さない場合は、[`DontFlash`](errors.md#keeping-input-out-of-old-input)に列挙してください。
 
 <a name="pages-with-several-forms"></a>
-### Pages with several forms
+### 複数のフォームがあるページ
 
-When a page has two forms with the same field (for example, a login form and a registration form that both have an `email` field), give each form's errors a bag of their own to keep them apart. Validate with `r.ValidateIn` and the bag's name:
+ページに同じフィールドを持つ2つのフォームがある場合（たとえば、ログインフォームと登録フォームの両方に`email`フィールドがある場合）、それぞれのフォームのエラーに固有のバッグを与えて分けてください。`r.ValidateIn`とバッグの名前でバリデーションします。
 
 ```go
 form, err := r.ValidateIn[Login]("login")
@@ -380,7 +380,7 @@ if err != nil {
 
 #### Inertia
 
-Inertia pages receive a named bag's errors under its name (`errors.login.email`, for example). Pass `errorBag` to `<Form>` so its `errors` render prop is scoped to that form automatically:
+Inertiaのページは、名前付きバッグのエラーをその名前の下で受け取ります（たとえば`errors.login.email`）。`<Form>`に`errorBag`を渡すと、その`errors`renderプロップがそのフォームに自動的にスコープされます。
 
 ```tsx
 import { Form } from "@inertiajs/react";
@@ -408,15 +408,15 @@ export default function LoginForm() {
 }
 ```
 
-#### Templates
+#### テンプレート
 
-In a template, pass the bag's name to `error` or `errors` to read that form's messages. Without a name, they read the default bag, where `r.Validate` puts its errors:
+テンプレートでは、そのフォームのメッセージを読むために`error`または`errors`にバッグの名前を渡します。名前を渡さない場合、`r.Validate`がエラーを入れるデフォルトのバッグを読みます。
 
 ```html
 {{with error "email" "login"}}<p class="error">{{.}}</p>{{end}}
 ```
 
-To list every message for a named form, pass the bag's name to `errors`:
+名前付きフォームのすべてのメッセージを列挙するには、`errors`にバッグの名前を渡します。
 
 ```html
 {{with errors "login"}}
@@ -426,22 +426,22 @@ To list every message for a named form, pass the bag's name to `errors`:
 {{end}}
 ```
 
-Error bags separate messages, not old input, so use distinct field names when two forms on the same page both restore their values with `old`.
+エラーバッグが分けるのはメッセージであり、以前の入力ではありません。したがって、同じページの2つのフォームがどちらも`old`で値を復元する場合は、別々のフィールド名を使用してください。
 
-#### Scoping handler errors
+#### ハンドラエラーのスコープ設定
 
-Additional errors that the handler reports after `r.ValidateIn` go in the same bag. For example, when `auth.Attempt` rejects the login form's password, or a [rate limit](rate-limiting.md)'s `On` method turns too many attempts into an error, the message lands in the `login` bag next to the form's other errors.
+`r.ValidateIn`の後にハンドラが報告する追加のエラーは、同じバッグに入ります。たとえば、`auth.Attempt`がログインフォームのパスワードを拒否した場合や、[レート制限](rate-limiting.md)の`On`メソッドが試行回数超過をエラーにした場合、メッセージはフォームの他のエラーと並んで`login`バッグに入ります。
 
-#### Dynamic form names
+#### 動的なフォーム名
 
-When a page repeats one form per item (for example, an inline edit form for each comment), include a hidden `_form` input with a unique name like `comment-42`. `r.Validate` automatically uses `_form` as the error bag and leaves it out of old input. JSON responses don't name the bag.
+ページがアイテムごとに1つのフォームを繰り返す場合（たとえば、各コメントのインライン編集フォーム）、`comment-42`のような一意の名前を持つ隠し`_form`入力を含めます。`r.Validate`は自動的に`_form`をエラーバッグとして使用し、以前の入力から除外します。JSONレスポンスではバッグに名前を付けません。
 
 <a name="request-hooks"></a>
-## Authorization and rules from the request
+## リクエストからの認可とルール
 
-Sometimes a form needs more than fixed rules. For example, a form that renames a team should check that the user may rename it, and a rule might depend on who's asking. To keep that logic next to the form's rules, rather than in every handler that validates the form, give the form type an `Authorize` method, a `Rules` method that takes the request, or both.
+フォームに固定のルールだけでなく、より多くのものが必要になる場合があります。たとえば、チーム名を変更するフォームは、そのチーム名を変更する権限がユーザーにあるかチェックすべきですし、ルールが要求者によって変わることもあります。そのロジックを、フォームをバリデーションするすべてのハンドラではなく、フォームのルールの隣に置くために、フォームの型に`Authorize`メソッドと、リクエストを受け取る`Rules`メソッドの、いずれかまたは両方を定義します。
 
-`Validate` calls `Authorize` first, before it binds the input, and calls `Rules` once the input is bound. Say each `User` has an `IsAdmin` flag and an `IsPremium` plan. Only admins may rename their team, and premium teams get longer names:
+`Validate`は入力をバインドする前にまず`Authorize`を呼び出し、入力がバインドされると`Rules`を呼び出します。各`User`が`IsAdmin`フラグと`IsPremium`プランを持つとします。チーム名を変更できるのは管理者だけであり、プレミアムのチームはより長い名前を使えます。
 
 ```go
 package teams
@@ -482,20 +482,20 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Only admins get here, with a name that fits their plan...
+	// 管理者だけが、プランに合った名前でここに到達する
 
 	return web.Back()
 }
 ```
 
-Both methods are optional, and a form has one `Rules` method, which takes the request or takes nothing. When `Rules` can't build the rules (for example, when a query fails), it returns the error, and `Validate` returns that error too.
+どちらのメソッドも任意で、フォームは1つの`Rules`メソッドを持ち、そのメソッドはリクエストを受け取るか、何も受け取りません。`Rules`がルールを構築できない場合（たとえばクエリが失敗した場合）、そのメソッドはエラーを返し、`Validate`もそのエラーを返します。
 
 <a name="authorizing-the-request"></a>
-### Authorizing the request
+### リクエストの認可
 
-`Authorize` runs before validation. If it returns an error, `Validate` returns that error without validating the input, so a stranger who submits the form sees a `403` rather than validation errors. `auth.Allow(false)` fails with a `403` and the message "This action is unauthorized."
+`Authorize`はバリデーションの前に実行されます。エラーを返した場合、`Validate`は入力をバリデーションせずにそのエラーを返すので、フォームを送信した部外者はバリデーションエラーではなく`403`を受け取ります。`auth.Allow(false)`は`403`と"This action is unauthorized."というメッセージで失敗します。
 
-To tell the user why you rejected the request, return `auth.Deny` with your own message. For example, this form lets only a team's owner rename the team, finding the team from the route's `{team}` parameter:
+リクエストを拒否した理由をユーザーに伝えるには、独自のメッセージを持つ`auth.Deny`を返します。たとえば、このフォームはチームの所有者だけにチーム名の変更を許可し、ルートの`{team}`パラメータからチームを取得します。
 
 ```go
 func (RenameTeam) Authorize(r *web.Request) error {
@@ -513,7 +513,7 @@ func (RenameTeam) Authorize(r *web.Request) error {
 }
 ```
 
-If any logged-in user may submit a form (like a comment form), return `auth.Authenticated(r)`. A guest gets the same response as from the [`auth.Authenticate` middleware](authentication.md#redirecting-guests): a redirect to the login page, or a `401` for a request that expects JSON:
+ログイン済みのユーザーなら誰でもフォームを送信できる場合（コメントフォームなど）は、`auth.Authenticated(r)`を返します。ゲストは[`auth.Authenticate`ミドルウェア](authentication.md#redirecting-guests)と同じ応答を受け取ります。つまりログインページへのリダイレクト、またはJSONを期待するリクエストには`401`です。
 
 ```go
 func (StoreComment) Authorize(r *web.Request) error {
@@ -522,9 +522,9 @@ func (StoreComment) Authorize(r *web.Request) error {
 ```
 
 <a name="authorizing-with-a-policy"></a>
-#### Authorizing with a policy
+#### ポリシーによる認可
 
-When a [policy](authorization.md) decides who may submit a form, return `auth.Authorize` with the policy's ability from `Authorize`. On a route like `PUT /posts/{post}`, find the post, then check whether the current user may update it:
+[ポリシー](authorization.md)がフォームを送信できる人物を決める場合、`Authorize`からそのポリシーのアビリティを持つ`auth.Authorize`を返します。`PUT /posts/{post}`のようなルートでは、投稿を取得してから、現在のユーザーがそれを更新できるかをチェックします。
 
 ```go
 func (UpdatePost) Authorize(r *web.Request) error {
@@ -537,12 +537,12 @@ func (UpdatePost) Authorize(r *web.Request) error {
 }
 ```
 
-A denial gets the policy's response, such as a `403` with its message. To learn more, check out the authorization guide's section on [authorizing a form](authorization.md#authorizing-a-form).
+拒否されるとポリシーのレスポンス（たとえばそのメッセージを含む`403`）を受け取ります。詳しくは、認可ガイドの[フォームの認可](authorization.md#authorizing-a-form)の節をご覧ください。
 
 <a name="adding-rules-from-the-request"></a>
-### Adding rules from the request
+### リクエストからのルール追加
 
-Sometimes a rule needs a record that the URL names. For example, say customers order a product at `POST /products/{product}/orders`, and each `Product` has a `Stock` field. An order shouldn't ask for more than the product has in stock. To find the product in your `Rules` method, call `model.FromRoute` with the route parameter's name:
+ルールがURLで指定されたレコードを必要とすることがあります。たとえば、顧客が`POST /products/{product}/orders`で商品を注文し、各`Product`が`Stock`フィールドを持つとします。注文は在庫以上に多くを要求すべきではありません。`Rules`メソッドで商品を取得するには、ルートパラメータの名前で`model.FromRoute`を呼び出します。
 
 ```go
 package orders
@@ -572,9 +572,9 @@ func (f *StoreOrder) Rules(r *web.Request) (validation.Rules, error) {
 }
 ```
 
-If no product has the ID in the URL, the request gets a `404`.
+URLのIDを持つ商品が存在しない場合、リクエストは`404`を受け取ります。
 
-`Rules` may also read the form's own fields, because `Validate` binds the input before it calls `Rules`. For example, an uptime monitor checks its target as a URL for an HTTP monitor, and as a host name for a ping monitor:
+`Validate`は`Rules`を呼び出す前に入力をバインドするので、`Rules`はフォーム自身のフィールドも読めます。たとえば、稼働監視は、HTTP監視の場合は対象をURLとしてチェックし、ping監視の場合はホスト名としてチェックします。
 
 ```go
 type StoreMonitor struct {
@@ -595,20 +595,20 @@ func (f *StoreMonitor) Rules() validation.Rules {
 ```
 
 <a name="precognition"></a>
-## Live validation with Precognition
+## Precognitionによるライブバリデーション
 
-If your application uses [Inertia](inertia.md), Laravel Precognition lets you validate fields on the fly as a user fills out a form. For example, when someone writes a post, you can let them know the title is already taken before they finish writing the body, checking it against the rules on `StorePost` without saving the post.
+アプリケーションが[Inertia](inertia.md)を使用している場合、Laravel Precognitionを使うと、ユーザーがフォームに入力している最中にフィールドをリアルタイムでバリデーションできます。たとえば、誰かが投稿を書いているときに、本文を書き終える前にタイトルがすでに使われていることを知らせることができ、投稿を保存せずに`StorePost`のルールに対してチェックできます。
 
 <a name="enabling-precognition-on-a-route"></a>
-#### Enabling Precognition on a route
+#### ルートでPrecognitionを有効にする
 
-In `routes/web.go`, call `Precognitive` on the route that handles the form:
+`routes/web.go`で、フォームを処理するルートに`Precognitive`を呼び出します。
 
 ```go
 route.Post("/posts", posts.Store).Precognitive()
 ```
 
-You may also call `Precognitive` on a [route group](routing.md#route-groups) to enable live validation for every route in the group:
+[ルートグループ](routing.md#route-groups)に`Precognitive`を呼び出して、グループ内のすべてのルートでライブバリデーションを有効にすることもできます。
 
 ```go
 route.Precognitive().Group(func(route *routing.Router) {
@@ -617,9 +617,9 @@ route.Precognitive().Group(func(route *routing.Router) {
 })
 ```
 
-When your frontend sends a live validation request (identified by the `Precognition: true` header), Laravel matches the route, runs its middleware, and enters your handler just like a normal submission. Inside the handler, `r.Validate` runs any authorization checks and evaluates the validation rules for the fields being checked.
+フロントエンドがライブバリデーションリクエスト（`Precognition: true`ヘッダで識別されます）を送信すると、Laravelはルートをマッチし、そのミドルウェアを実行し、通常の送信と同じようにハンドラへ入ります。ハンドラ内では、`r.Validate`が認可チェックを実行し、チェック対象のフィールドのバリデーションルールを評価します。
 
-Even when those fields pass, `r.Validate` returns a non-nil sentinel error during a live check so your handler stops before saving anything to the database. Passing that error to `web.Fail(err)` turns a passing check into an empty `204 No Content` response and a failing check into a `422` JSON response containing the error messages so Inertia can display them next to the form inputs:
+それらのフィールドが成功した場合でも、ライブチェック中は`r.Validate`が非nilのセンチネルエラーを返すので、ハンドラはデータベースに何も保存する前に停止します。そのエラーを`web.Fail(err)`に渡すと、成功したチェックは空の`204 No Content`レスポンスになり、失敗したチェックはエラーメッセージを含む`422` JSONレスポンスになり、Inertiaがフォームの入力の隣にそれらを表示できます。
 
 ```go
 form, err := r.Validate[StorePost]()
@@ -627,16 +627,16 @@ if err != nil {
 	return web.Fail(err)
 }
 
-// Store the post using form.Title and form.Body...
+// form.Titleとform.Bodyを使って投稿を保存する
 ```
 
 > [!WARNING]
-> Code before `r.Validate` or `r.ValidateInto` runs on every live check. Keep database writes and other side effects after the error check, and only call `Precognitive` on a [route group](routing.md#route-groups) when every handler in the group follows this pattern.
+> `r.Validate`または`r.ValidateInto`より前のコードは、すべてのライブチェックで実行されます。データベースへの書き込みやその他の副作用はエラーチェックの後に置き、[ルートグループ](routing.md#route-groups)のすべてのハンドラがこのパターンに従う場合にだけ`Precognitive`を呼び出してください。
 
 <a name="validating-form-fields"></a>
-#### Validating form fields
+#### フォームフィールドのバリデーション
 
-Inertia's [`useForm`](https://laravel.com/inertia/docs/forms) helper has built-in support for Precognition, so you don't need an extra JavaScript package to validate fields live. Pass the HTTP method and endpoint URL to `useForm`, then call `form.validate` with a field name whenever you want to check that field against your backend rules. For example, you can validate a post's title as soon as the user tabs out of the input:
+Inertiaの[`useForm`](https://laravel.com/inertia/docs/forms)ヘルパはPrecognitionを組み込みでサポートしているので、フィールドをライブでバリデーションするために追加のJavaScriptパッケージは不要です。`useForm`にHTTPメソッドとエンドポイントURLを渡し、そのフィールドをバックエンドのルールに対してチェックしたいときはいつでもフィールド名を指定して`form.validate`を呼び出します。たとえば、ユーザーが入力からフォーカスを外したとたんに投稿のタイトルをバリデーションできます。
 
 ```tsx
 import { useForm } from "@inertiajs/react";
@@ -658,14 +658,14 @@ export default function PostTitle() {
 }
 ```
 
-When `form.validate("title")` runs, Inertia sends the form's current values to `/posts` along with a `Precognition-Validate-Only: title` header. Sending the rest of the form data means rules that depend on other fields (like password confirmation or conditional rules) still work, while the header tells Laravel to only report errors for the field you asked about. You can pass nested paths like `items.*.sku` too, and when the user eventually submits the form, Laravel validates every field as usual. Make sure the route uses `POST`, `PUT`, or `PATCH`, since `GET` and `DELETE` requests put their data in the query string rather than the request body.
+`form.validate("title")`が実行されると、Inertiaはフォームの現在の値を`Precognition-Validate-Only: title`ヘッダとともに`/posts`へ送信します。フォームデータの残りも送信することで、他のフィールドに依存するルール（パスワード確認や条件付きルールなど）も機能し続け、そのヘッダがLaravelに、尋ねられたフィールドのエラーだけを報告するよう伝えます。`items.*.sku`のようなネストされたパスも渡せますし、ユーザーが最終的にフォームを送信したときは、Laravelが通常どおりすべてのフィールドをバリデーションします。`GET`と`DELETE`リクエストはデータをリクエストボディではなくクエリストリングに置くので、ルートには`POST`、`PUT`、`PATCH`のいずれかを使用してください。
 
-Keep in mind that Laravel still runs your [`Rules` method](#adding-rules-from-the-request) during a live check, even when the user has only filled in one field so far. If another field on your form struct is still blank or hasn't finished being typed, that field may hold its zero value while your `Rules` method runs, such as `0` for an empty integer input.
+ユーザーがまだ1つのフィールドしか入力していなくても、ライブチェック中にLaravelが[`Rules`メソッド](#adding-rules-from-the-request)を実行することに注意してください。フォームの構造体の別のフィールドがまだ空や入力途中の場合、`Rules`メソッドの実行中にそのフィールドはゼロ値（たとえば空の整数入力なら`0`）を保持していることがあります。
 
 <a name="handling-file-uploads"></a>
-#### Handling file uploads
+#### ファイルアップロードの処理
 
-Inertia omits file inputs from live validation requests by default so large uploads aren't sent every time a user tabs between fields. If your form requires an uploaded file (like a post's cover image), use `r.IsPrecognitive()` in your [`Rules` method](#adding-rules-from-the-request) so the file is only required when the form is actually submitted:
+Inertiaはデフォルトでライブバリデーションリクエストからファイル入力を除外するので、ユーザーがフィールド間をタブ移動するたびに大きなアップロードが送信されることはありません。フォームがアップロードされたファイルを必須とする場合（投稿のカバー画像など）、[`Rules`メソッド](#adding-rules-from-the-request)で`r.IsPrecognitive()`を使用して、フォームが実際に送信されたときにだけファイルを必須にします。
 
 ```go
 package posts
@@ -693,7 +693,7 @@ func (f *StorePost) Rules(r *web.Request) (validation.Rules, error) {
 }
 ```
 
-If you do want to validate uploaded files live (for example, to check an image's file type or size before the user submits the form), call `validateFiles` on your Inertia form:
+アップロードされたファイルをライブでバリデーションしたい場合（たとえば、ユーザーがフォームを送信する前に画像のファイルタイプやサイズをチェックしたい場合）は、Inertiaフォームで`validateFiles`を呼び出します。
 
 ```tsx
 const form = useForm("post", "/posts", {
@@ -705,9 +705,9 @@ form.validateFiles();
 ```
 
 <a name="managing-middleware-side-effects"></a>
-#### Managing middleware side effects
+#### ミドルウェアの副作用の管理
 
-Because Precognition runs your route's middleware before stopping, you should check whether any middleware performs side effects that shouldn't happen during live validation, such as recording user activity or incrementing an analytics counter. In route middleware, call `r.IsPrecognitive()` to skip that work:
+Precognitionは停止する前にルートのミドルウェアを実行するので、ユーザーアクティビティの記録や分析カウンタのインクリメントのように、ライブバリデーション中に実行されるべきでない副作用を行なうミドルウェアがないかチェックすべきです。ルートミドルウェアでは、その処理をスキップするために`r.IsPrecognitive()`を呼び出します。
 
 ```go
 package activity
@@ -718,21 +718,21 @@ type RecordActivity struct{}
 
 func (RecordActivity) Handle(r *web.Request, next web.Next) *web.Response {
 	if !r.IsPrecognitive() {
-		// Record the user's activity...
+		// ユーザーのアクティビティを記録する
 	}
 
 	return next(r)
 }
 ```
 
-Global middleware runs before Laravel matches a route, so `r.IsPrecognitive()` isn't known yet. In global middleware, call `r.IsAttemptingPrecognition()` instead to check whether the client sent the `Precognition: true` header (though the header alone doesn't guarantee the matched route enables Precognition).
+グローバルミドルウェアはLaravelがルートをマッチする前に実行されるので、この時点では`r.IsPrecognitive()`はまだわかりません。グローバルミドルウェアでは、代わりに`r.IsAttemptingPrecognition()`を呼び出して、クライアントが`Precognition: true`ヘッダを送信したかをチェックします（ただし、ヘッダだけでは、マッチしたルートがPrecognitionを有効にしていることを保証しません）。
 
 <a name="testing-precognition"></a>
-#### Testing Precognition
+#### Precognitionのテスト
 
-You can test live validation in your [HTTP tests](testing.md) by calling `WithPrecognition` on your test client. Calling `WithPrecognition` attaches the `Precognition: true` and `Accept: application/json` headers, matching what Inertia sends from the browser.
+[HTTPテスト](testing.md)でライブバリデーションをテストするには、テストクライアントで`WithPrecognition`を呼び出します。`WithPrecognition`を呼び出すと、Inertiaがブラウザから送信する内容に一致する`Precognition: true`と`Accept: application/json`ヘッダが付きます。
 
-To verify that a single field passes validation while the rest of the form is still empty, include the `Precognition-Validate-Only` header and call `AssertSuccessfulPrecognition()`. That assertion confirms Laravel responded with `204 No Content` and the `Precognition: true` and `Precognition-Success: true` headers, meaning the field passed validation and the rest of the handler didn't run:
+フォームの残りがまだ空のまま、1つのフィールドがバリデーションを通過することを確認するには、`Precognition-Validate-Only`ヘッダを含めて`AssertSuccessfulPrecognition()`を呼び出します。このアサーションは、Laravelが`204 No Content`と、`Precognition: true`および`Precognition-Success: true`ヘッダで応答したこと、つまりそのフィールドがバリデーションを通過しハンドラの残りが実行されなかったことを確認します。
 
 ```go
 client.WithPrecognition().
@@ -741,7 +741,7 @@ client.WithPrecognition().
 	AssertSuccessfulPrecognition()
 ```
 
-When a checked field fails validation, Laravel returns a `422` response containing only the errors for the requested fields, leaving errors on untouched fields out of the response:
+チェックされたフィールドがバリデーションに失敗すると、Laravelは要求されたフィールドのエラーだけを含む`422`レスポンスを返し、触れられていないフィールドのエラーはレスポンスに含めません。
 
 ```go
 client.WithPrecognition().
@@ -753,9 +753,9 @@ client.WithPrecognition().
 ```
 
 <a name="validating-in-a-handler"></a>
-## Validating in a handler
+## ハンドラ内でのバリデーション
 
-Most handlers pass a validation error to `web.Fail`. If you'd like to decide what happens when validation fails, look for a `*web.InputError` with `errors.AsType`. For example, a coupon form in a page's sidebar might send the shopper to their cart rather than back to the previous page. This handler flashes the errors and the input, then redirects to `/cart`:
+ほとんどのハンドラはバリデーションエラーを`web.Fail`に渡します。バリデーションに失敗したときの動作を自分で決めたい場合は、`errors.AsType`で`*web.InputError`を探します。たとえば、ページのサイドバーにあるクーポンフォームは、前のページではなくショッパーのカートへ送るかもしれません。このハンドラはエラーと入力をフラッシュしてから`/cart`へリダイレクトします。
 
 ```go
 package coupons
@@ -776,18 +776,18 @@ func Apply(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Apply the coupon using form...
+	// formを使ってクーポンを適用する
 
 	return web.Redirect("/cart")
 }
 ```
 
-An `InputError`'s `Fields` holds the field errors, and its `Bag` names the form's [bag](#pages-with-several-forms). Chaining `WithErrors` onto a redirect flashes those errors to the session for the next request. Any other error means validation couldn't finish (for example, a database outage during a [`Unique` rule](#database-records)). Pass that error to `web.Fail`, so that Laravel reports it.
+`InputError`の`Fields`はフィールドエラーを保持し、`Bag`はフォームの[バッグ](#pages-with-several-forms)の名前を付けます。リダイレクトに`WithErrors`をチェーンすると、それらのエラーを次のリクエスト用にセッションへフラッシュします。それ以外のエラーは、バリデーションを完了できなかったことを意味します（たとえば、[`Unique`ルール](#database-records)中のデータベース障害）。そのエラーを`web.Fail`に渡し、Laravelに報告させてください。
 
 <a name="adding-rules-in-the-handler"></a>
-### Adding rules in the handler
+### ハンドラ内でのルール追加
 
-Sometimes a rule needs a value that only the handler has, like the team the handler loaded, or a small endpoint doesn't need a package-level form struct. Pass `rule.Field` arguments directly to `r.ValidateInto` to validate an inline struct with rules that capture the handler's values. For example, this handler ignores the team's own row when checking that the new name is unique:
+ルールがハンドラだけが持つ値（ハンドラが読み込んだチームなど）を必要とすることもあれば、小さなエンドポイントがパッケージレベルのフォーム構造体を必要としないこともあります。`rule.Field`の引数を`r.ValidateInto`に直接渡して、ハンドラの値をキャプチャするルールを持つインラインの構造体をバリデーションします。たとえば、このハンドラは新しい名前がユニークであるかをチェックする際に、チーム自身の行を無視します。
 
 ```go
 package teams
@@ -820,22 +820,22 @@ func Rename(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Rename the team...
+	// チーム名を変更する
 
 	return web.Back()
 }
 ```
 
-When you prefer a named form struct with its own `Rules` and `Authorize` methods, add an unexported field for the loaded value, set it on the struct, and call `r.ValidateInto(&form)` with no extra arguments. Binding leaves unexported fields alone, so `Authorize` and `Rules` read what you set. (`ValidateIntoBag` takes a bag name before the pointer for [named error bags](#pages-with-several-forms), and `r.QueryInto` accepts inline `rule.Field` arguments the same way.)
+独自の`Rules`と`Authorize`メソッドを持つ名前付きのフォーム構造体を好む場合は、読み込んだ値用の非公開フィールドを追加して構造体に設定し、追加の引数なしで`r.ValidateInto(&form)`を呼び出します。バインドは非公開フィールドに手を付けないので、`Authorize`と`Rules`は設定した値を読みます。（`ValidateIntoBag`は[名前付きエラーバッグ](#pages-with-several-forms)用にポインタの前にバッグ名を受け取り、`r.QueryInto`も同じようにインラインの`rule.Field`引数を受け付けます。）
 
-If validation fails, Laravel redirects a browser back to the form with the errors and the user's input, and gives an API client a `422` JSON response that lists the errors.
+バリデーションに失敗した場合、Laravelはエラーとユーザーの入力とともにブラウザをフォームへ戻し、APIクライアントにはエラーを列挙した`422` JSONレスポンスを返します。
 
 <a name="adding-errors-after-validation"></a>
-### Adding errors after validation
+### バリデーション後のエラー追加
 
-Rules check one field at a time, so they can't express every piece of your application's business logic. For example, whether a hotel room is free depends on both of the dates a guest picked and on the bookings already in your database.
+ルールは一度に1つのフィールドをチェックするので、アプリケーションのビジネスロジックのすべてを表現することはできません。たとえば、ホテルの部屋が空いているかどうかは、ゲストが選んだ2つの日付と、データベースにすでにある予約の両方に依存します。
 
-For checks like that, validate what the rules can, then do the rest in your handler. If the input fails your check, return `web.Invalid` with the field and its message. The user gets the same response as a failed validation: a redirect back to the form with the errors and the user's input, or a `422` JSON response for an API client:
+そのようなチェックには、ルールでできる範囲をバリデーションし、残りはハンドラで行ないます。入力がチェックに失敗した場合は、フィールドとメッセージを指定して`web.Invalid`を返します。ユーザーはバリデーション失敗時と同じレスポンスを受け取ります。つまり、エラーとユーザーの入力とともにフォームへ戻るリダイレクト、またはAPIクライアントには`422` JSONレスポンスです。
 
 ```go
 package bookings
@@ -883,17 +883,17 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("starts_on", "The room is already booked for some of those dates.")
 	}
 
-	// Store the booking...
+	// 予約を保存する
 
 	return web.RedirectRoute("bookings.index")
 }
 ```
 
-To add an error to a nested field, name the field by its dot-separated path (for example, `items.0.quantity`).
+ネストされたフィールドにエラーを追加するには、ドットで区切ったパスでフィールドを指定します（たとえば`items.0.quantity`）。
 
-If you'd like to collect errors as you go, declare a `validation.Errors` and call `Add` with a field's path and a message for each problem you find. A field may get several messages. Pass the collected errors to `web.InvalidErrors`, and Laravel redirects the user back to the form with every error you added, or gives an API client a `422` JSON response that lists them.
+見つけた問題ごとにエラーを集めたい場合は、`validation.Errors`を宣言し、フィールドのパスとメッセージを指定して`Add`を呼び出します。1つのフィールドに複数のメッセージが付くことがあります。集めたエラーを`web.InvalidErrors`に渡すと、Laravelは追加したすべてのエラーとともにユーザーをフォームへ戻すか、APIクライアントにはそれらを列挙した`422` JSONレスポンスを返します。
 
-For example, this handler checks each item of an order against the stock of its product:
+たとえば、このハンドラは注文の各アイテムを、その商品の在庫と照らしてチェックします。
 
 ```go
 func Store(r *web.Request) *web.Response {
@@ -921,20 +921,20 @@ func Store(r *web.Request) *web.Response {
 		return web.InvalidErrors(invalid)
 	}
 
-	// Store the order...
+	// 注文を保存する
 
 	return web.RedirectRoute("orders.index")
 }
 ```
 
-If the page has [several forms](#pages-with-several-forms), set the error's `Bag` to the form's bag: `&web.InputError{Bag: "booking", Fields: invalid}`.
+ページに[複数のフォーム](#pages-with-several-forms)がある場合、エラーの`Bag`をフォームのバッグに設定します：`&web.InputError{Bag: "booking", Fields: invalid}`。
 
-To validate query string parameters (like search filters that drop bad values, or required OAuth callback parameters), use [`r.Query`](requests.md#query-string-input).
+クエリストリングのパラメータ（不正な値を破棄する検索フィルタや、必須のOAuthコールバックパラメータなど）をバリデーションするには、[`r.Query`](requests.md#query-string-input)を使用してください。
 
 <a name="rules"></a>
-## Available rules
+## 利用できるルール
 
-The sections below list every rule Laravel includes, grouped by the kind of value each rule checks. The rules are in the `go.laravel.com/validation/rule` package. You call a rule that takes settings as a function (`rule.Max(100)`), and use a rule without settings as a value (`rule.Required`):
+以下の節では、Laravelが含むすべてのルールを、各ルールがチェックする値の種類ごとにまとめて列挙します。ルールは`go.laravel.com/validation/rule`パッケージにあります。設定を取るルールは関数として（`rule.Max(100)`）、設定を取らないルールは値として（`rule.Required`）呼び出します。
 
 ```go
 func (f *StorePost) Rules() validation.Rules {
@@ -945,59 +945,59 @@ func (f *StorePost) Rules() validation.Rules {
 }
 ```
 
-Most rules skip a field that's missing, blank, or `null`, so add `rule.Required` to a field that must have a value.
+ほとんどのルールは存在しない、空、または`null`のフィールドをスキップするので、値が必ず必要なフィールドには`rule.Required`を追加してください。
 
 <a name="text-and-choices"></a>
-### Text and choices
+### テキストと選択肢
 
-| Rule | Passes when the value is |
+| ルール | 値が次の場合に通過 |
 | --- | --- |
-| `Min(3)` | Text of at least 3 characters, for a `string` field |
-| `Max(255)` | Text of at most 255 characters, for a `string` field |
-| `In("draft", "published")` | One of the choices. A list passes when every item is one |
-| `NotIn("admin", "root")` | None of the choices |
-| `Confirmed` | The same as the `<name>_confirmation` field (for example, `password_confirmation`) |
-| `Same(&f.Email)` | The same as another field |
-| `Different(&f.Username)` | Different from another field |
-| `Alpha` | Letters only, from any language (for example, `José`) |
-| `AlphaNum` | Letters from any language, and numbers |
-| `AlphaDash` | Letters from any language, numbers, dashes, and underscores |
-| `ASCII` | ASCII characters only. Add it to `AlphaDash` for a username like `jane_doe` |
-| `Lowercase` | Already lowercase |
-| `Uppercase` | Already uppercase |
-| `StartsWith("+1", "+44")` | Starts with one of the prefixes |
-| `EndsWith(".jpg", ".png")` | Ends with one of the suffixes |
-| `DoesntStartWith("_")` | Starts with none of the prefixes |
-| `DoesntEndWith(".exe")` | Ends with none of the suffixes |
-| `Digits(4)` | Exactly 4 digits |
-| `DigitsBetween(4, 6)` | Between 4 and 6 digits |
-| `MinDigits(4)` | At least 4 digits |
-| `MaxDigits(6)` | At most 6 digits |
-| `String` | Text, for a field of type `any`. `string` fields have this rule already |
+| `Min(3)` | `string`フィールドのテキストが3文字以上 |
+| `Max(255)` | `string`フィールドのテキストが255文字以下 |
+| `In("draft", "published")` | 選択肢のいずれか。リストは各アイテムが選択肢のいずれかであれば通過 |
+| `NotIn("admin", "root")` | 選択肢のいずれでもない |
+| `Confirmed` | `<name>_confirmation`フィールド（たとえば`password_confirmation`）と同じ |
+| `Same(&f.Email)` | 別のフィールドと同じ |
+| `Different(&f.Username)` | 別のフィールドと異なる |
+| `Alpha` | 任意の言語の文字のみ（たとえば`José`） |
+| `AlphaNum` | 任意の言語の文字と数字 |
+| `AlphaDash` | 任意の言語の文字、数字、ダッシュ、アンダースコア |
+| `ASCII` | ASCII文字のみ。`jane_doe`のようなユーザー名のために`AlphaDash`に追加 |
+| `Lowercase` | すでに小文字 |
+| `Uppercase` | すでに大文字 |
+| `StartsWith("+1", "+44")` | いずれかの接頭辞で始まる |
+| `EndsWith(".jpg", ".png")` | いずれかの接尾辞で終わる |
+| `DoesntStartWith("_")` | いずれの接頭辞でも始まらない |
+| `DoesntEndWith(".exe")` | いずれの接尾辞でも終わらない |
+| `Digits(4)` | ちょうど4桁の数字 |
+| `DigitsBetween(4, 6)` | 4桁から6桁の数字 |
+| `MinDigits(4)` | 4桁以上の数字 |
+| `MaxDigits(6)` | 6桁以下の数字 |
+| `String` | `any`型のフィールドのテキスト。`string`フィールドはすでにこのルールを持つ |
 
-Lengths count characters, not bytes, and limits are inclusive.
+長さはバイトではなく文字を数え、上限は包含です。
 
-`In` and `NotIn` also take the constants of an enum type: `rule.In(StatusDraft, StatusPublished)`. The rules compare each constant as a request would send it, so an `int` enum without a `MarshalText` method accepts `0` and `1`. If your choices are in a `[]string`, spread the slice into `In` with `rule.In(kinds...)`.
+`In`と`NotIn`は列挙型の定数も受け取ります：`rule.In(StatusDraft, StatusPublished)`。ルールは各定数をリクエストが送信する形で比較するので、`MarshalText`メソッドのない`int`の列挙型は`0`と`1`を受け付けます。選択肢が`[]string`にある場合は、`rule.In(kinds...)`でスライスを`In`に展開します。
 
 <a name="sizes-and-numbers"></a>
-### Sizes and numbers
+### サイズと数値
 
-| Rule | Passes when the value is |
+| ルール | 値が次の場合に通過 |
 | --- | --- |
-| `Min(1)` | At least 1 |
-| `Max(100)` | At most 100 |
-| `Between(1, 99)` | From 1 to 99, inclusive |
-| `Size(12)` | Exactly 12 |
-| `GT(&f.Minimum)` | Greater than another field |
-| `GTE(&f.Minimum)` | Greater than or equal to another field |
-| `LT(&f.Price)` | Less than another field |
-| `LTE(&f.Price)` | Less than or equal to another field |
-| `Decimal(2)` | A number with exactly 2 decimal places |
-| `DecimalBetween(2, 4)` | A number with 2 to 4 decimal places |
-| `MultipleOf(12)` | A multiple of 12 |
-| `Numeric`, `Integer`, `Boolean` | A number, a whole number, or a boolean, for a field of type `any` or `string` |
+| `Min(1)` | 1以上 |
+| `Max(100)` | 100以下 |
+| `Between(1, 99)` | 1から99まで、両端を含む |
+| `Size(12)` | ちょうど12 |
+| `GT(&f.Minimum)` | 別のフィールドより大きい |
+| `GTE(&f.Minimum)` | 別のフィールド以上 |
+| `LT(&f.Price)` | 別のフィールドより小さい |
+| `LTE(&f.Price)` | 別のフィールド以下 |
+| `Decimal(2)` | 小数点以下がちょうど2桁の数値 |
+| `DecimalBetween(2, 4)` | 小数点以下が2桁から4桁の数値 |
+| `MultipleOf(12)` | 12の倍数 |
+| `Numeric`、`Integer`、`Boolean` | `any`または`string`型のフィールドの数値、整数、または真偽値 |
 
-The size rules, `Min`, `Max`, `Between`, `Size`, and the comparisons, measure a field by its Go type: characters for a `string`, the value for a number, items for a slice or map, and kilobytes for an upload. So `rule.Max(100)` on a title allows 100 characters, and on an `int` it allows up to 100. They accept numbers sent as text, such as a form's `"12"`. For example, this form accepts an order of 1 to 100 items, and an optional rating from 0 to 5:
+サイズのルール（`Min`、`Max`、`Between`、`Size`）と比較ルールは、Goの型に応じてフィールドを測ります。`string`なら文字数、数値ならその値、スライスやマップならアイテム数、アップロードならキロバイトです。したがって、タイトルに対する`rule.Max(100)`は100文字を許可し、`int`に対するものは100までを許可します。フォームの`"12"`のようにテキストとして送信された数値も受け付けます。たとえば、このフォームは1個から100個の注文と、0から5のオプションの評価を受け付けます。
 
 ```go
 type StoreOrder struct {
@@ -1014,7 +1014,7 @@ func (f *StoreOrder) Rules() validation.Rules {
 ```
 
 <a name="comparing-numeric-fields"></a>
-`GT`, `GTE`, `LT`, and `LTE` always take a pointer to another field, never a literal number. Use `Min`, `Max`, or `Between` for a fixed limit. A comparison fails when the other field is missing, so add `rule.Required` to that field if clients must send it:
+`GT`、`GTE`、`LT`、`LTE`は常に別のフィールドへのポインタを取り、リテラルの数値を取ることはありません。固定の上限には`Min`、`Max`、`Between`を使用してください。比較は、もう一方のフィールドが存在しない場合に失敗するので、クライアントがそのフィールドを必ず送信する必要がある場合は`rule.Required`を追加してください。
 
 ```go
 type PriceRange struct {
@@ -1031,9 +1031,9 @@ func (f *PriceRange) Rules() validation.Rules {
 ```
 
 <a name="decimal-places-and-multiples"></a>
-#### Decimal places and multiples
+#### 小数点以下と倍数
 
-`Decimal` counts the decimal places the user wrote. With `rule.Decimal(2)`, `"12.50"` passes, while `"12"`, `"12.5"`, and `"12.500"` fail. `MultipleOf` divides exactly, without a float's rounding, so `rule.MultipleOf(0.01)` passes `"19.99"`. Add `rule.Min(0)` if a price can't be negative:
+`Decimal`はユーザーが書いた小数点以下の桁数を数えます。`rule.Decimal(2)`では`"12.50"`は通過しますが、`"12"`、`"12.5"`、`"12.500"`は失敗します。`MultipleOf`は浮動小数点の丸めなしで正確に割るので、`rule.MultipleOf(0.01)`は`"19.99"`を通過します。価格が負にならない場合は`rule.Min(0)`を追加します。
 
 ```go
 package products
@@ -1057,28 +1057,28 @@ func (f *StoreProduct) Rules() validation.Rules {
 }
 ```
 
-For money and other exact amounts, declare the field as a `numeric.Decimal` rather than a `float64`. `Validate` reads form text and JSON numbers into a `numeric.Decimal` without rounding them, and a `float64` field receives an approximate value.
+金額やその他の正確な値では、フィールドを`float64`ではなく`numeric.Decimal`として宣言します。`Validate`はフォームのテキストとJSONの数値を丸めずに`numeric.Decimal`へ読み込みますが、`float64`フィールドは近似値を受け取ります。
 
 <a name="dates-and-times"></a>
-### Dates and times
+### 日付と時刻
 
-| Rule | Passes when the value is |
+| ルール | 値が次の場合に通過 |
 | --- | --- |
-| `Date` | A real calendar date (for example, `2024-02-29`) |
-| `DateTime` | A timestamp with seconds and a UTC offset (for example, `2024-02-29T09:30:00Z`) |
-| `DateFormat("02/01/2006")` | Text in one of the layouts |
-| `Timezone` | A time zone name (for example, `America/Chicago`) |
-| `After(&f.StartsOn)` | After another field's date or time, or after a fixed `date.Date` or `time.Time` |
-| `AfterOrEqual(&f.StartsOn)` | On or after another field's date or time, or a fixed `date.Date` or `time.Time` |
-| `Before(&f.EndsOn)` | Before another field's date or time, or before a fixed `date.Date` or `time.Time` |
-| `BeforeOrEqual(&f.EndsOn)` | On or before another field's date or time, or a fixed `date.Date` or `time.Time` |
-| `DateEquals(&f.StartsOn)` | The same as another field's date or time, or a fixed `date.Date` or `time.Time` |
-| `AfterToday` | A date after today |
-| `TodayOrAfter` | Today or a later date |
-| `BeforeToday` | A date before today |
-| `TodayOrBefore` | Today or an earlier date |
+| `Date` | 実際のカレンダー上の日付（たとえば`2024-02-29`） |
+| `DateTime` | 秒とUTCオフセットを持つタイムスタンプ（たとえば`2024-02-29T09:30:00Z`） |
+| `DateFormat("02/01/2006")` | いずれかのレイアウトのテキスト |
+| `Timezone` | タイムゾーン名（たとえば`America/Chicago`） |
+| `After(&f.StartsOn)` | 別のフィールドの日付または時刻より後、または固定の`date.Date`もしくは`time.Time`より後 |
+| `AfterOrEqual(&f.StartsOn)` | 別のフィールドの日付または時刻と同じか後、または固定の`date.Date`もしくは`time.Time`と同じか後 |
+| `Before(&f.EndsOn)` | 別のフィールドの日付または時刻より前、または固定の`date.Date`もしくは`time.Time`より前 |
+| `BeforeOrEqual(&f.EndsOn)` | 別のフィールドの日付または時刻と同じか前、または固定の`date.Date`もしくは`time.Time`と同じか前 |
+| `DateEquals(&f.StartsOn)` | 別のフィールドの日付または時刻、または固定の`date.Date`もしくは`time.Time`と同じ |
+| `AfterToday` | 今日より後の日付 |
+| `TodayOrAfter` | 今日またはそれより後の日付 |
+| `BeforeToday` | 今日より前の日付 |
+| `TodayOrBefore` | 今日またはそれより前の日付 |
 
-An HTML `<input type="date">` submits a date like `2024-02-29`. Declare the field as a [`date.Date`](time.md#calendar-dates) from `go.laravel.com/date`, and Laravel checks that the value is a real calendar date, as the `Date` rule does. Your handler then receives a typed date:
+HTMLの`<input type="date">`は`2024-02-29`のような日付を送信します。フィールドを`go.laravel.com/date`の[`date.Date`](time.md#calendar-dates)として宣言すると、Laravelは`Date`ルールと同じように値が実際のカレンダー上の日付かをチェックします。ハンドラは型付きの日付を受け取ります。
 
 ```go
 package bookings
@@ -1102,14 +1102,14 @@ func (f *StoreBooking) Rules() validation.Rules {
 }
 ```
 
-In this example, a guest may book a stay that starts today or later, and ends on or after the day it starts. Laravel compares dates with today's date in UTC, from the application's clock, so today may already be tomorrow for a user in another part of the world. A test may move today with the test client's [`TravelTo`](testing.md#time-travel).
+この例では、ゲストは今日以降に始まり、開始日と同じ日かそれ以降に終わる滞在を予約できます。Laravelはアプリケーションの時計からUTCの今日の日付と比較するので、世界の別の地域のユーザーにとっては今日がすでに明日である可能性があります。テストでは、テストクライアントの[`TravelTo`](testing.md#time-travel)で今日を移動できます。
 
-`Timezone` accepts a name from the IANA time zone database, such as `America/Chicago` or `UTC`. Declare the field as a `string`, and pass it to `time.LoadLocation` when you'd like to show a time in the user's time zone. For example, `date.TodayIn(r, loc)` returns the current date in that zone. To learn more, check out the dates and time guide's section on [timezones](time.md#timezones).
+`Timezone`は`America/Chicago`や`UTC`のようなIANAタイムゾーンデータベースの名前を受け付けます。フィールドを`string`として宣言し、ユーザーのタイムゾーンで時刻を表示したい場合には`time.LoadLocation`へ渡します。たとえば、`date.TodayIn(r, loc)`はそのゾーンの現在の日付を返します。詳しくは、日付と時刻ガイドの[タイムゾーン](time.md#timezones)の節をご覧ください。
 
 <a name="date-times"></a>
-#### Date-times
+#### 日時
 
-`DateTime` requires an RFC 3339 timestamp with seconds and a UTC offset (`2024-02-29T09:30:00Z` or `2024-02-29T09:30:00-05:00`). A `time.Time` field checks this format on its own, as the `DateTime` rule does, and your handler receives the moment in time the value describes. When a rule like `After` compares two timestamps, it compares the moments they describe, not the clock times as written. For example, `2024-02-29T09:30:00-05:00` is after `2024-02-29T10:00:00Z`, because 9:30 in New York is 14:30 in UTC:
+`DateTime`は秒とUTCオフセットを持つRFC 3339タイムスタンプを要求します（`2024-02-29T09:30:00Z`または`2024-02-29T09:30:00-05:00`）。`time.Time`フィールドは`DateTime`ルールと同じように自力でこの形式をチェックし、ハンドラはその値が表す時点を受け取ります。`After`のようなルールが2つのタイムスタンプを比較するときは、書かれた時計の時刻ではなく、それらが表す時点を比較します。たとえば、`2024-02-29T09:30:00-05:00`は`2024-02-29T10:00:00Z`より後です。ニューヨークの9:30はUTCでは14:30だからです。
 
 ```go
 type StoreAppointment struct {
@@ -1126,14 +1126,14 @@ func (f *StoreAppointment) Rules() validation.Rules {
 ```
 
 > [!NOTE]
-> An HTML `<input type="datetime-local">` submits a time without an offset (like `2024-02-29T09:30`), so a `time.Time` field can't read it. Declare the field as a `string` with `rule.DateFormat("2006-01-02T15:04")`, and parse it in your handler with `time.ParseInLocation` and the time zone you choose.
+> HTMLの`<input type="datetime-local">`はオフセットなしの時刻（`2024-02-29T09:30`など）を送信するので、`time.Time`フィールドはそれを読み取れません。フィールドを`string`として宣言し`rule.DateFormat("2006-01-02T15:04")`を付け、ハンドラで選択したタイムゾーンと`time.ParseInLocation`を使って解析してください。
 
 <a name="date-formats"></a>
-#### Date formats
+#### 日付フォーマット
 
-The `Date` and `DateTime` rules accept only the standard formats that a browser's date inputs and most APIs send (`2024-02-29`). Sometimes dates arrive in another format, like a birthday that users type as `29/02/2024` into a plain text input. For those fields, use `DateFormat` instead, with the layout you expect, written for [`time.Parse`](https://pkg.go.dev/time#pkg-constants) (for example, `02/01/2006`). The text must be a real date in exactly that layout, so `02/01/2006` rejects both `29/02/2023` and `1/02/2024`.
+`Date`と`DateTime`ルールは、ブラウザの日付入力やほとんどのAPIが送信する標準のフォーマット（`2024-02-29`）だけを受け付けます。日付が別のフォーマットで届くことがあります。たとえば、ユーザーが誕生日をプレーンテキスト入力に`29/02/2024`と入力する場合です。そのようなフィールドでは、代わりに`DateFormat`を、期待するレイアウトとともに[`time.Parse`](https://pkg.go.dev/time#pkg-constants)用に書いて使用します（たとえば`02/01/2006`）。テキストはまさにそのレイアウトの実際の日付でなければならないので、`02/01/2006`は`29/02/2023`も`1/02/2024`も拒否します。
 
-Since the text isn't in a standard format, declare the field as a `string`, and parse it into a date after validation:
+テキストが標準のフォーマットではないので、フィールドを`string`として宣言し、バリデーションの後に日付へ解析します。
 
 ```go
 package profile
@@ -1167,13 +1167,13 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Store the birthday...
+	// 誕生日を保存する
 
 	return web.Back()
 }
 ```
 
-The date comparison rules, including `After` and `TodayOrAfter`, read a field in its own `DateFormat`, so you may compare dates that arrive in another format too:
+`After`や`TodayOrAfter`を含む日付の比較ルールは、フィールドをその`DateFormat`で読み取るので、別のフォーマットで届く日付も比較できます。
 
 ```go
 type StoreBooking struct {
@@ -1190,27 +1190,27 @@ func (f *StoreBooking) Rules() validation.Rules {
 ```
 
 <a name="formats"></a>
-### Formats
+### フォーマット
 
-| Rule | Passes when the value is |
+| ルール | 値が次の場合に通過 |
 | --- | --- |
-| `Email` | An email address |
-| `URL` | An `http` or `https` URL |
-| `URLSchemes("https", "wss")` | A URL with one of the schemes |
-| `UUID` | A UUID in its hyphenated form |
-| `UUIDVersion(7)` | A UUID of version 7 |
-| `ULID` | A ULID |
-| `IP` | An IPv4 or IPv6 address |
-| `IPv4` | An IPv4 address |
-| `IPv6` | An IPv6 address |
-| `MACAddress` | A MAC address |
-| `HexColor` | A color like `#1e90ff` |
-| `JSON` | JSON text |
-| `Base64` | Padded Base64 text |
-| `Regex("^[A-Z]{3}$")` | Text that matches the pattern |
-| `NotRegex("(?i)admin")` | Text that doesn't match the pattern |
+| `Email` | メールアドレス |
+| `URL` | `http`または`https`のURL |
+| `URLSchemes("https", "wss")` | いずれかのスキームを持つURL |
+| `UUID` | ハイフン付き形式のUUID |
+| `UUIDVersion(7)` | バージョン7のUUID |
+| `ULID` | ULID |
+| `IP` | IPv4またはIPv6アドレス |
+| `IPv4` | IPv4アドレス |
+| `IPv6` | IPv6アドレス |
+| `MACAddress` | MACアドレス |
+| `HexColor` | `#1e90ff`のような色 |
+| `JSON` | JSONテキスト |
+| `Base64` | パディング付きのBase64テキスト |
+| `Regex("^[A-Z]{3}$")` | パターンに一致するテキスト |
+| `NotRegex("(?i)admin")` | パターンに一致しないテキスト |
 
-For example, this form checks a contact's email address, an optional website, and a callback URL that must use HTTPS:
+たとえば、このフォームは連絡先のメールアドレス、オプションのWebサイト、およびHTTPSを使わなければならないコールバックURLをチェックします。
 
 ```go
 type UpdateContact struct {
@@ -1228,35 +1228,35 @@ func (f *UpdateContact) Rules() validation.Rules {
 }
 ```
 
-For an IP address, you may declare the field as a `netip.Addr` instead of using the `IP` rule. Laravel checks the value's format as the rule would, and shows the rule's error message when the format is wrong. Your handler then receives the parsed address.
+IPアドレスについては、`IP`ルールを使う代わりにフィールドを`netip.Addr`として宣言できます。Laravelはルールと同じように値の形式をチェックし、形式が間違っている場合はルールのエラーメッセージを表示します。ハンドラは解析済みのアドレスを受け取ります。
 
 <a name="regular-expressions"></a>
-#### Regular expressions
+#### 正規表現
 
-Patterns use Go's [`regexp` syntax](https://pkg.go.dev/regexp/syntax), without `/` delimiters. A pattern matches anywhere in the text, so anchor it with `^` and `$` to match the whole value:
+パターンはGoの[`regexp`構文](https://pkg.go.dev/regexp/syntax)を使用し、`/`デリミタは付けません。パターンはテキストのどこにでも一致するので、値全体に一致させるには`^`と`$`でアンカーしてください。
 
 ```go
 rule.Field(&f.SKU, rule.Required, rule.Regex(`^[A-Z]{3}-[0-9]{4}$`))
 ```
 
-Go's `regexp` syntax doesn't support look-around or backreferences.
+Goの`regexp`構文は先読み・後読みや後方参照をサポートしません。
 
 <a name="presence-and-acceptance"></a>
-### Presence and acceptance
+### 存在と承諾
 
-| Rule | Passes when the field is |
+| ルール | フィールドが次の場合に通過 |
 | --- | --- |
-| `Required` | Present and not empty. `0` and `false` pass |
-| `Filled` | Not empty, if it's present |
-| `Present` | Present, even if empty |
-| `Missing` | Absent. Even a `null` fails |
-| `Prohibited` | Absent or empty |
-| `Accepted` | `"yes"`, `"on"`, `"1"`, `1`, `true`, or `"true"` |
-| `Declined` | `"no"`, `"off"`, `"0"`, `0`, `false`, or `"false"` |
+| `Required` | 存在し、空でない。`0`と`false`は通過 |
+| `Filled` | 存在する場合、空でない |
+| `Present` | 存在する、空であっても |
+| `Missing` | 存在しない。`null`でも失敗 |
+| `Prohibited` | 存在しない、または空 |
+| `Accepted` | `"yes"`、`"on"`、`"1"`、`1`、`true`、または`"true"` |
+| `Declined` | `"no"`、`"off"`、`"0"`、`0`、`false`、または`"false"` |
 
-An empty value is `null`, blank text, or an empty list. Unlike other rules, these rules check fields that are missing or empty. When one of them fails, Laravel skips the field's later rules. The one rule that doesn't do this is `Prohibited`. If a field the user shouldn't have sent is also malformed, the user sees both errors. To learn more about rules that only apply when a condition holds, check out [conditional rules](#conditional-rules).
+空の値とは`null`、空白のテキスト、または空のリストです。他のルールと違い、これらのルールは存在しない、または空のフィールドをチェックします。そのいずれかが失敗すると、Laravelはそのフィールドの後ろのルールをスキップします。これを行なわない唯一のルールが`Prohibited`です。ユーザーが送るべきでないフィールドが不正な形式でもある場合、ユーザーは両方のエラーを見ます。条件が成り立つときにだけ適用されるルールについて詳しくは、[条件付きルール](#conditional-rules)をご覧ください。
 
-Use `Accepted` for a checkbox that the user must tick, like accepting your terms of service. A browser doesn't submit an unchecked checkbox at all, so an optional checkbox needs no rule: its `bool` field is `false` when the box isn't checked:
+ユーザーがチェックしなければならないチェックボックス（利用規約への同意など）には`Accepted`を使用します。ブラウザはチェックされていないチェックボックスをまったく送信しないので、オプションのチェックボックスにはルールは不要です。チェックされていない場合、その`bool`フィールドは`false`です。
 
 ```go
 package auth
@@ -1284,9 +1284,9 @@ func (f *Register) Rules() validation.Rules {
 ```
 
 <a name="database-records"></a>
-### Database records
+### データベースレコード
 
-`model.Unique` checks that no row of a [model's](models.md) table already has the submitted value (for example, a slug or email address that's already taken). `model.Exists` checks that some row of a model's table has the submitted value (like the ID of a category the user picked):
+`model.Unique`は、[モデル](models.md)のテーブルのどの行にも送信された値（たとえば、すでに使われているスラッグやメールアドレス）がすでに存在しないことをチェックします。`model.Exists`は、モデルのテーブルのある行が送信された値（ユーザーが選んだカテゴリのIDなど）を持つことをチェックします。
 
 ```go
 type StorePost struct {
@@ -1304,36 +1304,36 @@ func (f *StorePost) Rules() validation.Rules {
 }
 ```
 
-When you omit the column name, `model.Unique` checks the column matching the validated field's name (`slug` for `Slug`), and `model.Exists` checks the model's `ID` column (`id`). If the form field and column have different names, pass the column name explicitly:
+カラム名を省略すると、`model.Unique`はバリデーション対象フィールドの名前に対応するカラム（`Slug`なら`slug`）をチェックし、`model.Exists`はモデルの`ID`カラム（`id`）をチェックします。フォームのフィールドとカラムの名前が異なる場合は、カラム名を明示的に渡します。
 
 ```go
 rule.Field(&f.NewEmail, rule.Required, rule.Email, model.Unique[models.User]("email")),
 rule.Field(&f.CategorySlug, rule.Required, model.Exists[models.Category]("slug")),
 ```
 
-Both rules check column names against the model's struct fields, so a misspelled column panics right away.
+どちらのルールもカラム名をモデルの構造体フィールドと照合するので、カラム名を打ち間違えると即座にpanicします。
 
-For a table without a model, pass the table name and column name to `rule.Unique` or `rule.Exists`:
+モデルのないテーブルでは、テーブル名とカラム名を`rule.Unique`または`rule.Exists`に渡します。
 
 ```go
 rule.Field(&f.Slug, rule.Required, rule.Max(255), rule.Unique("posts", "slug")),
 rule.Field(&f.CategoryID, rule.Required, rule.Exists("categories", "id")),
 ```
 
-Both pairs of rules query the request's [database](database.md), inside the request's transaction when it has one. When they fail, the user sees messages such as "The slug has already been taken." and "The selected category id is invalid."
+どちらのペアのルールもリクエストの[データベース](database.md)に問い合わせ、リクエストにトランザクションがある場合はその中で実行します。失敗すると、ユーザーは"The slug has already been taken."や"The selected category id is invalid."のようなメッセージを見ます。
 
-Each rule checks one value. To check each ID in a list, put `model.Exists` inside `rule.Each`, as `TagIDs` does in this example. That runs one query per item, so limit how many items the list may hold with `rule.Max`.
+各ルールは1つの値をチェックします。リストの各IDをチェックするには、この例の`TagIDs`のように`model.Exists`を`rule.Each`の中に置きます。これはアイテムごとに1回のクエリを実行するので、`rule.Max`でリストが保持できるアイテム数を制限してください。
 
-The comparison follows the column's collation. A MySQL column with a case-insensitive collation finds `Taylor@example.com` when the row has `taylor@example.com`, while PostgreSQL and SQLite compare text exactly. For fields whose casing you want to normalize before validation and storage (like email addresses), add `transform:"lowercase"` as [Transforming input fields](#transforming-input-fields) describes. When you want to keep the user's original casing (for example, a username or display name) while still rejecting case-insensitive duplicates across every database, call `IgnoreCase()` on `model.Unique` or `rule.Unique`:
+比較はカラムの照合順序に従います。大文字小文字を区別しない照合順序のMySQLカラムは、行に`taylor@example.com`があれば`Taylor@example.com`を見つけますが、PostgreSQLとSQLiteはテキストを厳密に比較します。大文字小文字をバリデーションと保存の前に正規化したいフィールド（メールアドレスなど）には、[入力フィールドの変換](#transforming-input-fields)で説明するように`transform:"lowercase"`を追加してください。ユーザーの元の大文字小文字（ユーザー名や表示名など）を保持しつつ、すべてのデータベースで大文字小文字を区別しない重複を拒否したい場合は、`model.Unique`または`rule.Unique`で`IgnoreCase()`を呼び出します。
 
 ```go
 rule.Field(&f.Username, rule.Required, model.Unique[models.User]().IgnoreCase())
 ```
 
 <a name="ignoring-a-row"></a>
-#### Ignoring a row
+#### 行の無視
 
-When users update their profile, their current email address is already in the `users` table, so a plain `Unique` rule reports it as taken. Use `Ignore` to skip a given model or ID from the check. In this example, the route runs behind the [`auth.Authenticate` middleware](authentication.md#protecting-routes), so `Rules` reads the logged-in user from the request and ignores their row:
+ユーザーがプロフィールを更新するとき、現在のメールアドレスはすでに`users`テーブルにあるので、単純な`Unique`ルールはそれを使用済みとして報告します。`Ignore`を使って、指定したモデルやIDをチェックからスキップします。この例では、ルートは[`auth.Authenticate`ミドルウェア](authentication.md#protecting-routes)の背後で実行されるので、`Rules`はリクエストからログイン済みのユーザーを読み、その行を無視します。
 
 ```go
 package profile
@@ -1364,12 +1364,12 @@ func (f *UpdateEmail) Rules(r *web.Request) (validation.Rules, error) {
 }
 ```
 
-`model.Unique`'s `Ignore` accepts either the model (value or pointer) or its raw ID, and skips the row matching the model's ID column. On `rule.Unique`, `Ignore` takes the ID and skips the row whose `id` column matches. A page that edits another record has the same problem: on `PUT /teams/{team}`, the team's own row already holds its current name, so pass the team instead, as the [`RenameTeam` form](#adding-rules-in-the-handler) does.
+`model.Unique`の`Ignore`はモデル（値またはポインタ）かその生のIDを受け取り、モデルのIDカラムに一致する行をスキップします。`rule.Unique`では、`Ignore`はIDを受け取り、`id`カラムが一致する行をスキップします。別のレコードを編集するページも同じ問題を抱えます。`PUT /teams/{team}`ではチーム自身の行がすでに現在の名前を保持しているので、[`RenameTeam`フォーム](#adding-rules-in-the-handler)が行なうように、代わりにそのチームを渡します。
 
 <a name="filtering-rows"></a>
-#### Filtering rows
+#### 行のフィルタリング
 
-Sometimes only some rows should count, like categories that haven't been archived. `Where` limits a `Unique` or `Exists` rule to the rows whose column holds a value, or is null when the value is `nil`. For example, this rule only accepts categories that aren't archived:
+アーカイブされていないカテゴリのように、一部の行だけが対象になることがあります。`Where`は`Unique`または`Exists`ルールを、カラムがその値を持つ行（値が`nil`の場合はnullの行）に限定します。たとえば、このルールはアーカイブされていないカテゴリだけを受け付けます。
 
 ```go
 rule.Field(&f.CategoryID,
@@ -1378,7 +1378,7 @@ rule.Field(&f.CategoryID,
 )
 ```
 
-For conditions that `Where` can't express, `WhereGroup` takes a function that adds them to a [model query](models.md#filtering-models) (or a `*db.Query` on `rule.Unique` and `rule.Exists`). Laravel puts the conditions in parentheses, so an `OrWhere` stays inside them. For example, in a `Rules` method that takes the request, this rule accepts a public category or one the user owns:
+`Where`で表現できない条件には、`WhereGroup`がそれを[モデルクエリ](models.md#filtering-models)（または`rule.Unique`と`rule.Exists`では`*db.Query`）に追加する関数を受け取ります。Laravelは条件を括弧で包むので、`OrWhere`もその中に収まります。たとえば、リクエストを受け取る`Rules`メソッドでは、このルールは公開カテゴリまたはユーザーが所有するカテゴリを受け付けます。
 
 ```go
 user := r.User[models.User]()
@@ -1390,7 +1390,7 @@ categories := model.Exists[models.Category]().WhereGroup(
 )
 ```
 
-When a condition needs a route parameter, build the rules from the request. Here, an invitation's email must be unique within the team in the route, not across all teams:
+条件がルートパラメータを必要とする場合は、リクエストからルールを構築します。ここでは、招待のメールアドレスはすべてのチームをまたいでではなく、ルートのチームの中でユニークでなければなりません。
 
 ```go
 package invitations
@@ -1430,16 +1430,16 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Send the invitation to form.Email...
+	// form.Emailへ招待を送信する
 
 	return web.Back()
 }
 ```
 
 <a name="passwords"></a>
-### Passwords
+### パスワード
 
-Use `rule.Password` on forms that accept a new password, such as registration or password reset:
+登録やパスワードリセットのように新しいパスワードを受け付けるフォームでは`rule.Password`を使用します。
 
 ```go
 package auth
@@ -1463,36 +1463,36 @@ func (f *Register) Rules() validation.Rules {
 }
 ```
 
-By default, `rule.Password` requires at least 8 characters. To configure your application's password requirements in one place, set `Password` on `laravel.Options` in `bootstrap/app.go`:
+デフォルトでは、`rule.Password`は少なくとも8文字を要求します。アプリケーションのパスワード要件を1か所で設定するには、`bootstrap/app.go`の`laravel.Options`で`Password`を設定します。
 
 ```go
 return laravel.Options{
-	// ...
+	// …
 	Password: rule.Password.Min(8).Letters().MixedCase().Numbers(),
 }
 ```
 
-| Method | Requires |
+| メソッド | 要求 |
 | --- | --- |
-| `Min(8)` | At least 8 characters |
-| `Max(64)` | At most 64 characters |
-| `Letters()` | At least one letter |
-| `MixedCase()` | At least one uppercase and one lowercase letter |
-| `Numbers()` | At least one number |
-| `Symbols()` | At least one symbol, punctuation character, or space |
+| `Min(8)` | 少なくとも8文字 |
+| `Max(64)` | 64文字以下 |
+| `Letters()` | 少なくとも1つの文字 |
+| `MixedCase()` | 少なくとも1つの大文字と1つの小文字 |
+| `Numbers()` | 少なくとも1つの数字 |
+| `Symbols()` | 少なくとも1つの記号、句読点、またはスペース |
 
-If a specific form needs different requirements than your application defaults (for example, an admin password requiring 12 characters and a symbol), chain those methods directly onto `rule.Password` on that field:
+特定のフォームがアプリケーションのデフォルトとは異なる要件を必要とする場合（たとえば、管理者パスワードに12文字と記号を要求する場合）は、それらのメソッドをそのフィールドの`rule.Password`に直接チェーンします。
 
 ```go
 rule.Field(&f.Password, rule.Required, rule.Password.Min(12).Symbols(), hash.Password, rule.Confirmed)
 ```
 
-A password that misses more than one requirement reports a message for each one. Call `Message` to replace them with a single message.
+複数の要件を満たさないパスワードは、要件ごとにメッセージを報告します。単一のメッセージに置き換えるには`Message`を呼び出します。
 
 <a name="current-password"></a>
-### Current password
+### 現在のパスワード
 
-`auth.CurrentPassword` checks that the field matches the logged-in user's password. Use it on forms that change a user's password or email address:
+`auth.CurrentPassword`は、フィールドがログイン済みユーザーのパスワードと一致することをチェックします。ユーザーのパスワードやメールアドレスを変更するフォームで使用します。
 
 ```go
 package profile
@@ -1517,14 +1517,14 @@ func (f *UpdatePassword) Rules() validation.Rules {
 }
 ```
 
-The rule fails with "The password is incorrect." for a wrong password and for a guest. It reads the user from the session or a [request guard](authentication.md#stateless-authentication).
+このルールは、パスワードが間違っている場合とゲストの場合に"The password is incorrect."で失敗します。ユーザーはセッションまたは[リクエストガード](authentication.md#stateless-authentication)から読み取ります。
 
-Give every new password the [`hash.Password`](hashing.md#password-length) rule, as this form does. It keeps the password within the 72 bytes that bcrypt hashes.
+このフォームが行なうように、すべての新しいパスワードに[`hash.Password`](hashing.md#password-length)ルールを付けてください。パスワードをbcryptがハッシュする72バイト以内に収めます。
 
 <a name="files"></a>
-### Files
+### ファイル
 
-To validate an [uploaded file](requests.md#files), declare it as a `*web.Upload` field and give the field the file's rules. Your handler then receives the file in the validated struct, so it may store the file. For example, say your `User` model has an `avatar_path` column:
+[アップロードされたファイル](requests.md#files)をバリデーションするには、`*web.Upload`フィールドとして宣言し、そのフィールドにファイル用のルールを設定します。ハンドラはバリデーション済みの構造体でファイルを受け取るので、ファイルを保存できます。たとえば、`User`モデルに`avatar_path`カラムがあるとします。
 
 ```go
 package profile
@@ -1574,27 +1574,27 @@ func Update(r *web.Request) *web.Response {
 }
 ```
 
-A `*web.Upload` field is `nil` when the request sends no file, so the optional `Resume` field needs no extra rule. For an `<input type="file" name="photos[]" multiple>`, declare the field as a `[]*web.Upload`. Rules outside `rule.Each` count the files, and rules inside `rule.Each` check each file: `rule.Field(&f.Photos, rule.Max(5), rule.Each(rule.Image, rule.Max(5120)))`.
+`*web.Upload`フィールドは、リクエストがファイルを送信しない場合は`nil`なので、オプションの`Resume`フィールドには追加のルールは不要です。`<input type="file" name="photos[]" multiple>`の場合は、フィールドを`[]*web.Upload`として宣言します。`rule.Each`の外のルールはファイル数を数え、`rule.Each`の中のルールは各ファイルをチェックします：`rule.Field(&f.Photos, rule.Max(5), rule.Each(rule.Image, rule.Max(5120)))`。
 
-| Rule | Passes when the field is |
+| ルール | フィールドが次の場合に通過 |
 | --- | --- |
-| `File` | An uploaded file |
-| `Image` | A JPEG, PNG, GIF, BMP, or WebP image |
-| `Mimes("pdf", "video/*")` | A file of one of these types, named by extension (`pdf`) or by MIME type (`video/*` for any video) |
-| `Extensions("csv")` | A file whose name has one of these extensions |
-| `Min(10)` | A file of at least 10 kilobytes |
-| `Max(2048)` | A file of at most 2,048 kilobytes |
+| `File` | アップロードされたファイル |
+| `Image` | JPEG、PNG、GIF、BMP、またはWebP画像 |
+| `Mimes("pdf", "video/*")` | 拡張子（`pdf`）またはMIMEタイプ（あらゆる動画なら`video/*`）で指定したこれらの種類のいずれかのファイル |
+| `Extensions("csv")` | 名前がこれらの拡張子のいずれかで終わるファイル |
+| `Min(10)` | 10キロバイト以上のファイル |
+| `Max(2048)` | 2,048キロバイト以下のファイル |
 
-`Image` and `Mimes` check the file's contents, not the name the user gave it or the type the browser claims, so a renamed executable fails `Image`. SVG fails `Image`, because an SVG can carry scripts.
+`Image`と`Mimes`は、ユーザーが付けた名前やブラウザが主張するタイプではなくファイルの内容をチェックするので、名前を変更した実行ファイルは`Image`に失敗します。SVGはスクリプトを運べるので、`Image`に失敗します。
 
-`Extensions` only looks at the end of the file's name (`.csv`), so it can't tell whether a file named `contacts.csv` really is a CSV. Pair `Extensions` with `Mimes` when the format matters.
+`Extensions`はファイル名の末尾（`.csv`）だけを見るので、`contacts.csv`という名前のファイルが本当にCSVかどうかを判別できません。形式が重要な場合は、`Extensions`と`Mimes`を組み合わせてください。
 
-By default, a request may be up to 16 MiB and upload at most 20 files, and Laravel rejects a larger form before validation reads it. To accept larger files on a route, check out the routing guide's section on [request limits](routing.md#request-limits).
+デフォルトでは、リクエストは最大16 MiBで、最大20ファイルをアップロードできます。それより大きなフォームは、バリデーションが読み取る前にLaravelが拒否します。ルートでより大きなファイルを受け付けるには、ルーティングガイドの[リクエスト制限](routing.md#request-limits)の節をご覧ください。
 
 <a name="conditional-rules"></a>
-## Conditional rules
+## 条件付きルール
 
-Some fields matter only when another field has a certain value. A shipping address is required when the customer wants delivery, and pickup instructions make no sense then. Because `Validate` binds the request into your struct before calling `Rules`, pass any Go condition to `rule.When`:
+別のフィールドが特定の値を持つときにだけ意味を持つフィールドがあります。配送先住所は顧客が配送を望むときに必要で、そのとき受取手順は意味をなしません。`Validate`は`Rules`を呼び出す前に入力を構造体へバインドするので、あらゆるGoの条件を`rule.When`に渡せます。
 
 ```go
 type StoreShipment struct {
@@ -1612,9 +1612,9 @@ func (f *StoreShipment) Rules() validation.Rules {
 }
 ```
 
-`rule.When` applies its rules only when the condition is `true`, and skips them when it's `false`. You may pass several rules to `rule.When`, including `rule.Bail` or `rule.Each`, and write any Go expression for the condition.
+`rule.When`は条件が`true`のときにだけルールを適用し、`false`のときはスキップします。`rule.Bail`や`rule.Each`を含む複数のルールを`rule.When`に渡せますし、条件にはあらゆるGoの式を書けます。
 
-Because `r.Bind` decodes form checkboxes (`"on"`, `"yes"`, `"1"`) and JSON booleans into `bool` fields, you may check a checkbox field directly with `rule.When(f.Gift, rule.Required)`. To check whether a field was sent at all, declare it as [`validation.Sometimes`](#fields-a-request-may-leave-out) and check `f.Email.Present`. To check a field inside an optional nested struct pointer, guard against `nil` first:
+`r.Bind`はフォームのチェックボックス（`"on"`、`"yes"`、`"1"`）とJSONの真偽値を`bool`フィールドへデコードするので、`rule.When(f.Gift, rule.Required)`のようにチェックボックスフィールドを直接チェックできます。フィールドがそもそも送信されたかをチェックするには、[`validation.Sometimes`](#fields-a-request-may-leave-out)として宣言して`f.Email.Present`をチェックします。オプションのネストされた構造体ポインタの中のフィールドをチェックするには、まず`nil`をガードします。
 
 ```go
 rule.Field(&f.Phone,
@@ -1623,11 +1623,11 @@ rule.Field(&f.Phone,
 ```
 
 <a name="nested-objects"></a>
-## Nested objects
+## ネストされたオブジェクト
 
-Sometimes a request nests related fields inside an object, like the shipping and billing addresses of a checkout. A JSON client sends each address as an object (`{"shipping": {"city": "Chicago"}}`), and an HTML form names the address's fields with brackets (`<input name="shipping[city]">`). Laravel reads both into the same struct.
+リクエストが関連するフィールドをオブジェクトの中にネストすることがあります。チェックアウトの配送先住所と請求先住所などです。JSONクライアントは各住所をオブジェクトとして送信し（`{"shipping": {"city": "Chicago"}}`）、HTMLフォームは住所のフィールドを角括弧で示します（`<input name="shipping[city]">`）。Laravelはどちらも同じ構造体へ読み込みます。
 
-To validate a nested object, declare it as its own struct and give that struct a `Rules` method of its own. Laravel checks every `Address` inside a validated form with those rules alongside the form's own `Rules` method:
+ネストされたオブジェクトをバリデーションするには、それを独自の構造体として宣言し、その構造体に独自の`Rules`メソッドを与えます。Laravelはフォーム自身の`Rules`メソッドと並べて、バリデーション対象のフォーム内のすべての`Address`をそのルールでチェックします。
 
 ```go
 type Checkout struct {
@@ -1659,12 +1659,12 @@ func (a *Address) Rules() validation.Rules {
 }
 ```
 
-If the shipping address is missing its city, Laravel reports the error under `shipping.city`, so your form can show it next to the right input. Laravel runs `Address`'s `Rules` method on each bound address, so `a.Country == "US"` checks that address's own country. `Billing` is a pointer, so a customer may leave out the billing address to be billed at the shipping address. When the request does include a billing address, Laravel checks it with the same `Address` rules.
+配送先住所に都市が欠けていれば、Laravelは`shipping.city`の下でエラーを報告するので、フォームは適切な入力の隣にそれを表示できます。Laravelはバインドされた各住所に`Address`の`Rules`メソッドを実行するので、`a.Country == "US"`はその住所自身の国をチェックします。`Billing`はポインタなので、顧客は請求先住所を省略して配送先住所に請求できます。リクエストが請求先住所を含む場合、Laravelは同じ`Address`ルールでチェックします。
 
 <a name="validating-lists"></a>
-## Validating lists
+## リストのバリデーション
 
-Many forms send lists, such as the items in an order or the tags on a post. A slice of a struct with its own `Rules` method (like `[]OrderItem`) validates every item with those rules. For a list of text, numbers, or other single values, put the rules for each item inside `rule.Each`:
+多くのフォームはリストを送信します。注文のアイテムや投稿のタグなどです。独自の`Rules`メソッドを持つ構造体のスライス（`[]OrderItem`など）は、すべてのアイテムをそのルールでバリデーションします。テキスト、数値、その他の単一値のリストでは、各アイテムのルールを`rule.Each`の中に置きます。
 
 ```go
 type StoreOrder struct {
@@ -1698,22 +1698,22 @@ func (i *OrderItem) Rules() validation.Rules {
 }
 ```
 
-Rules outside `rule.Each` apply to the list itself, so `rule.Max(10)` limits how many tags it holds, and `rule.Required` would reject an empty list. Laravel reports an item's errors in "dot" notation, with the item's position in the list (`items.2.quantity` for the quantity of the third item, or `tags.3` for the fourth tag). Forms submit lists with brackets (`tags[]=go` or `items[0][quantity]=2`), and JSON clients send arrays.
+`rule.Each`の外のルールはリスト自体に適用されるので、`rule.Max(10)`は保持できるタグの数を制限し、`rule.Required`は空のリストを拒否します。Laravelはアイテムのエラーを、リスト内のアイテムの位置を添えた「ドット」記法で報告します（3番目のアイテムの数量なら`items.2.quantity`、4番目のタグなら`tags.3`）。フォームは角括弧でリストを送信し（`tags[]=go`または`items[0][quantity]=2`）、JSONクライアントは配列を送信します。
 
-`GT(&i.Cost)` in `OrderItem`'s rules compares each item's price with that item's own cost.
+`OrderItem`のルールの`GT(&i.Cost)`は、各アイテムの価格をそのアイテム自身のコストと比較します。
 
-| Rule | Passes when the list |
+| ルール | リストが次の場合に通過 |
 | --- | --- |
-| `Min(1)` | Has at least 1 item |
-| `Max(10)` | Has at most 10 items |
-| `Distinct` | Has no duplicate items, when used inside `rule.Each` |
-| `Contains("editor")` | Includes every one of the listed values |
-| `DoesntContain("admin")` | Includes none of the listed values |
-| `List` | Has keys `0`, `1`, `2`, and so on, in order |
-| `AllowedKeys("theme", "locale")` | Is a map whose keys are all among these |
-| `RequiredKeys("theme")` | Is a map that has every one of these keys |
+| `Min(1)` | 少なくとも1つのアイテムを持つ |
+| `Max(10)` | 10個以下のアイテムを持つ |
+| `Distinct` | `rule.Each`の中で使われた場合、重複するアイテムがない |
+| `Contains("editor")` | 列挙した値のすべてを含む |
+| `DoesntContain("admin")` | 列挙した値のいずれも含まない |
+| `List` | キー`0`、`1`、`2`、…を順番に持つ |
+| `AllowedKeys("theme", "locale")` | キーがすべてこれらのいずれかであるマップ |
+| `RequiredKeys("theme")` | これらのキーをすべて持つマップ |
 
-For example, a user's preferences might arrive as a map of settings. You don't want to store keys your application doesn't know about, and every user needs a theme. `AllowedKeys` rejects keys you don't expect, and `RequiredKeys` requires some keys to exist:
+たとえば、ユーザーの設定が設定項目のマップとして届くかもしれません。アプリケーションが知らないキーを保存したくはありませんし、すべてのユーザーにテーマが必要です。`AllowedKeys`は予期しないキーを拒否し、`RequiredKeys`は一部のキーが存在することを要求します。
 
 ```go
 type UpdatePreferences struct {
@@ -1731,12 +1731,12 @@ func (f *UpdatePreferences) Rules() validation.Rules {
 }
 ```
 
-`{"preferences": {"theme": "dark"}}` passes. An `admin` key fails `AllowedKeys`, and sending only `locale` fails `RequiredKeys`. To validate each value in a map, use `rule.Each` on the map field, as you would for a slice.
+`{"preferences": {"theme": "dark"}}`は通過します。`admin`キーは`AllowedKeys`に失敗し、`locale`だけを送信すると`RequiredKeys`に失敗します。マップの各値をバリデーションするには、スライスの場合と同じように、マップフィールドで`rule.Each`を使用します。
 
 <a name="contains-and-distinct"></a>
-### Contains and distinct
+### ContainsとDistinct
 
-`Contains`, `DoesntContain`, and `Distinct` compare items exactly. Text is case-sensitive, and `1` and `"1"` are different, so `rule.Contains("1")` doesn't pass the JSON number `1`. `Distinct` reports every item that repeats another, so `["member", "owner", "member"]` gets an error under `roles.0` and `roles.2`:
+`Contains`、`DoesntContain`、`Distinct`はアイテムを厳密に比較します。テキストは大文字小文字を区別し、`1`と`"1"`は異なるので、`rule.Contains("1")`はJSONの数値`1`を通過させません。`Distinct`は別のアイテムを繰り返すすべてのアイテムを報告するので、`["member", "owner", "member"]`は`roles.0`と`roles.2`でエラーになります。
 
 ```go
 type UpdateRoles struct {
@@ -1756,9 +1756,9 @@ func (f *UpdateRoles) Rules() validation.Rules {
 ```
 
 <a name="custom-messages-and-labels"></a>
-## Custom messages and labels
+## カスタムメッセージとラベル
 
-Every built-in rule has an English message with the field's name filled in, such as "The email field is required." To show a different name in the messages ("email address" instead of "email"), chain `Label` onto `rule.Field`. To replace a rule's message, chain `Message` onto the rule itself:
+すべての組み込みルールには、フィールド名が埋め込まれた英語のメッセージがあります（"The email field is required."など）。メッセージに別の名前（"email"の代わりに"email address"）を表示するには、`rule.Field`に`Label`をチェーンします。ルールのメッセージを置き換えるには、ルール自体に`Message`をチェーンします。
 
 ```go
 type StoreUser struct {
@@ -1775,11 +1775,11 @@ func (f *StoreUser) Rules() validation.Rules {
 }
 ```
 
-A missing email now reads "Please enter your email address.", and an invalid one reads "The email address field must be a valid email address." Labels change only the message, not the field's key in `errors`. To show messages and labels in your users' languages, add their translations as the [Localization](localization.md#validation-messages) guide describes.
+欠けているemailは"Please enter your email address."と読まれ、無効なものは"The email address field must be a valid email address."と読まれます。ラベルが変更するのはメッセージだけで、`errors`のフィールドキーではありません。ユーザーの言語でメッセージとラベルを表示するには、[ローカライズ](localization.md#validation-messages)ガイドで説明するように翻訳を追加します。
 
-When a rule's message mentions another field, it uses that field's label too. For example, if `StartsOn` has `Label("arrival date")` and `EndsOn` has `Label("departure date")`, the `After(&f.StartsOn)` rule on `EndsOn` fails with "The departure date field must be a date after arrival date."
+ルールのメッセージが別のフィールドに言及する場合、そのフィールドのラベルも使用します。たとえば、`StartsOn`に`Label("arrival date")`、`EndsOn`に`Label("departure date")`がある場合、`EndsOn`の`After(&f.StartsOn)`ルールは"The departure date field must be a date after arrival date."で失敗します。
 
-For a list validated with `rule.Each`, chain `Label` onto `rule.Each` and `Message` onto each item's rules:
+`rule.Each`でバリデーションするリストでは、`rule.Each`に`Label`を、各アイテムのルールに`Message`をチェーンします。
 
 ```go
 type StoreArticle struct {
@@ -1799,20 +1799,20 @@ func (f *StoreArticle) Rules() validation.Rules {
 }
 ```
 
-Messages may use these placeholders:
+メッセージはこれらのプレースホルダを使用できます。
 
-| Placeholder | Value |
+| プレースホルダ | 値 |
 | --- | --- |
-| `:attribute` | The field's label |
-| `:Attribute`, `:ATTRIBUTE` | The label with its first letter capitalized, or in capitals |
-| `:min`, `:max`, `:size`, `:value`, `:digits`, `:decimal` | The rule's limit |
-| `:other`, `:date` | The label of the field that a rule compares with |
-| `:values` | The values that a rule compares with |
-| `:format` | The layout of `DateFormat` |
-| `:unexpected` | The keys that `AllowedKeys` rejected |
-| `:index`, `:position` | The list item's index, from 0, or its position, from 1 |
+| `:attribute` | フィールドのラベル |
+| `:Attribute`、`:ATTRIBUTE` | 先頭文字を大文字にしたラベル、またはすべて大文字のラベル |
+| `:min`、`:max`、`:size`、`:value`、`:digits`、`:decimal` | ルールの上限 |
+| `:other`、`:date` | ルールが比較するフィールドのラベル |
+| `:values` | ルールが比較する値 |
+| `:format` | `DateFormat`のレイアウト |
+| `:unexpected` | `AllowedKeys`が拒否したキー |
+| `:index`、`:position` | リストアイテムの0から始まるインデックス、または1から始まる位置 |
 
-A field's type checks its value too, even without a rule. For example, an `int` field rejects `"two"` and a `date.Date` field rejects text that isn't a valid date. To replace the message for that check, chain `Invalid` onto `rule.Field` (or `rule.Each` for list items):
+フィールドの型も、ルールがなくてもその値をチェックします。たとえば、`int`フィールドは`"two"`を拒否し、`date.Date`フィールドは有効な日付でないテキストを拒否します。そのチェックのメッセージを置き換えるには、`rule.Field`に`Invalid`をチェーンします（リストアイテムでは`rule.Each`に）。
 
 ```go
 type StoreTickets struct {
@@ -1826,12 +1826,12 @@ func (f *StoreTickets) Rules() validation.Rules {
 }
 ```
 
-`Invalid` only replaces the message for a value that doesn't fit the field's type. Failures of the rules you give the field, like `Required` or `Max`, keep their own messages.
+`Invalid`はフィールドの型に適合しない値に対するメッセージだけを置き換えます。フィールドに与えた`Required`や`Max`のようなルールの失敗は、それぞれ自身のメッセージを保持します。
 
 <a name="custom-rules"></a>
-## Custom rules
+## カスタムルール
 
-When the built-in rules don't cover a check, write your own. A rule is any type with a `Validate(ctx context.Context, field validation.Field) error` method. Return `nil` to accept the value, or `field.Fail` with a message to reject it. Then add the rule to a form's rules as you would a built-in rule. You don't register it anywhere:
+組み込みルールがカバーしないチェックには、独自のルールを書きます。ルールとは、`Validate(ctx context.Context, field validation.Field) error`メソッドを持つ任意の型です。値を受理するには`nil`を返し、拒否するにはメッセージを添えて`field.Fail`を返します。あとは組み込みルールと同じように、そのルールをフォームのルールに追加します。どこにも登録する必要はありません。
 
 ```go
 package rules
@@ -1859,7 +1859,7 @@ func (Slug) Validate(ctx context.Context, field validation.Field) error {
 rule.Field(&f.Slug, rule.Required, rule.Max(100), rules.Slug{})
 ```
 
-For a check that only one form needs, you may write the check inline instead. `rule.Func` turns a function into a rule:
+1つのフォームだけが必要とするチェックでは、代わりにインラインで書けます。`rule.Func`は関数をルールにします。
 
 ```go
 rule.Field(&f.Username, rule.Func(func(ctx context.Context, field validation.Field) error {
@@ -1871,15 +1871,15 @@ rule.Field(&f.Username, rule.Func(func(ctx context.Context, field validation.Fie
 }))
 ```
 
-A `validation.Field` gives the rule what it needs to check:
+`validation.Field`はルールがチェックに必要とするものを与えます。
 
-- `Value` is the bound Go value on the struct, a `validation.File` for an upload, or `nil` when the field is missing or `null`. You may also read it with `String`, `Number`, or `File` when writing a rule that handles several field types.
-- `Path` is the field's path (for example, `items.7.slug`).
-- `Other("country")` returns another field of the same struct. In a [nested struct's rules](#nested-objects), `Other("country")` reads the same address's country. Use "dot" notation to reach into a nested object, as in `Other("shipping.country")`.
-- `Rules()` returns the rules declared for the field.
-- `Input()` returns the whole request's input, for reading a field outside the current struct (like a top-level `currency` from inside an order item's rules).
+- `Value`は構造体上のバインドされたGoの値、アップロードなら`validation.File`、フィールドが存在しないか`null`なら`nil`です。`String`、`Number`、`File`でも読めます。複数のフィールド型を扱うルールを書くときに便利です。
+- `Path`はフィールドのパスです（たとえば`items.7.slug`）。
+- `Other("country")`は同じ構造体の別のフィールドを返します。[ネストされた構造体のルール](#nested-objects)では、`Other("country")`は同じ住所の国を読みます。ネストされたオブジェクトへ入るには`Other("shipping.country")`のように「ドット」記法を使います。
+- `Rules()`はフィールドに宣言されたルールを返します。
+- `Input()`はリクエスト全体の入力を返し、現在の構造体の外のフィールドを読むのに使います（注文アイテムのルールの中からトップレベルの`currency`を読むなど）。
 
-`Fail`'s message may use `:attribute` for the field's label, and `:index` and `:position` for an item in a list. To replace a custom rule's message on a particular field, wrap the rule with `rule.Message(rules.Slug{}, "Choose a valid :attribute.")`. To add placeholders of your own, return a `*validation.Failure` whose `Replace` fills them in:
+`Fail`のメッセージは、フィールドのラベルに`:attribute`を、リストのアイテムに`:index`と`:position`を使えます。特定のフィールドでカスタムルールのメッセージを置き換えるには、`rule.Message(rules.Slug{}, "Choose a valid :attribute.")`でルールをラップします。独自のプレースホルダを追加するには、`Replace`がそれらを埋める`*validation.Failure`を返します。
 
 ```go
 return &validation.Failure{
@@ -1889,12 +1889,12 @@ return &validation.Failure{
 }
 ```
 
-Like the built-in rules, a custom rule skips a field that's missing, blank, or `null`. To check those values too, give the rule an `Implicit() bool` method that returns `true`.
+組み込みルールと同様に、カスタムルールは存在しない、空、または`null`のフィールドをスキップします。それらの値もチェックするには、`true`を返す`Implicit() bool`メソッドをルールに持たせます。
 
 <a name="querying-the-database"></a>
-### Querying the database
+### データベースへのクエリ
 
-A rule receives the request's context, so it may query the database or call another service. For example, this rule passes a coupon code that exists and hasn't expired:
+ルールはリクエストのコンテキストを受け取るので、データベースに問い合わせたり別のサービスを呼び出したりできます。たとえば、このルールは存在し有効期限が切れていないクーポンコードを通過させます。
 
 ```go
 package rules
@@ -1926,12 +1926,12 @@ func (ValidCoupon) Validate(ctx context.Context, field validation.Field) error {
 }
 ```
 
-`db.Table` queries the request's database, inside the request's transaction when it has one. Put cheap rules first and add `rule.Bail`, so input that's already invalid never reaches the query. Return any error other than `field.Fail`'s (for example, a failed query) as it is. It stops validation and reaches your error handler, rather than showing up as a field error.
+`db.Table`はリクエストのデータベースに問い合わせ、リクエストにトランザクションがある場合はその中で実行します。安いルールを先に置き`rule.Bail`を追加して、すでに無効な入力がクエリに到達しないようにします。`field.Fail`以外のエラー（たとえば失敗したクエリ）はそのまま返します。バリデーションを停止し、フィールドエラーとして現れるのではなくエラーハンドラへ届きます。
 
 <a name="validating-data-without-a-request"></a>
-## Validating data without a request
+## リクエストを使わないデータのバリデーション
 
-To validate data that didn't come from an HTTP request, such as each row of a CSV file imported by a console command, fill your struct and pass a pointer to it to `validation.Validate`. It reads the struct's fields directly and runs its `Rules` method, as `r.Validate` does for a form. `Unique` and `Exists` query the database that `ctx` carries:
+コンソールコマンドがインポートするCSVファイルの各行のように、HTTPリクエストから来なかったデータをバリデーションするには、構造体を埋めてそのポインタを`validation.Validate`に渡します。フォームに対する`r.Validate`と同じように、構造体のフィールドを直接読み、その`Rules`メソッドを実行します。`Unique`と`Exists`は`ctx`が運ぶデータベースに問い合わせます。
 
 ```go
 package imports
@@ -1970,7 +1970,7 @@ func checkRow(ctx context.Context, row []string) (ImportedUser, validation.Error
 }
 ```
 
-If a struct doesn't define a `Rules` method, or you want to check it with one-off rules instead, pass `rule.Field` arguments directly to `validation.Validate`:
+構造体が`Rules`メソッドを定義していない場合、または代わりに使い捨てのルールでチェックしたい場合は、`rule.Field`の引数を`validation.Validate`に直接渡します。
 
 ```go
 failed, err := validation.Validate(ctx, &user,
@@ -1979,9 +1979,9 @@ failed, err := validation.Validate(ctx, &user,
 )
 ```
 
-`Validate` returns the fields that failed, in the order the struct declares them, and an empty list when the row passes. A non-nil `err` means a rule couldn't complete (like a failed database query), rather than invalid data. Without request data, zero values such as an empty string, a `nil` pointer or slice, or a zero `time.Time` count as missing for `rule.Required`.
+`Validate`は失敗したフィールドを構造体が宣言した順序で返し、行が通過した場合は空のリストを返します。非nilの`err`は、不正なデータではなく、ルールが完了できなかったことを意味します（失敗したデータベースクエリなど）。リクエストデータがない場合、空文字列、`nil`のポインタやスライス、ゼロ値の`time.Time`のようなゼロ値は、`rule.Required`に対して存在しないものとして扱われます。
 
-To inspect the failures in a command or background job, loop over `failed.All` to visit each field and its messages in order, or call `failed.Messages` to read the messages for a single field:
+コマンドやバックグラウンドジョブで失敗を調べるには、`failed.All`をループして各フィールドとそのメッセージを順番に訪れるか、`failed.Messages`を呼び出して1つのフィールドのメッセージを読みます。
 
 ```go
 if err != nil {
@@ -1997,7 +1997,7 @@ for field, messages := range failed.All() {
 emailErrors := failed.Messages("email")
 ```
 
-If you call `validation.Validate` inside an HTTP handler, pass `r` as the context and return any failures with `web.InvalidErrors`. Laravel redirects a browser back to the form with the errors, or gives an API client a `422` JSON response that lists them:
+HTTPハンドラの中で`validation.Validate`を呼び出す場合は、`r`をコンテキストとして渡し、失敗を`web.InvalidErrors`で返します。Laravelはエラーとともにブラウザをフォームへ戻すか、APIクライアントにはそれらを列挙した`422` JSONレスポンスを返します。
 
 ```go
 func Import(r *web.Request) *web.Response {
@@ -2015,16 +2015,16 @@ func Import(r *web.Request) *web.Response {
 		return web.InvalidErrors(failed)
 	}
 
-	// Store the user...
+	// ユーザーを保存する
 
 	return web.RedirectRoute("users.index")
 }
 ```
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-The test client's responses have assertions for validation errors. They read the errors from a JSON response or from the session after a redirect:
+テストクライアントのレスポンスには、バリデーションエラー用のアサーションがあります。それらはJSONレスポンスから、またはリダイレクト後のセッションからエラーを読み取ります。
 
 ```go
 package feature_test
@@ -2046,9 +2046,9 @@ func TestAPostNeedsATitle(t *testing.T) {
 }
 ```
 
-`AssertInvalidMessage` checks that one of the field's messages contains the text. `AssertValid()` with no fields checks that there were no errors at all. For a page with [several forms](#pages-with-several-forms), check a named bag's errors with `AssertInvalidIn("login", "email")`, `AssertInvalidMessageIn`, and `AssertValidIn`.
+`AssertInvalidMessage`はフィールドのメッセージの1つがそのテキストを含むことをチェックします。フィールドを指定しない`AssertValid()`は、エラーがまったくなかったことをチェックします。[複数のフォーム](#pages-with-several-forms)があるページでは、`AssertInvalidIn("login", "email")`、`AssertInvalidMessageIn`、`AssertValidIn`で名前付きバッグのエラーをチェックします。
 
-A browser form that fails validation goes back to the page it came from. So to test a form, send the request `From` that page, then check the redirect, the errors, and the input Laravel flashed to the session:
+バリデーションに失敗したブラウザフォームは、元のページへ戻ります。したがって、フォームをテストするには、そのページを`From`にしてリクエストを送り、リダイレクト、エラー、およびLaravelがセッションへフラッシュした入力をチェックします。
 
 ```go
 import "net/url"
@@ -2059,4 +2059,4 @@ client.From("/posts/create").
 	AssertSessionHasInput("body", "Hello, world.")
 ```
 
-To learn more, check out the testing guide's section on [redirecting back](testing.md#redirecting-back).
+詳しくは、テストガイドの[元のページへのリダイレクト](testing.md#redirecting-back)の節をご覧ください。

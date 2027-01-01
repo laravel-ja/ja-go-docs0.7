@@ -1,47 +1,47 @@
-# Broadcasting
+# ブロードキャスト
 
-- [Introduction](#introduction)
-- [Configuration](#configuration)
-- [Broadcasting events](#broadcasting-events)
-    - [Channels](#channels)
-    - [The payload](#the-payload)
-    - [Custom broadcasts](#custom-broadcasts)
-- [Authorizing subscriptions](#authorizing-subscriptions)
-- [Receiving broadcasts](#receiving-broadcasts)
-    - [Installing Echo](#installing-echo)
-    - [Listening for events](#listening-for-events)
-    - [Public and presence channels](#public-and-presence-channels)
-    - [Client events](#client-events)
-    - [Connection status](#connection-status)
-- [Dispatch options](#dispatch-options)
-- [One-off broadcasts](#one-off-broadcasts)
-- [Queues and transactions](#delivery-and-transactions)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [設定](#configuration)
+- [イベントのブロードキャスト](#broadcasting-events)
+    - [チャンネル](#channels)
+    - [ペイロード](#the-payload)
+    - [カスタムブロードキャスト](#custom-broadcasts)
+- [サブスクリプションの認可](#authorizing-subscriptions)
+- [ブロードキャストの受け取り](#receiving-broadcasts)
+    - [Echoのインストール](#installing-echo)
+    - [イベントのリッスン](#listening-for-events)
+    - [パブリックチャンネルとプレゼンスチャンネル](#public-and-presence-channels)
+    - [クライアントイベント](#client-events)
+    - [接続状況](#connection-status)
+- [ディスパッチオプション](#dispatch-options)
+- [単発ブロードキャスト](#one-off-broadcasts)
+- [キューとトランザクション](#delivery-and-transactions)
+- [テスト](#testing)
 
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-In many modern web applications, WebSockets power realtime, live-updating user interfaces. When an order ships, a deploy finishes, or a teammate joins a room, your application can broadcast its [events](events.md) to the browser over a WebSocket connection instead of having the page poll your server for changes.
+多くの現代的なWebアプリケーションでは、WebSocketがリアルタイムに更新されるユーザーインターフェイスを支えています。注文が出荷され、デプロイが完了し、またはチームメイトがルームに参加すると、アプリケーションは[イベント](events.md)をWebSocket接続経由でブラウザにブロードキャストでき、ページがサーバに変更をポーリングする必要がなくなります。
 
-Imagine a customer keeping their order page open while the warehouse packs their shipment. When the order ships, your application dispatches an `OrderShipped` event, and its listeners email the tracking number. With broadcasting, the same event also reaches the customer's browser so the page displays the tracking number without a refresh.
+倉庫が荷物を梱包している間、顧客が注文ページを開いたままにしている場面を想像してください。注文が出荷されると、アプリケーションは`OrderShipped`イベントをディスパッチし、そのリスナが追跡番号をメールで送信します。ブロードキャストを使用すると、同じイベントが顧客のブラウザにも届き、ページは更新なしで追跡番号を表示します。
 
-Laravel publishes broadcast events to a [Reverb](https://reverb.laravel.com) server, which maintains your users' WebSocket connections. Each event is published to one or more named channels, and each page subscribes to the channels it needs using Laravel Echo or Inertia's [live props](inertia.md#live-props). Anyone may subscribe to a public channel. Your application authorizes subscriptions to private channels and presence channels, where presence channels also inform subscribers who else is currently subscribed.
+Laravelはブロードキャストイベントを[Reverb](https://reverb.laravel.com)サーバに公開し、そのサーバがユーザーのWebSocket接続を維持します。各イベントは1つ以上の名前付きチャンネルに公開され、各ページは必要なチャンネルをLaravel EchoまたはInertiaの[ライブプロパティ](inertia.md#live-props)を使ってサブスクライブします。誰でもパブリックチャンネルをサブスクライブできます。アプリケーションはプライベートチャンネルとプレゼンスチャンネルへのサブスクリプションを認可します。プレゼンスチャンネルはさらに、他に誰が現在サブスクライブしているかをサブスクライバに伝えます。
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-The `BROADCAST_CONNECTION` environment variable controls how Laravel publishes broadcasts:
+`BROADCAST_CONNECTION`環境変数は、Laravelがブロードキャストを公開する方法を制御します。
 
-| Connection | Behavior |
+| 接続 | 動作 |
 | --- | --- |
-| `reverb` | Publishes events to a Reverb server. |
-| `log` | Writes each broadcast's event name, channels, and payload to the log instead of publishing. New applications use this for local development. |
-| `discard` | Drops all broadcasts without logging. Selected when `BROADCAST_CONNECTION` is unset. |
+| `reverb` | イベントをReverbサーバに公開します。 |
+| `log` | 公開せずに、各ブロードキャストのイベント名、チャンネル、ペイロードをログに書き込みます。新しいアプリケーションはローカル開発でこれを使用します。 |
+| `discard` | ログを記録せずにすべてのブロードキャストを破棄します。`BROADCAST_CONNECTION`が未設定の場合に選択されます。 |
 
-Only a Reverb server can sign subscriptions, so with `log` or `discard`, Laravel refuses every subscription to a private or presence channel with a `403`, even when your callback allows it. To try private channels in the browser, run Reverb locally and switch to the `reverb` connection.
+サブスクリプションに署名できるのはReverbサーバのみであるため、`log`または`discard`では、コールバックが許可していても、Laravelはプライベートチャンネルまたはプレゼンスチャンネルへのすべてのサブスクリプションを`403`で拒否します。ブラウザでプライベートチャンネルを試すには、Reverbをローカルで実行し、`reverb`接続に切り替えてください。
 
-To broadcast events to a browser on your machine, you need a running Reverb server. Laravel includes a local Reverb server through the `reverb:start` command. First, switch `BROADCAST_CONNECTION` to `reverb` and choose credentials in your `.env` file. The local Reverb server reads the same `REVERB_APP_ID`, `REVERB_APP_KEY`, and `REVERB_APP_SECRET` variables as the `reverb` broadcast connection, so values like these work for local development without extra setup:
+ローカルマシン上のブラウザにイベントをブロードキャストするには、実行中のReverbサーバが必要です。Laravelには`reverb:start`コマンドによるローカルReverbサーバが含まれています。まず、`BROADCAST_CONNECTION`を`reverb`に切り替え、`.env`ファイルで認証情報を選択します。ローカルReverbサーバは`reverb`ブロードキャスト接続と同じ`REVERB_APP_ID`、`REVERB_APP_KEY`、`REVERB_APP_SECRET`変数を読み取るため、次のような値は追加の設定なしでローカル開発にそのまま使えます。
 
 ```ini
 BROADCAST_CONNECTION=reverb
@@ -53,22 +53,22 @@ REVERB_PORT=8080
 REVERB_SCHEME=http
 ```
 
-Keep `REVERB_APP_SECRET` on the server. The browser only needs the application key.
+`REVERB_APP_SECRET`はサーバに保持してください。ブラウザに必要なのはアプリケーションキーのみです。
 
-Start the local Reverb server with the `reverb:start` command:
+ローカルReverbサーバは`reverb:start`コマンドで起動します。
 
 ```shell
 laravel reverb:start
 ```
 
-To learn more about configuring and running the local server, check out the [WebSockets guide](websockets.md). In production, use Laravel Cloud's managed [Reverb server](https://laravel.com/cloud/docs/resources/websockets) instead of running `reverb:start`.
+ローカルサーバの設定と実行の詳細については、[WebSocketガイド](websockets.md)を参照してください。本番環境では、`reverb:start`を実行するのではなく、Laravel Cloudのマネージド[Reverbサーバ](https://laravel.com/cloud/docs/resources/websockets)を使用してください。
 
-Laravel delivers broadcasts through your [queue](queues.md). For events to reach the browser locally, your application, a [queue worker](queues.md#running-the-worker), and `laravel reverb:start` all need to be running. Because `laravel dev` starts your application, queue worker, and Vite, run `laravel reverb:start` in a separate terminal alongside `laravel dev`. You may choose a dedicated queue connection or queue name using `BROADCAST_QUEUE_CONNECTION` and `BROADCAST_QUEUE`, which default to your application's default queue connection and queue. If a broadcast needs to reach browsers without waiting for a worker, you may [publish it immediately](#delivery-and-transactions).
+Laravelは[キュー](queues.md)を通じてブロードキャストを配信します。イベントがローカルでブラウザに届くには、アプリケーション、[キューワーカ](queues.md#running-the-worker)、および`laravel reverb:start`がすべて実行されている必要があります。`laravel dev`はアプリケーション、キューワーカ、Viteを起動するため、`laravel dev`と並行して別のターミナルで`laravel reverb:start`を実行してください。`BROADCAST_QUEUE_CONNECTION`と`BROADCAST_QUEUE`を使って専用のキュー接続やキュー名を選択できます。これらはデフォルトでアプリケーションのデフォルトのキュー接続とキューになります。ブロードキャストをワーカを待たずにブラウザに届ける必要がある場合は、[即座に公開](#delivery-and-transactions)できます。
 
 <a name="broadcasting-events"></a>
-## Broadcasting events
+## イベントのブロードキャスト
 
-Any [event](events.md#defining-events) can be broadcast by giving it a `BroadcastOn` method that returns its channels. For example, this `OrderShipped` event in your application's `events` package broadcasts on a private channel for its order:
+任意の[イベント](events.md#defining-events)は、そのチャンネルを返す`BroadcastOn`メソッドを定義することでブロードキャストできます。たとえば、アプリケーションの`events`パッケージにある次の`OrderShipped`イベントは、その注文用のプライベートチャンネルでブロードキャストします。
 
 ```go
 package events
@@ -90,7 +90,7 @@ func (e OrderShipped) BroadcastOn() []broadcast.Channel {
 }
 ```
 
-Dispatch the event as you normally would, for example from the handler that marks the order as shipped:
+通常どおりイベントをディスパッチします。たとえば、注文を出荷済みとしてマークするハンドラから行います。
 
 ```go
 package orders
@@ -103,7 +103,7 @@ import (
 )
 
 func Ship(r *web.Request) *web.Response {
-	// Ship the order...
+	// 注文を出荷する
 
 	err := event.Dispatch(r, events.OrderShipped{
 		OrderID:        42,
@@ -118,12 +118,12 @@ func Ship(r *web.Request) *web.Response {
 }
 ```
 
-This publishes an `OrderShipped` event to the `private-orders.42` channel with `order_id` and `tracking_number` in its payload. Any [listeners](events.md#defining-listeners) registered for the event still run as usual. Laravel broadcasts the event before it runs the listeners, and a failed broadcast doesn't stop them, so a Reverb outage doesn't cost the customer their tracking email. `event.Dispatch` still returns the broadcast's error, joined with any listener's.
+これは`OrderShipped`イベントを、ペイロードに`order_id`と`tracking_number`を含めて`private-orders.42`チャンネルに公開します。イベントに登録された[リスナ](events.md#defining-listeners)は通常どおり実行されます。Laravelはリスナを実行する前にイベントをブロードキャストし、ブロードキャストが失敗してもリスナは停止しないため、Reverbの障害で顧客が追跡メールを受け取れなくなることはありません。`event.Dispatch`はリスナのエラーと結合されたブロードキャストのエラーを引き続き返します。
 
 <a name="channels"></a>
-### Channels
+### チャンネル
 
-Use `broadcast.Public`, `broadcast.Private`, or `broadcast.Presence` to choose each channel's visibility. Each takes the channel's name without the `private-` or `presence-` prefix. To broadcast on multiple channels, such as the order's own channel, its customer's channel, and a public shipping board, return each of them:
+各チャンネルの可視性を選択するには、`broadcast.Public`、`broadcast.Private`、または`broadcast.Presence`を使用します。いずれも`private-`または`presence-`プレフィックスを含まないチャンネル名を受け取ります。注文自身のチャンネル、その顧客のチャンネル、パブリックの配送ボードなど、複数のチャンネルでブロードキャストするには、それぞれを返します。
 
 ```go
 type OrderShipped struct {
@@ -140,12 +140,12 @@ func (e OrderShipped) BroadcastOn() []broadcast.Channel {
 }
 ```
 
-Use private channels for user-specific or order-specific updates, since anyone can subscribe to a public channel. Separate the parts of a channel's name with dots (`orders.42`), since a name may only contain letters, digits, and `_ - = @ , . ;`.
+ユーザー固有または注文固有の更新にはプライベートチャンネルを使用してください。パブリックチャンネルは誰でもサブスクライブできるためです。チャンネル名の各部分はドットで区切ってください（`orders.42`）。名前には英字、数字、および`_ - = @ , . ;`のみを含められます。
 
 <a name="the-payload"></a>
-### The payload
+### ペイロード
 
-Laravel builds the broadcast payload from the event's JSON encoding, so the event's `json` tags decide what the browser receives. A tag renames a field, `json:"-"` omits it, and unexported fields are never sent:
+LaravelはイベントのJSONエンコードからブロードキャストペイロードを構築するため、イベントの`json`タグがブラウザに届く内容を決定します。タグはフィールド名を変更し、`json:"-"`はフィールドを省略し、エクスポートされていないフィールドは送信されません。
 
 ```go
 type OrderShipped struct {
@@ -156,14 +156,14 @@ type OrderShipped struct {
 }
 ```
 
-In this example, `order_id` and `trackingNumber` are sent to the browser, while `Warehouse` and `internalNote` are omitted.
+この例では、`order_id`と`trackingNumber`がブラウザに送信され、`Warehouse`と`internalNote`は省略されます。
 
-Every subscriber on the channel receives the same payload, so only include data that every authorized subscriber is allowed to see.
+チャンネル上のすべてのサブスクライバは同じペイロードを受け取るため、認可されたすべてのサブスクライバが見ることを許可されているデータのみを含めてください。
 
 <a name="custom-broadcasts"></a>
-### Custom broadcasts
+### カスタムブロードキャスト
 
-Sometimes the event's fields aren't the right payload, or you want to broadcast only under certain conditions. Laravel looks for a few optional methods on the event: `BroadcastWith` returns the payload, `BroadcastAs` returns the event name, and `BroadcastWhen` returns `false` to skip broadcasting:
+イベントのフィールドが適切なペイロードでない場合や、特定の条件でのみブロードキャストしたい場合があります。Laravelはイベント上のいくつかのオプションのメソッドを探します。`BroadcastWith`はペイロードを返し、`BroadcastAs`はイベント名を返し、`BroadcastWhen`は`false`を返してブロードキャストをスキップします。
 
 ```go
 package events
@@ -197,16 +197,16 @@ func (e OrderUpdated) BroadcastWhen() bool {
 }
 ```
 
-`BroadcastWith` must return a value that encodes as a JSON object. When `BroadcastWhen` returns `false`, or `BroadcastOn` returns no channels, Laravel skips the broadcast while still running the event's listeners. By default, an event broadcasts under its type's name (like `OrderUpdated`). When [listening for events](#listening-for-events) in Echo, prefix any custom name containing dots with a leading dot (`'.order.updated'`).
+`BroadcastWith`はJSONオブジェクトとしてエンコードされる値を返す必要があります。`BroadcastWhen`が`false`を返す場合、または`BroadcastOn`がチャンネルを返さない場合、Laravelはイベントのリスナを実行しつつブロードキャストをスキップします。デフォルトでは、イベントはその型の名前（`OrderUpdated`など）でブロードキャストされます。Echoで[イベントをリッスンする](#listening-for-events)ときは、ドットを含むカスタム名の先頭にドットを付けてください（`'.order.updated'`）。
 
-To push updated values to Inertia's live props, give the event a `BroadcastProps` method, as covered in the [Inertia guide](inertia.md#broadcast-new-values). The props travel with the payload, so every subscriber receives them too.
+更新された値をInertiaのライブプロパティにプッシュするには、[Inertiaガイド](inertia.md#broadcast-new-values)で説明されているとおり、イベントに`BroadcastProps`メソッドを定義してください。プロパティはペイロードと共に送信されるため、すべてのサブスクライバもそれらを受け取ります。
 
 <a name="authorizing-subscriptions"></a>
-## Authorizing subscriptions
+## サブスクリプションの認可
 
-Before a browser can subscribe to a private or presence channel, Echo sends an authorization request to your application to verify that the current user may listen. New applications register their channels in `routes/channels.go`, which `bootstrap/app.go` passes as `Routes.Channels` to serve Echo's requests at `POST /broadcasting/auth`. Each channel pairs a pattern with an authorization callback that receives the request, so the callback may read the signed-in user and the channel's parameters as a [handler](handlers.md) would.
+ブラウザがプライベートチャンネルまたはプレゼンスチャンネルをサブスクライブする前に、Echoは認可リクエストをアプリケーションに送信し、現在のユーザーがリッスンしてよいかを確認します。新しいアプリケーションはチャンネルを`routes/channels.go`に登録し、`bootstrap/app.go`がそれを`Routes.Channels`として渡して`POST /broadcasting/auth`でEchoのリクエストを処理します。各チャンネルはパターンを認可コールバックと組み合わせ、コールバックはリクエストを受け取るため、[ハンドラ](handlers.md)と同じようにサインイン済みのユーザーとチャンネルのパラメータを読み取れます。
 
-For example, suppose your application has an `Order` [model](models.md) and each user has a `TeamID` field. The following channel definitions allow users to subscribe to their own orders and to their team's presence channel:
+たとえば、アプリケーションに`Order`[モデル](models.md)があり、各ユーザーが`TeamID`フィールドを持つとします。次のチャンネル定義は、ユーザーが自分の注文とチームのプレゼンスチャンネルをサブスクライブできるようにします。
 
 ```go
 package routes
@@ -248,31 +248,31 @@ func team(r *web.Request, user *models.User) (*broadcast.Member, error) {
 }
 ```
 
-Laravel rejects unauthenticated guests with a `403` before running your callback, so `user` is never `nil`. A private channel callback returns `true` to authorize the subscription or `false` to deny it. A presence channel callback returns a `*broadcast.Member` with the member data visible to other subscribers on the channel, or `nil` to deny the subscription. Only include member fields that every subscriber on the channel may see, and take them from the signed-in user, never from the request's input.
+Laravelはコールバックを実行する前に未認証のゲストを`403`で拒否するため、`user`が`nil`になることはありません。プライベートチャンネルのコールバックは、サブスクリプションを認可するには`true`を、拒否するには`false`を返します。プレゼンスチャンネルのコールバックは、チャンネル上の他のサブスクライバに表示されるメンバーデータを持つ`*broadcast.Member`を返すか、サブスクリプションを拒否するには`nil`を返します。チャンネル上のすべてのサブスクライバが見てよいメンバーフィールドのみを含め、それらはサインイン済みのユーザーから取得してください。リクエストの入力から取得しないでください。
 
-Channel patterns omit the `private-` or `presence-` prefix, and each `{parameter}` matches a single dot-separated segment, which the callback reads with `r.PathValue` or binds to a model with `model.FromRoute`. Browsers cannot subscribe to any private or presence channel that has not been registered.
+チャンネルパターンは`private-`または`presence-`プレフィックスを省略し、各`{parameter}`はドットで区切られた1つのセグメントに一致します。コールバックは`r.PathValue`でそれを読み取るか、`model.FromRoute`でモデルにバインドします。ブラウザは、登録されていないプライベートチャンネルまたはプレゼンスチャンネルをサブスクライブできません。
 
-If a callback returns an error that would respond with a `401`, `403`, or `404` (from `auth.Authorize` or a missing model, for example), Laravel rejects the subscription with a `403` rather than redirecting to a login page. Any other error fails the request as it would fail a handler. The browser only learns that it was refused, so Laravel logs the reason along with the channel's name.
+コールバックが`401`、`403`、または`404`で応答するようなエラー（たとえば`auth.Authorize`や存在しないモデルによるもの）を返す場合、Laravelはログインページにリダイレクトするのではなく、`403`でサブスクリプションを拒否します。その他のエラーは、ハンドラの場合と同じようにリクエストを失敗させます。ブラウザは拒否されたことのみを知るため、Laravelは理由をチャンネル名と共にログに記録します。
 
-New applications include a sample `example-channel` in `routes/channels.go` that authorizes any signed-in user; replace it with your own channels. For a channel authenticated without a user model (such as a signed checkout token, or a reusable [package](packages.md#routes) that doesn't know the application's user type), use `channel.PrivateRequest` or `channel.PresenceRequest`, which pass only `*web.Request` and leave guest checks to your callback.
+新しいアプリケーションには、任意のサインイン済みユーザーを認可するサンプルの`example-channel`が`routes/channels.go`に含まれています。ご自身のチャンネルに置き換えてください。ユーザーモデルなしで認証するチャンネル（署名付きチェックアウトトークンや、アプリケーションのユーザー型を認識しない再利用可能な[パッケージ](packages.md#routes)など）には、`channel.PrivateRequest`または`channel.PresenceRequest`を使用します。これらは`*web.Request`のみを渡し、ゲストのチェックはコールバックに任せます。
 
 <a name="receiving-broadcasts"></a>
-## Receiving broadcasts
+## ブロードキャストの受け取り
 
-In the browser, [Laravel Echo](https://github.com/laravel/echo) subscribes to channels and listens for events. Echo provides React hooks that integrate cleanly with Laravel's React frontend.
+ブラウザでは、[Laravel Echo](https://github.com/laravel/echo)がチャンネルをサブスクライブし、イベントをリッスンします。EchoはLaravelのReactフロントエンドときれいに統合するReactフックを提供します。
 
-If a page only needs to reload or update its Inertia props when an event arrives, use [live props](inertia.md#live-props) instead of writing Echo listeners by hand.
+ページがイベント到着時にInertiaプロパティをリロードまたは更新するだけでよい場合は、Echoリスナを手作業で書く代わりに[ライブプロパティ](inertia.md#live-props)を使用してください。
 
 <a name="installing-echo"></a>
-### Installing Echo
+### Echoのインストール
 
-Reverb speaks the Pusher protocol, so install Echo's React package alongside `laravel-echo` and `pusher-js`:
+ReverbはPusherプロトコルを使用するため、`laravel-echo`と`pusher-js`に加えてEchoのReactパッケージをインストールします。
 
 ```shell
 npm install @laravel/echo-react laravel-echo pusher-js
 ```
 
-Echo reads the Reverb server's address from Vite's environment variables. Your application's `.env` file exposes these values to Vite so the browser can connect (sharing only the application key, never the secret):
+EchoはViteの環境変数からReverbサーバのアドレスを読み取ります。アプリケーションの`.env`ファイルはこれらの値をViteに公開し、ブラウザが接続できるようにします（共有するのはアプリケーションキーのみで、シークレットは決して共有しません）。
 
 ```ini
 VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"
@@ -281,7 +281,7 @@ VITE_REVERB_PORT="${REVERB_PORT}"
 VITE_REVERB_SCHEME="${REVERB_SCHEME}"
 ```
 
-Next, configure Echo once at the top of `resources/js/app.tsx`:
+次に、`resources/js/app.tsx`の先頭でEchoを一度設定します。
 
 ```js
 import { configureEcho } from '@laravel/echo-react';
@@ -292,14 +292,14 @@ configureEcho({
 });
 ```
 
-By default, Echo prefixes event names with `App.Events`, which Laravel's events do not use. Setting `namespace: false` disables that prefix so you can listen for events by the exact name they broadcast with, like `'OrderShipped'`.
+デフォルトでは、Echoはイベント名に`App.Events`というプレフィックスを付けますが、Laravelのイベントではこれを利用しません。`namespace: false`を設定するとそのプレフィックスが無効になり、イベントがブロードキャストする正確な名前（`'OrderShipped'`など）でリッスンできます。
 
-Finally, rebuild your assets with `npm run build`, or run `laravel dev` during local development.
+最後に、`npm run build`でアセットを再ビルドするか、ローカル開発中は`laravel dev`を実行します。
 
 <a name="listening-for-events"></a>
-### Listening for events
+### イベントのリッスン
 
-Call `useEcho` in a component with the channel name, event name, and a callback. Echo authorizes the private channel subscription automatically and leaves the channel when the component unmounts:
+チャンネル名、イベント名、コールバックを指定してコンポーネントで`useEcho`を呼び出します。Echoはプライベートチャンネルのサブスクリプションを自動的に認可し、コンポーネントがアンマウントされるとチャンネルを離れます。
 
 ```js
 import { useEcho } from '@laravel/echo-react';
@@ -309,11 +309,11 @@ export function OrderStatus({ order }) {
         console.log(event.tracking_number);
     });
 
-    // ...
+    // …
 }
 ```
 
-The callback receives the event's payload. To listen for multiple events on the same channel, pass an array of event names:
+コールバックはイベントのペイロードを受け取ります。同じチャンネルで複数のイベントをリッスンするには、イベント名の配列を渡します。
 
 ```js
 useEcho(`orders.${order.id}`, ['OrderShipped', 'OrderCancelled'], (event) => {
@@ -321,7 +321,7 @@ useEcho(`orders.${order.id}`, ['OrderShipped', 'OrderCancelled'], (event) => {
 });
 ```
 
-In TypeScript, pass a type parameter to type the event payload:
+TypeScriptでは、イベントペイロードに型を付けるために型パラメータを渡します。
 
 ```ts
 type OrderShippedPayload = {
@@ -334,7 +334,7 @@ useEcho<OrderShippedPayload>(`orders.${order.id}`, 'OrderShipped', (event) => {
 });
 ```
 
-`useEcho` also returns helpers to pause listening, resume listening, or leave the channel early:
+`useEcho`は、リッスンの一時停止、リッスンの再開、またはチャンネルから早期に離れるためのヘルパも返します。
 
 ```js
 const { stopListening, listen, leaveChannel } = useEcho(
@@ -345,23 +345,23 @@ const { stopListening, listen, leaveChannel } = useEcho(
     },
 );
 
-// Stop listening without leaving the channel...
+// チャンネルを離れずにリッスンを停止する
 stopListening();
 
-// Start listening again...
+// 再びリッスンを開始する
 listen();
 
-// Leave the channel...
+// チャンネルを離れる
 leaveChannel();
 ```
 
 > [!WARNING]
-> Even with `namespace: false`, Echo converts dots inside an event name into backslashes. Prefix any event name that contains dots with a leading dot (like `'.order.updated'` or `'.export.progress'`) so Echo uses the name as written.
+> `namespace: false`でも、Echoはイベント名内のドットをバックスラッシュに変換します。ドットを含むイベント名には先頭にドットを付けてください（`'.order.updated'`や`'.export.progress'`など）。そうすればEchoは書かれたままの名前を使用します。
 
 <a name="public-and-presence-channels"></a>
-### Public and presence channels
+### パブリックチャンネルとプレゼンスチャンネル
 
-`useEcho` subscribes to private channels by default. To subscribe to a public channel, use `useEchoPublic`:
+`useEcho`はデフォルトでプライベートチャンネルをサブスクライブします。パブリックチャンネルをサブスクライブするには、`useEchoPublic`を使用します。
 
 ```js
 import { useEchoPublic } from '@laravel/echo-react';
@@ -371,7 +371,7 @@ useEchoPublic('deploys', 'DeployFinished', (event) => {
 });
 ```
 
-Presence channels also track who is currently subscribed. Subscribe with `useEchoPresence`, then attach `here`, `joining`, and `leaving` callbacks to the channel. `here` receives the list of members already present, while `joining` and `leaving` receive a single member as users arrive or depart. Each member object is the `Info` returned by your channel authorization callback:
+プレゼンスチャンネルは現在サブスクライブしているユーザーも追跡します。`useEchoPresence`でサブスクライブし、チャンネルに`here`、`joining`、`leaving`コールバックをアタッチします。`here`はすでに存在するメンバーのリストを受け取り、`joining`と`leaving`はユーザーの参加や退出時に1人のメンバーを受け取ります。各メンバーオブジェクトは、チャンネル認可コールバックが返す`Info`です。
 
 ```js
 import { useEffect, useState } from 'react';
@@ -397,9 +397,9 @@ export function TeamMembers({ team }) {
 ```
 
 <a name="client-events"></a>
-### Client events
+### クライアントイベント
 
-Sometimes a browser needs to notify other browsers directly without hitting your application server, like showing a "typing" indicator. Send client events through Reverb with `whisper` and receive them with `listenForWhisper`. Client events work on private and presence channels:
+ブラウザがアプリケーションサーバに接続せずに他のブラウザへ直接通知する必要がある場合があります。たとえば「入力中」インジケーターの表示などです。クライアントイベントは`whisper`でReverb経由で送信し、`listenForWhisper`で受信します。クライアントイベントはプライベートチャンネルとプレゼンスチャンネルで動作します。
 
 ```js
 import { useEffect } from 'react';
@@ -421,9 +421,9 @@ export function MessageBox({ team, user }) {
 ```
 
 <a name="connection-status"></a>
-### Connection status
+### 接続状況
 
-To display whether the browser is connected to Reverb, call `useConnectionStatus`. It returns `connected`, `connecting`, `reconnecting`, `disconnected`, or `failed`:
+ブラウザがReverbに接続しているかどうかを表示するには、`useConnectionStatus`を呼び出します。これは`connected`、`connecting`、`reconnecting`、`disconnected`、または`failed`を返します。
 
 ```js
 import { useConnectionStatus } from '@laravel/echo-react';
@@ -436,9 +436,9 @@ export function ConnectionIndicator() {
 ```
 
 <a name="dispatch-options"></a>
-## Dispatch options
+## ディスパッチオプション
 
-Often, the browser that triggered an action already reflects the change and doesn't need to receive the broadcast. To exclude the current user's browser tab, dispatch the event with the context that `broadcast.ToOthers` returns:
+多くの場合、アクションをトリガーしたブラウザはすでに変更を反映しており、ブロードキャストを受け取る必要がありません。現在のユーザーのブラウザタブを除外するには、`broadcast.ToOthers`が返すコンテキストでイベントをディスパッチします。
 
 ```go
 import (
@@ -453,9 +453,9 @@ err := event.Dispatch(broadcast.ToOthers(r), events.OrderShipped{
 })
 ```
 
-`ToOthers` reads the socket ID from the request's `X-Socket-ID` header and excludes only that browser tab, leaving the user's other open tabs subscribed. If the request carries no socket ID, `ToOthers` does not exclude anyone.
+`ToOthers`はリクエストの`X-Socket-ID`ヘッダからソケットIDを読み取り、そのブラウザタブのみを除外し、ユーザーの他の開いているタブはサブスクライブしたままにします。リクエストにソケットIDが含まれていない場合、`ToOthers`は誰も除外しません。
 
-To send the socket ID on every Inertia request, tell Inertia to read it from Echo in `resources/js/app.tsx`:
+すべてのInertiaリクエストでソケットIDを送信するには、`resources/js/app.tsx`でInertiaにEchoから読み取るよう指示します。
 
 ```js
 import { socketId } from '@inertiajs/react';
@@ -469,16 +469,16 @@ configureEcho({
 socketId.resolveUsing(() => echo().socketId());
 ```
 
-When making requests with `fetch`, read the socket ID from Echo's `useSocketId` hook and pass it in the `X-Socket-ID` header. Outside a request (inside a queued job, for example), you may exclude a specific socket directly with `broadcast.ExceptSocket(ctx, "123.456")`.
+`fetch`でリクエストを行う場合は、Echoの`useSocketId`フックからソケットIDを読み取り、`X-Socket-ID`ヘッダで渡します。リクエストの外（たとえばキューに入れられたジョブ内）では、`broadcast.ExceptSocket(ctx, "123.456")`で特定のソケットを直接除外できます。
 
-An event may also choose how its broadcast travels by defining these optional methods:
+イベントは、次のオプションのメソッドを定義することでブロードキャストの伝達方法を選択することもできます。
 
-| Method | Effect |
+| メソッド | 効果 |
 | --- | --- |
-| `BroadcastVia() string` | Publishes through the named connection in `cfg.Broadcasting.Connections`. |
-| `BroadcastQueue() (connection, queue string)` | Delivers the broadcast through the given queue connection or queue. An empty string keeps the default. |
+| `BroadcastVia() string` | `cfg.Broadcasting.Connections`で指定された名前の接続を通じて公開します。 |
+| `BroadcastQueue() (connection, queue string)` | 指定されたキュー接続またはキューを通じてブロードキャストを配信します。空文字列はデフォルトを維持します。 |
 
-For example, this event keeps its broadcasts on a queue of their own, so a busy feed doesn't hold up your application's other jobs:
+たとえば、次のイベントはブロードキャストを専用のキューに保持するため、処理の多いフィードがアプリケーションの他のジョブを遅延させません。
 
 ```go
 func (OrderShipped) BroadcastQueue() (connection, queue string) {
@@ -487,9 +487,9 @@ func (OrderShipped) BroadcastQueue() (connection, queue string) {
 ```
 
 <a name="one-off-broadcasts"></a>
-## One-off broadcasts
+## 単発ブロードキャスト
 
-Some messages don't warrant a dedicated event type, such as progress updates from a long-running export. You may publish directly to a channel by passing the channel, an event name, and a payload to `broadcast.Send`. For example, a [job](queues.md) exporting a report can broadcast its progress using its `ExportID`:
+長時間実行されるエクスポートの進捗更新など、専用のイベント型を必要としないメッセージもあります。チャンネル、イベント名、ペイロードを`broadcast.Send`に渡して、チャンネルに直接公開できます。たとえば、レポートをエクスポートする[ジョブ](queues.md)は、その`ExportID`を使って進捗をブロードキャストできます。
 
 ```go
 package jobs
@@ -506,7 +506,7 @@ type ExportReport struct {
 }
 
 func (j ExportReport) Handle(ctx context.Context) error {
-	// Export the first rows...
+	// 最初の行をエクスポートする
 
 	return broadcast.Send(
 		ctx,
@@ -517,14 +517,14 @@ func (j ExportReport) Handle(ctx context.Context) error {
 }
 ```
 
-The payload must encode as a JSON object. `Send` delivers through the queue as broadcast events do, while `SendNow` publishes immediately. Both leave out a browser when you pass them the context that `ToOthers` or `ExceptSocket` returns. To choose a connection or queue, start with `broadcast.Via`, `broadcast.OnConnection`, or `broadcast.OnQueue` (for example, `broadcast.OnQueue("exports").Send(...)`). Because the event name above contains dots, listen for it in Echo with a leading dot: `'.export.progress'`.
+ペイロードはJSONオブジェクトとしてエンコードされる必要があります。`Send`はブロードキャストイベントと同様にキューを通じて配信し、`SendNow`は即座に公開します。どちらも、`ToOthers`または`ExceptSocket`が返すコンテキストを渡すと、そのブラウザを除外します。接続またはキューを選択するには、`broadcast.Via`、`broadcast.OnConnection`、または`broadcast.OnQueue`から開始します（たとえば`broadcast.OnQueue("exports").Send(...)`）。上記のイベント名はドットを含むため、Echoでは先頭にドットを付けてリッスンします: `'.export.progress'`。
 
-One-off broadcasts do not dispatch an application event, so no listeners run.
+単発ブロードキャストはアプリケーションイベントをディスパッチしないため、リスナは実行されません。
 
 <a name="delivery-and-transactions"></a>
-## Queues and transactions
+## キューとトランザクション
 
-Dispatching a broadcast event prepares its channels and payload, then pushes a job onto your queue to publish them. If Reverb is temporarily unreachable, the job retries automatically. If Reverb rejects the broadcast (for an invalid `REVERB_APP_SECRET`, for example), the job fails immediately with Reverb's error message. Inside a [database transaction](database.md#transactions), the broadcast waits until the outermost transaction commits, and a rollback discards it so browsers never receive updates for rolled-back data:
+ブロードキャストイベントをディスパッチすると、チャンネルとペイロードが準備され、それらを公開するジョブがキューにプッシュされます。Reverbに一時的に到達できない場合、ジョブは自動的に再試行します。Reverbがブロードキャストを拒否した場合（たとえば無効な`REVERB_APP_SECRET`が原因）、ジョブはReverbのエラーメッセージとともに即座に失敗します。[データベーストランザクション](database.md#transactions)内では、ブロードキャストは最も外側のトランザクションがコミットするまで待機し、ロールバックすると破棄されるため、ブラウザがロールバックされたデータの更新を受け取ることはありません。
 
 ```go
 err := db.Transaction(r, func(ctx context.Context) error {
@@ -539,7 +539,7 @@ err := db.Transaction(r, func(ctx context.Context) error {
 })
 ```
 
-To publish without using the queue, give the event a `BroadcastNow` method that returns `true`. Dispatching then publishes right away and returns any Reverb error directly. Inside a transaction, the broadcast still waits for the commit. If it fails then, the data stays committed, and `db.Transaction` reports the error as a `*db.AfterCommitError` rather than returning it:
+キューを使用せずに公開するには、`true`を返す`BroadcastNow`メソッドをイベントに定義します。するとディスパッチは即座に公開し、Reverbのエラーを直接返します。トランザクション内では、ブロードキャストは依然としてコミットを待ちます。その時点で失敗した場合、データはコミットされたままで、`db.Transaction`はエラーを返すのではなく`*db.AfterCommitError`として報告します。
 
 ```go
 func (OrderShipped) BroadcastNow() bool {
@@ -547,12 +547,12 @@ func (OrderShipped) BroadcastNow() bool {
 }
 ```
 
-Most applications should leave broadcasting on the queue so a Reverb outage doesn't fail incoming requests. Reach for `BroadcastNow` only when an update must reach browsers without waiting for a queue worker.
+ほとんどのアプリケーションでは、Reverbの障害が受信リクエストを失敗させないよう、ブロードキャストをキューに残すべきです。`BroadcastNow`は、キューワーカを待たずに更新をブラウザに届ける必要がある場合にのみ使用してください。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-Call `broadcasttest.New` with your test's client to record broadcasts in memory instead of queueing or publishing them. The event's listeners still run as normal:
+テストのクライアントで`broadcasttest.New`を呼び出して、ブロードキャストをキューに入れたり公開したりする代わりにメモリ内に記録します。イベントのリスナは通常どおり実行されます。
 
 ```go
 package feature_test
@@ -581,7 +581,7 @@ func TestShippingAnOrderBroadcastsIt(t *testing.T) {
 }
 ```
 
-The function receives the event and its `Broadcast`, which holds the channels and payload that subscribers would have received. `Payload` decodes the payload into a `map[string]any` (where JSON numbers decode as `float64`), or call `b.JSON[T]()` to decode it into a typed struct. The broadcast fake also provides `AssertBroadcastedTimes`, `AssertNotBroadcasted`, and `AssertNothingBroadcasted`, and `AssertBroadcasted` may be called with only the event's type: `broadcasts.AssertBroadcasted[events.OrderShipped]()`. To inspect a one-off broadcast, look it up by event name:
+関数はイベントと、そのブロードキャスト内容を表す`Broadcast`を受け取ります。これはサブスクライバが受け取ったはずのチャンネルとペイロードを保持します。`Payload`はペイロードを`map[string]any`にデコードします（JSON数値は`float64`としてデコードされます）。または`b.JSON[T]()`を呼び出して型付き構造体にデコードします。ブロードキャストフェイクは`AssertBroadcastedTimes`、`AssertNotBroadcasted`、`AssertNothingBroadcasted`も提供し、`AssertBroadcasted`はイベントの型のみで呼び出すこともできます: `broadcasts.AssertBroadcasted[events.OrderShipped]()`。単発ブロードキャストを検査するには、イベント名で検索します。
 
 ```go
 progress := broadcasts.Named("export.progress")
@@ -590,4 +590,4 @@ if len(progress) != 1 || progress[0].Payload()["percent"] != 75.0 {
 }
 ```
 
-An [event fake](events.md#testing-events) records the event without broadcasting it, so use `broadcasttest.New` on its own when testing broadcasts. If the test also fakes the [queue](queues.md#testing), install the broadcast fake too, since the queue fake would otherwise hold each broadcast's job without running it.
+[イベントのフェイク](events.md#testing-events)はイベントをブロードキャストせずに記録するため、ブロードキャストをテストするときは`broadcasttest.New`を単独で使用してください。テストが[キュー](queues.md#testing)もフェイクする場合は、ブロードキャストフェイクもインストールしてください。そうしないとキューフェイクが各ブロードキャストのジョブを実行せずに保持してしまいます。

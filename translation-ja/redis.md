@@ -1,46 +1,46 @@
 # Redis
 
-- [Introduction](#introduction)
-- [Configuration](#configuration)
-    - [Clusters](#clusters)
-- [Running commands](#running-commands)
-    - [Choosing a connection](#choosing-a-connection)
-    - [Other commands and return types](#other-commands-and-return-types)
-- [Pipelines and transactions](#pipelines-and-transactions)
-    - [Lua scripts](#lua-scripts)
-- [Pub / Sub](#pubsub)
-- [Blocking commands](#blocking-commands)
-- [Lost connections](#lost-connections)
-- [Adding connections at runtime](#adding-connections-at-runtime)
+- [イントロダクション](#introduction)
+- [設定](#configuration)
+    - [クラスタ](#clusters)
+- [コマンドの実行](#running-commands)
+    - [接続の選択](#choosing-a-connection)
+    - [その他のコマンドと戻り値](#other-commands-and-return-types)
+- [パイプラインとトランザクション](#pipelines-and-transactions)
+    - [Luaスクリプト](#lua-scripts)
+- [Pub／Sub](#pubsub)
+- [ブロッキングコマンド](#blocking-commands)
+- [失われた接続](#lost-connections)
+- [実行時の接続追加](#adding-connections-at-runtime)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-[Redis](https://redis.io) is an open source, in-memory key-value store that supports strings, hashes, lists, sets, and sorted sets, making it a great fit for shared counters, leaderboards, and distributed locks across multiple application servers. Laravel provides named Redis connections, configured similarly to [database connections](database.md), and gives you a [go-redis](https://redis.uptrace.dev) client for each one.
+[Redis](https://redis.io)は、文字列、ハッシュ、リスト、セット、ソート済みセットをサポートするオープンソースのインメモリキー／値ストアであり、複数のアプリケーションサーバにまたがる共有カウンタ、リーダーボード、分散ロックに最適です。Laravelは、[データベース接続](database.md)と同様に設定された名前付きRedis接続を提供し、各接続に[go-redis](https://redis.uptrace.dev)クライアントを提供します。
 
-The client runs every Redis command, pipeline, script, and subscription. The same connections also let the [cache](cache.md#the-redis-store), [sessions](session.md#redis-sessions), and [queues](queues.md#redis) store their data in Redis.
+クライアントはすべてのRedisコマンド、パイプライン、スクリプト、サブスクリプションを実行します。同じ接続により、[キャッシュ](cache.md#the-redis-store)、[セッション](session.md#redis-sessions)、[キュー](queues.md#redis)もデータをRedisに保存できます。
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-Your application's Redis settings live in `cfg.Redis.Connections`, which also works with Valkey, including managed Laravel Valkey on [Laravel Cloud](https://laravel.com/cloud). New applications have two connections: `default`, which most code uses, and `cache`, which the cache store uses. Both read the same environment variables, with defaults preconfigured for a local Redis server:
+アプリケーションのRedis設定は`cfg.Redis.Connections`にあり、[Laravel Cloud](https://laravel.com/cloud)上のマネージドLaravel Valkeyを含むValkeyでも動作します。新しいアプリケーションには、ほとんどのコードが使う`default`と、キャッシュストアが使う`cache`の2つの接続があります。どちらも同じ環境変数を読み取り、ローカルのRedisサーバ向けのデフォルトが事前に設定されています。
 
-| Connection | URL | Default database |
+| 接続 | URL | デフォルトのデータベース |
 | --- | --- | --- |
-| `default` | `REDIS_URL`, or `redis://127.0.0.1:6379` | `REDIS_DB`, or 0 |
-| `cache` | `REDIS_URL`, or `redis://127.0.0.1:6379` | `REDIS_CACHE_DB`, or 1 |
+| `default` | `REDIS_URL`、または`redis://127.0.0.1:6379` | `REDIS_DB`、または0 |
+| `cache` | `REDIS_URL`、または`redis://127.0.0.1:6379` | `REDIS_CACHE_DB`、または1 |
 
-The cache uses its own database, so clearing the cache doesn't erase your application's data. A database in the URL, such as the `2` in `redis://redis.internal:6379/2`, applies to both connections instead, so leave it out unless you want them to share one.
+キャッシュは独自のデータベースを使用するため、キャッシュをクリアしてもアプリケーションのデータは消えません。代わりに、URLに含まれるデータベース（`redis://redis.internal:6379/2`の`2`など）は両方の接続に適用されるので、両方で1つのデータベースを共有したい場合を除いてURLには含めないでください。
 
-The URL also holds the scheme, the host, and any credentials. `redis://` connects over TCP, `rediss://` over TLS, and `unix:///run/redis.sock` over a Unix socket:
+URLには、スキーム、ホスト、および認証情報も含まれます。`redis://`はTCPで接続し、`rediss://`はTLSで、`unix:///run/redis.sock`はUnixソケットで接続します。
 
 ```ini
 REDIS_URL=rediss://app:secret@redis.internal:6380
 ```
 
-Percent-encode the characters that mean something in a URL, such as `@`, `:`, `/`, and `#`, so the password `p@ss` becomes `p%40ss`.
+URLで意味を持つ文字（`@`、`:`、`/`、`#`など）はパーセントエンコードしてください。たとえば、パスワード`p@ss`は`p%40ss`になります。
 
-When you need an additional Redis connection beyond `default` and `cache`, add it to `cfg.Redis.Connections` in your options' [`Configure` function](configuration.md#changing-laravels-configuration) in `bootstrap/app.go`. This one adds a `reports` connection on database 2:
+`default`と`cache`以外にRedis接続を追加する必要がある場合は、`bootstrap/app.go`のオプションの[`Configure`関数](configuration.md#changing-laravels-configuration)で`cfg.Redis.Connections`に追加します。次のコードは、データベース2に`reports`接続を追加します。
 
 ```go
 func configure(cfg *config.Config, env *config.Env) {
@@ -51,15 +51,15 @@ func configure(cfg *config.Config, env *config.Env) {
 }
 ```
 
-By default, connections use a 5-second connect timeout and a 5-second response timeout. You can override either in the URL's query, such as `?read_timeout=10s`, which also accepts the client's other options, such as `pool_size=20`.
+デフォルトでは、接続は5秒の接続タイムアウトと5秒の応答タイムアウトを使用します。どちらもURLのクエリで上書きできます。たとえば`?read_timeout=10s`と指定します。クエリには、`pool_size=20`のようなクライアントの他のオプションも指定できます。
 
 > [!WARNING]
-> Queue keys, such as `queues:{default}`, and the keys you store yourself have no application prefix. If your production and staging environments share a Redis server, give each its own databases with `REDIS_DB` and `REDIS_CACHE_DB`. Otherwise one environment's queue workers run the other's jobs.
+> `queues:{default}`のようなキューのキーや、自分で保存するキーにはアプリケーションの接頭辞が付きません。本番環境とステージング環境が1つのRedisサーバを共有する場合は、`REDIS_DB`と`REDIS_CACHE_DB`でそれぞれに独自のデータベースを割り当ててください。そうしないと、一方の環境のキューワーカがもう一方の環境のジョブを実行してしまいます。
 
 <a name="clusters"></a>
-### Clusters
+### クラスタ
 
-If your application uses a [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/), list one or more seed nodes in the connection's `Cluster` field, in place of its `URL`, and the client will discover the rest of the topology automatically:
+アプリケーションが[Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/)を使用する場合は、接続の`URL`の代わりに`Cluster`フィールドへ1つ以上のシードノードを列挙すると、クライアントが残りのトポロジを自動的に検出します。
 
 ```go
 cfg.Redis.Connections["sessions"] = config.RedisConnection{
@@ -67,12 +67,12 @@ cfg.Redis.Connections["sessions"] = config.RedisConnection{
 }
 ```
 
-The first node's credentials and query apply to every node. Redis Cluster supports only database 0, so a cluster connection that sets `DB` fails. Multi-key commands and transactions require all involved keys to live in the same hash slot, so group related keys with a hash tag such as `{user:42}:name` and `{user:42}:email`.
+最初のノードの認証情報とクエリがすべてのノードに適用されます。Redis Clusterはデータベース0のみをサポートするため、`DB`を設定するクラスタ接続は失敗します。複数キーのコマンドとトランザクションは、関係するすべてのキーが同じハッシュスロットに存在する必要があるため、`{user:42}:name`や`{user:42}:email`のようなハッシュタグで関連するキーをまとめてください。
 
 <a name="running-commands"></a>
-## Running commands
+## コマンドの実行
 
-Call `redis.From` with a context to get your default connection's client, which has a method for every Redis command. In a handler, pass the request as the context. Each method takes the context too, and returns a command whose `Result` method waits for the reply. For example, this handler increments a post's view counter and returns the updated count:
+コンテキストを渡して`redis.From`を呼び出すと、すべてのRedisコマンドに対応するメソッドを持つデフォルト接続のクライアントが取得できます。ハンドラでは、リクエストをコンテキストとして渡します。各メソッドもコンテキストを受け取り、`Result`メソッドが応答を待つコマンドを返します。たとえば、このハンドラは投稿の閲覧カウンタをインクリメントし、更新後の件数を返します。
 
 ```go
 package posts
@@ -99,9 +99,9 @@ func View(r *web.Request) *web.Response {
 }
 ```
 
-Outside a request, such as in a [console command](console.md) or a [job](queues.md), pass the `ctx` that your `Run` or `Handle` method receives instead.
+リクエスト外では、[コンソールコマンド](console.md)や[ジョブ](queues.md)などで、`Run`または`Handle`メソッドが受け取る`ctx`を代わりに渡します。
 
-Each command's reply has a Go type, such as `string` for `Get`, `[]string` for `LRange`, `int64` for `Incr`, and `map[string]string` for `HGetAll`. Looking up a missing list or hash returns an empty collection, but `Get` on a missing key returns the error `redis.Nil`, so check for it when a missing key is expected:
+各コマンドの応答には、`Get`なら`string`、`LRange`なら`[]string`、`Incr`なら`int64`、`HGetAll`なら`map[string]string`といったGoの型があります。存在しないリストやハッシュを検索すると空のコレクションが返りますが、存在しないキーに対する`Get`はエラー`redis.Nil`を返すため、キーが存在しないことが予想される場合はそれを確認してください。
 
 ```go
 name, err := redis.From(r).Get(r, "user:42:name").Result()
@@ -112,9 +112,9 @@ if errors.Is(err, redis.Nil) {
 }
 ```
 
-To expire a key automatically, pass a lifetime to `Set`, as in `Set(r, "report:42", data, 10*time.Minute)`, or call `Expire`. Pass `0` to `Set` to keep the key until you delete it.
+キーを自動的に期限切れにするには、`Set(r, "report:42", data, 10*time.Minute)`のように`Set`へ寿命を渡すか、`Expire`を呼び出します。`Set`に`0`を渡すと、キーを削除するまで保持します。
 
-Because Redis values are stored as strings, encode structured values yourself when storing them. For example, these handlers store and retrieve a user's preferences as JSON:
+Redisの値は文字列として保存されるため、構造化された値を保存するときは自分でエンコードしてください。たとえば、これらのハンドラはユーザーの設定をJSONとして保存し、取得します。
 
 ```go
 package preferences
@@ -178,12 +178,12 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-If you'd rather not encode values yourself, keep them in the [cache](cache.md), which encodes them for you.
+値を自分でエンコードしたくない場合は、値をエンコードしてくれる[キャッシュ](cache.md)に保存してください。
 
 <a name="choosing-a-connection"></a>
-### Choosing a connection
+### 接続の選択
 
-Call `redis.From` to access the default connection, or `redis.Connection` with a name to access another configured connection:
+デフォルト接続にアクセスするには`redis.From`を呼び出し、設定済みの別の接続にアクセスするには名前を指定して`redis.Connection`を呼び出します。
 
 ```go
 reports := redis.Connection(r, "reports")
@@ -196,29 +196,29 @@ if err := reports.Expire(r, "report:42", time.Hour).Err(); err != nil {
 }
 ```
 
-Every call with the same name returns the same client, which keeps a pool of connections that all requests share, so look clients up wherever you need them rather than storing them on structs, and don't close them. `redis.Connection` panics for a name that `cfg.Redis.Connections` doesn't have. Laravel waits until your first command to connect to Redis, so you won't see connection errors until a command actually runs.
+同じ名前で呼び出すたびに同じクライアントが返り、このクライアントはすべてのリクエストが共有する接続のプールを保持します。そのため、クライアントを構造体に保存するのではなく必要な場所で取得し、閉じないでください。`redis.Connection`は、`cfg.Redis.Connections`に存在しない名前に対してパニックします。Laravelは最初のコマンドを実行するまでRedisへの接続を待つため、コマンドが実際に実行されるまで接続エラーは表示されません。
 
 <a name="other-commands-and-return-types"></a>
-### Other commands and return types
+### その他のコマンドと戻り値
 
-To decode a reply into a different type, such as raw bytes or a number, call a method such as `Bytes`, `Int`, or `Bool` in place of `Result`:
+応答を生のバイト列や数値など別の型にデコードするには、`Result`の代わりに`Bytes`、`Int`、`Bool`といったメソッドを呼び出します。
 
 ```go
 avatar, err := redis.From(r).Get(r, "avatar:42").Bytes()
 ```
 
-For commands without a method on the client, pass the command and its arguments to `Do`, then read the reply with `Text`, `Int64`, `Slice`, or another of its methods:
+クライアントにメソッドがないコマンドについては、コマンドとその引数を`Do`に渡し、`Text`、`Int64`、`Slice`などのメソッドで応答を読み取ります。
 
 ```go
 info, err := redis.From(r).Do(r, "CLIENT", "INFO").Text()
 ```
 
 <a name="pipelines-and-transactions"></a>
-## Pipelines and transactions
+## パイプラインとトランザクション
 
-When you need to send many commands to Redis at once, use `Pipelined` to batch them into a single round trip instead of waiting for each command individually. Redis executes pipelined commands in order, though commands from other clients may interleave between them.
+多数のコマンドを一度にRedisへ送る必要がある場合は、各コマンドを個別に待つのではなく、`Pipelined`を使って1回のラウンドトリップにまとめます。Redisはパイプライン化されたコマンドを順番に実行しますが、他のクライアントからのコマンドがその間に割り込む可能性があります。
 
-The pipeline's function receives a `redis.Pipeliner`, re-exported from Laravel's `redis` package so you don't need an extra import. For example, this console command's `Run` method resets the view counters of a thousand posts:
+パイプラインの関数は、Laravelの`redis`パッケージから再エクスポートされた`redis.Pipeliner`を受け取るため、追加のインポートは不要です。たとえば、このコンソールコマンドの`Run`メソッドは1000件の投稿の閲覧カウンタをリセットします。
 
 ```go
 func (*ResetViews) Run(ctx context.Context, c *console.Console) error {
@@ -234,7 +234,7 @@ func (*ResetViews) Run(ctx context.Context, c *console.Console) error {
 }
 ```
 
-When your commands must execute atomically without other clients interleaving between them, use `TxPipelined` instead. It sends all commands in a single `MULTI` / `EXEC` block, and each command holds its reply once `TxPipelined` returns:
+コマンドを他のクライアントに割り込まれずにアトミックに実行する必要がある場合は、代わりに`TxPipelined`を使用します。すべてのコマンドを単一の`MULTI` / `EXEC`ブロックで送信し、`TxPipelined`が返ると各コマンドはそれぞれの応答を保持します。
 
 ```go
 var userVisits, totalVisits *redis.IntCmd
@@ -252,12 +252,12 @@ if err != nil {
 return web.JSON(map[string]int64{"user": userVisits.Val(), "total": totalVisits.Val()})
 ```
 
-Because Redis executes every command in a transaction together after receiving the entire block, one command cannot inspect the result of an earlier command in the same transaction. Use a Lua script when you need conditional logic based on intermediate values.
+Redisはブロック全体を受け取った後にトランザクション内のすべてのコマンドをまとめて実行するため、1つのコマンドが同じトランザクション内の先行コマンドの結果を参照することはできません。中間の値に基づく条件分岐が必要な場合はLuaスクリプトを使用してください。
 
 <a name="lua-scripts"></a>
-### Lua scripts
+### Luaスクリプト
 
-Lua scripts execute atomically on the Redis server while allowing you to read values and branch on the results. Define the script once with `redis.NewScript`, then call its `Run` method with the client, the key names (exposed as `KEYS` in Lua), and any additional arguments (exposed as `ARGV`). For example, this script increments one counter and also increments a second counter once the first exceeds five:
+LuaスクリプトはRedisサーバ上でアトミックに実行され、値を読み取って結果に応じて分岐できます。スクリプトは`redis.NewScript`で一度定義し、その`Run`メソッドにクライアント、キー名（Luaでは`KEYS`として公開されます）、および追加の引数（`ARGV`として公開されます）を渡します。たとえば、このスクリプトは1つのカウンタをインクリメントし、最初のカウンタが5を超えると2つ目のカウンタもインクリメントします。
 
 ```go
 var countVisit = redis.NewScript(`
@@ -273,12 +273,12 @@ return counter
 counter, err := countVisit.Run(r, redis.From(r), []string{"first-counter", "second-counter"}).Int64()
 ```
 
-To learn more about writing Redis scripts, check out the [Redis Lua scripting documentation](https://redis.io/docs/latest/develop/programmability/eval-intro/).
+Redisスクリプトの書き方について詳しくは、[Redis Luaスクリプトのドキュメント](https://redis.io/docs/latest/develop/programmability/eval-intro/)を参照してください。
 
 <a name="pubsub"></a>
 ## Pub / Sub
 
-Redis Pub / Sub lets one process broadcast messages to any number of listening processes. For example, a handler may publish an event when an order ships so every process subscribed to the `orders` channel receives it. `Publish` sends a string or bytes, so encode a struct as JSON first:
+Redis Pub / Subを使うと、1つのプロセスが任意の数の待ち受けプロセスへメッセージをブロードキャストできます。たとえば、ハンドラは注文が出荷されたときにイベントをパブリッシュでき、`orders`チャンネルをサブスクライブしているすべてのプロセスがそれを受け取ります。`Publish`は文字列またはバイト列を送信するため、構造体は先にJSONとしてエンコードしてください。
 
 ```go
 type OrderShipped struct {
@@ -295,7 +295,7 @@ if err := redis.From(r).Publish(r, "orders", message).Err(); err != nil {
 }
 ```
 
-Calling `Subscribe` opens a dedicated connection and delivers incoming messages on a Go channel. Because a subscriber listens until stopped, run it inside a [console command](console.md), whose context ends when you press Ctrl+C:
+`Subscribe`を呼び出すと専用の接続が開かれ、受信メッセージをGoのチャンネルで配信します。サブスクライバは停止されるまで待ち受けるため、Ctrl+Cを押すとコンテキストが終了する[コンソールコマンド](console.md)内で実行してください。
 
 ```go
 func (*WatchOrders) Run(ctx context.Context, c *console.Console) error {
@@ -313,46 +313,46 @@ func (*WatchOrders) Run(ctx context.Context, c *console.Console) error {
 				return err
 			}
 
-			// Handle the shipped order...
+			// 出荷された注文を処理する
 		}
 	}
 }
 ```
 
-Each message has these fields:
+各メッセージには次のフィールドがあります。
 
-| Field | Holds |
+| フィールド | 内容 |
 | --- | --- |
-| `Channel` | The channel the message was published on |
-| `Pattern` | The pattern it matched for a pattern subscription, or an empty string |
-| `Payload` | The message as published, as a string |
+| `Channel` | メッセージがパブリッシュされたチャンネル |
+| `Pattern` | パターンサブスクリプションで一致したパターン、または空文字列 |
+| `Payload` | パブリッシュされたままのメッセージ（文字列） |
 
-You may pass several names to subscribe to multiple channels at once, as in `Subscribe(ctx, "orders", "refunds")`, or call `PSubscribe(ctx, "users.*")` to subscribe to every channel matching a glob pattern. Closing the subscription unsubscribes and closes its connection.
+`Subscribe(ctx, "orders", "refunds")`のように複数の名前を渡して複数のチャンネルを一度にサブスクライブすることも、`PSubscribe(ctx, "users.*")`を呼び出してグロブパターンに一致するすべてのチャンネルをサブスクライブすることもできます。サブスクリプションを閉じると、アンサブスクライブして接続も閉じます。
 
-If a subscription loses its connection, the client reconnects for you. Because Redis does not buffer messages while a subscriber is disconnected, messages published during a reconnect are lost. For guaranteed delivery, use a [queue](queues.md) instead.
+サブスクリプションが接続を失うと、クライアントが自動的に再接続します。Redisはサブスクライバが切断されている間メッセージをバッファリングしないため、再接続中にパブリッシュされたメッセージは失われます。確実な配信が必要な場合は、代わりに[キュー](queues.md)を使用してください。
 
 <a name="blocking-commands"></a>
-## Blocking commands
+## ブロッキングコマンド
 
-A blocking command such as `BLPOP` waits until a value arrives. The command holds one of the client's pooled connections while it waits, so other requests keep running their commands on the pool's other connections, and you don't need to open a connection of your own.
+`BLPOP`のようなブロッキングコマンドは、値が届くまで待機します。このコマンドは待機中にクライアントの接続プールから1つの接続を占有するため、他のリクエストはプールの他の接続でコマンドを実行し続けられます。自分で接続を開く必要はありません。
 
-For example, this worker waits up to 5 seconds for an item on the `uploads` list, returning the list name and the item, or `redis.Nil` on timeout:
+たとえば、このワーカは`uploads`リストのアイテムを最大5秒待機し、リスト名とアイテム、またはタイムアウト時は`redis.Nil`を返します。
 
 ```go
 upload, err := redis.From(ctx).BLPop(ctx, 5*time.Second, "uploads").Result()
 ```
 
-A blocking command waits for as long as you ask, even past the client's response timeout, and stops waiting when its context ends.
+ブロッキングコマンドは、クライアントの応答タイムアウトを超えても、要求しただけの時間待機し、コンテキストが終了すると待機を停止します。
 
 <a name="lost-connections"></a>
-## Lost connections
+## 失われた接続
 
-When Redis restarts or fails over, the client automatically opens fresh connections for the commands that follow. A command whose connection fails is retried up to three times, including writes, so a write that reached Redis before the connection dropped may run twice. Where a double count would matter, prefer writes that are safe to repeat, such as `SET` over `INCR`.
+Redisが再起動またはフェイルオーバすると、クライアントは後続のコマンド用に自動で新しい接続を開きます。接続が失敗したコマンドは書き込みも含めて最大3回再試行されるため、接続が切れる前にRedisへ届いた書き込みは2回実行される可能性があります。二重カウントが問題になる場合は、`INCR`より`SET`のように繰り返し安全な書き込みを選んでください。
 
 <a name="adding-connections-at-runtime"></a>
-## Adding connections at runtime
+## 実行時の接続追加
 
-When a Redis connection's URL is not known until your application runs, such as a team's own server loaded from your database, you may add or replace connections with `Add` on `redis.Manager`. You can call it from handlers, console commands, or jobs:
+Redis接続のURLがアプリケーションの実行時まで分からない場合（データベースから読み込まれるチーム独自のサーバなど）は、`redis.Manager`の`Add`で接続を追加または置換できます。ハンドラ、コンソールコマンド、ジョブから呼び出せます。
 
 ```go
 redis.Manager(ctx).Add("team:"+team.Slug, config.RedisConnection{URL: team.RedisURL})
@@ -360,9 +360,9 @@ redis.Manager(ctx).Add("team:"+team.Slug, config.RedisConnection{URL: team.Redis
 keys, err := redis.Connection(ctx, "team:"+team.Slug).DBSize(ctx).Result()
 ```
 
-Later calls to `redis.Connection` use the new settings. A client you received earlier keeps talking to the old server until your application closes, and so do the cache and session stores. Adding a connection with the settings it already has keeps the existing client, so you may add a team's connection on every request that needs it without opening a new pool each time. Give each server its own connection name, because reusing one name for different servers opens a new pool whenever the settings change.
+後続の`redis.Connection`の呼び出しは新しい設定を使用します。以前に受け取ったクライアントは、アプリケーションが終了するまで古いサーバと通信し続けます。キャッシュストアとセッションストアも同様です。すでに同じ設定を持つ接続を追加すると既存のクライアントが維持されるため、必要なリクエストごとにチームの接続を追加しても、毎回新しいプールが開かれることはありません。設定が変わるとプールも新しく開かれるため、異なるサーバにはそれぞれ独自の接続名を付けてください。
 
-Because added connections stay in memory until removed, be sure to call `Remove` when retiring dynamic connections, such as after you delete a team. `Remove` closes the connection's client, and any command still running on it fails:
+追加した接続は削除されるまでメモリに残るため、チームを削除した後など動的な接続を廃止するときは、必ず`Remove`を呼び出してください。`Remove`は接続のクライアントを閉じ、そのクライアントで実行中のコマンドは失敗します。
 
 ```go
 if err := redis.Manager(ctx).Remove("team:" + team.Slug); err != nil {

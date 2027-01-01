@@ -1,42 +1,42 @@
-# Responses
+# レスポンス
 
-- [Introduction](#introduction)
-- [Creating responses](#creating-responses)
-    - [Text and JSON](#text-and-json)
+- [イントロダクション](#introduction)
+- [レスポンスの生成](#creating-responses)
+    - [テキストとJSON](#text-and-json)
     - [HTML](#html)
     - [Inertia](#inertia)
-    - [Created and no content](#created-and-no-content)
-    - [Status codes and headers](#status-codes-and-headers)
-    - [Cookies](#cookies)
-- [Redirects](#redirects)
-    - [Redirecting to routes](#redirecting-to-routes)
-    - [Redirecting with flashed session data](#redirecting-with-flashed-session-data)
-    - [Redirecting to the intended page](#redirecting-to-the-intended-page)
-    - [Redirect status codes](#redirect-status-codes)
-- [Files](#files)
-    - [File downloads](#file-downloads)
-    - [File responses](#file-responses)
-    - [Downloads of generated content](#downloads-of-generated-content)
-- [Streamed responses](#streamed-responses)
-    - [Streamed JSON responses](#streamed-json-responses)
-    - [Event streams](#event-streams)
-- [Responses of your own](#responses-of-your-own)
-- [Testing](#testing)
+    - [Createdとコンテンツなし](#created-and-no-content)
+    - [ステータスコードとヘッダ](#status-codes-and-headers)
+    - [クッキー](#cookies)
+- [リダイレクト](#redirects)
+    - [ルートへのリダイレクト](#redirecting-to-routes)
+    - [フラッシュしたセッションデータによるリダイレクト](#redirecting-with-flashed-session-data)
+    - [意図したページへのリダイレクト](#redirecting-to-the-intended-page)
+    - [リダイレクトのステータスコード](#redirect-status-codes)
+- [ファイル](#files)
+    - [ファイルダウンロード](#file-downloads)
+    - [ファイルレスポンス](#file-responses)
+    - [生成されたコンテンツのダウンロード](#downloads-of-generated-content)
+- [ストリームレスポンス](#streamed-responses)
+    - [ストリームJSONレスポンス](#streamed-json-responses)
+    - [イベントストリーム](#event-streams)
+- [独自のレスポンス](#responses-of-your-own)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Every route and handler in your application returns an HTTP response to send back to the user's browser or API client. In Laravel, every [handler](handlers.md) returns a `*web.Response`, and the `web` package has a function for each kind of response, including `web.JSON`, `web.View`, and `web.Redirect`.
+アプリケーションのすべてのルートとハンドラは、ユーザーのブラウザやAPIクライアントへ返すHTTPレスポンスを返します。Laravelでは、すべての[ハンドラ](handlers.md)が`*web.Response`を返し、`web`パッケージには`web.JSON`、`web.View`、`web.Redirect`など、レスポンスの種類ごとに関数があります。
 
-Whether a handler returns plain text, JSON, a rendered view, a redirect, a file download, or a live stream, Laravel takes care of the status code, headers, and body for you. Each function returns a response that you may keep changing before you return it, for example by setting its status code or attaching a header.
+ハンドラがプレーンテキスト、JSON、レンダしたビュー、リダイレクト、ファイルダウンロード、ライブストリームのいずれを返す場合でも、Laravelがステータスコード、ヘッダ、本文を処理します。各関数はレスポンスを返し、返す前にステータスコードを設定したりヘッダを付けたりして、そのレスポンスを変更し続けられます。
 
 <a name="creating-responses"></a>
-## Creating responses
+## レスポンスの生成
 
 <a name="text-and-json"></a>
-### Text and JSON
+### テキストとJSON
 
-The most basic response is plain text, which you return with `web.Text`:
+最も基本的なレスポンスはプレーンテキストで、`web.Text`で返します。
 
 ```go
 package routes
@@ -54,7 +54,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 }
 ```
 
-When building an API or returning structured data, pass any value to `web.JSON`. Laravel encodes the value as JSON and sets the `Content-Type` header to `application/json`. Structs are encoded by their `json` tags:
+APIを構築するときや構造化データを返すときは、任意の値を`web.JSON`に渡します。Laravelはその値をJSONにエンコードし、`Content-Type`ヘッダを`application/json`に設定します。構造体はその`json`タグに従ってエンコードされます。
 
 ```go
 package health
@@ -71,13 +71,13 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-For a small payload where defining a struct would add nothing, you may pass a map instead:
+構造体を定義しても何も得られないような小さなペイロードでは、代わりにマップを渡してもかまいません。
 
 ```go
 return web.JSON(map[string]any{"status": "ok", "version": "1.0.0"})
 ```
 
-Since [models](models.md) are structs with `json` tags, you may also return a model or a slice of models:
+[モデル](models.md)は`json`タグを持つ構造体なので、モデルやモデルのスライスも返せます。
 
 ```go
 package users
@@ -99,12 +99,12 @@ func Index(r *web.Request) *web.Response {
 }
 ```
 
-Any field tagged `json:"-"` is left out of the JSON. Your application's `User` model tags its `Password` and `RememberToken` fields this way, so they aren't exposed in JSON responses.
+`json:"-"`とタグ付けされたフィールドはJSONから除外されます。アプリケーションの`User`モデルは`Password`フィールドと`RememberToken`フィールドにこのタグを付けているため、JSONレスポンスには露出しません。
 
 <a name="html"></a>
 ### HTML
 
-When you want to render an HTML page on the server, return a [view](views.md) with `web.View`. Pass the view's name and the data it renders:
+サーバでHTMLページをレンダしたいときは、`web.View`で[ビュー](views.md)を返します。ビューの名前と、レンダするデータを渡します。
 
 ```go
 package pages
@@ -116,7 +116,7 @@ func About(r *web.Request) *web.Response {
 }
 ```
 
-Sometimes you already have HTML that you trust, like a terms of service page that your build step generates from Markdown. Pass it to `web.HTML` to send it as an HTML page. `web.HTML` sends the string exactly as you give it, without escaping it, so never put a value from your users in it. In this example, the generated `terms.html` sits beside the handler's file, and `//go:embed` builds it into your application:
+ビルドステップがMarkdownから生成する利用規約ページのように、信頼できるHTMLをすでに持っている場合があります。`web.HTML`に渡すと、HTMLページとして送信されます。`web.HTML`は渡した文字列をエスケープせずにそのまま送信するので、ユーザーからの値を入れてはいけません。この例では、生成された`terms.html`がハンドラのファイルの隣にあり、`//go:embed`がそれをアプリケーションに組み込みます。
 
 ```go
 package legal
@@ -138,7 +138,7 @@ func Terms(r *web.Request) *web.Response {
 <a name="inertia"></a>
 ### Inertia
 
-If you'd like to build your frontend in React, Vue, or Svelte without building and maintaining a separate API, you may return an [Inertia](inertia.md) response instead of a server-rendered view. Pass the name of your frontend page component and its props to `inertia.Render`:
+別のAPIを構築・維持せずにReact、Vue、Svelteでフロントエンドを構築したい場合は、サーバレンダのビューの代わりに[Inertia](inertia.md)レスポンスを返せます。フロントエンドのページコンポーネントの名前とそのプロパティを`inertia.Render`に渡します。
 
 ```go
 package posts
@@ -161,14 +161,14 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-To learn more about rendering Inertia pages, sharing data, and handling forms on the frontend, check out the [Inertia guide](inertia.md).
+Inertiaページのレンダ、データの共有、フロントエンドでのフォーム処理の詳細は、[Inertiaガイド](inertia.md)を参照してください。
 
 <a name="created-and-no-content"></a>
-### Created and no content
+### Createdとコンテンツなし
 
-When building a JSON API, you'll usually respond with `201 Created` after creating a resource and `204 No Content` after deleting one. Laravel provides `web.Created` to encode a value as JSON with a `201` status, and `web.NoContent` to send an empty `204` response.
+JSON APIを構築するときは、通常、リソースの作成後に`201 Created`で、削除後に`204 No Content`で応答します。Laravelは値を`201`ステータスのJSONとしてエンコードする`web.Created`と、空の`204`レスポンスを送信する`web.NoContent`を提供します。
 
-In this `posts` handler package, `StorePost` is the post's [validated input](validation.md#defining-the-input), `Store` creates the post for the logged-in user, and `Destroy` deletes the post that the route names:
+この`posts`ハンドラパッケージでは、`StorePost`が投稿の[バリデーション済み入力](validation.md#defining-the-input)、`Store`がログイン中のユーザーのために投稿を作成し、`Destroy`がルートで指定された投稿を削除します。
 
 ```go
 package posts
@@ -222,7 +222,7 @@ func Destroy(r *web.Request) *web.Response {
 }
 ```
 
-If you'd also like to tell the client where the new post lives, attach a `Location` header with the post's URL. [`urls.Route`](urls.md#models-and-your-own-types) builds the URL from the route's name and the post:
+新しい投稿がどこにあるかクライアントに知らせたい場合は、投稿のURLを持つ`Location`ヘッダを付けます。[`urls.Route`](urls.md#models-and-your-own-types)がルート名と投稿からURLを組み立てます。
 
 ```go
 link, err := urls.Route(r, "posts.show", &post)
@@ -234,9 +234,9 @@ return web.Created(post).WithHeader("Location", link)
 ```
 
 <a name="status-codes-and-headers"></a>
-### Status codes and headers
+### ステータスコードとヘッダ
 
-Sometimes a handler needs to respond with a status code other than `200 OK`, like `202 Accepted` after queuing a background export. To set the status code, chain `WithStatus` onto any response:
+バックグラウンドエクスポートをキューに投入した後の`202 Accepted`のように、ハンドラが`200 OK`以外のステータスコードで応答する必要があることがあります。ステータスコードを設定するには、任意のレスポンスに`WithStatus`をチェーンします。
 
 ```go
 package exports
@@ -248,13 +248,13 @@ import (
 )
 
 func Store(r *web.Request) *web.Response {
-	// Queue the export...
+	// エクスポートをキューに投入する
 
 	return web.Text("Your export is being prepared.").WithStatus(http.StatusAccepted)
 }
 ```
 
-To attach a header to any response, chain `WithHeader`, once for each header. A header you attach replaces any existing header of the same name, including defaults like a view's `Content-Type`:
+任意のレスポンスにヘッダを付けるには、`WithHeader`をヘッダごとに1回ずつチェーンします。付けたヘッダは、ビューの`Content-Type`のようなデフォルトも含め、同じ名前の既存ヘッダを置き換えます。
 
 ```go
 func Feed(r *web.Request) *web.Response {
@@ -268,9 +268,9 @@ func Report(r *web.Request) *web.Response {
 }
 ```
 
-If you'd like to add a second value to a header instead of replacing it, use the response's `Header` field, which is a standard `http.Header` (for example, `res.Header.Add("Link", next)`). To set caching headers on a whole route, use the [`CacheHeaders` middleware](middleware.md#cache-headers).
+ヘッダを置き換えるのではなく2つ目の値を追加したい場合は、レスポンスの`Header`フィールドを使います。これは標準の`http.Header`です（例: `res.Header.Add("Link", next)`）。ルート全体にキャッシュヘッダを設定するには、[`CacheHeaders`ミドルウェア](middleware.md#cache-headers)を使用します。
 
-Since every kind of response is a `*web.Response`, different branches of a handler may return different kinds of responses. For example, this handler answers an API client with JSON and a browser with a view:
+すべての種類のレスポンスは`*web.Response`なので、ハンドラの異なる分岐が異なる種類のレスポンスを返せます。たとえば、このハンドラはAPIクライアントにはJSONで、ブラウザにはビューで応答します。
 
 ```go
 func Show(r *web.Request) *web.Response {
@@ -284,16 +284,16 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-To respond with an error status, return `web.Abort` with the status, or `web.Fail` with an error. Laravel renders the [error](errors.md) as a page for browsers and as JSON for API clients, and sends any headers and cookies you chain onto the error response along with it:
+エラーステータスで応答するには、ステータスを指定して`web.Abort`を、またはエラーを指定して`web.Fail`を返します。Laravelは[エラー](errors.md)をブラウザにはページとして、APIクライアントにはJSONとしてレンダし、エラーレスポンスにチェーンしたヘッダやクッキーも併せて送信します。
 
 ```go
 return web.Abort(http.StatusServiceUnavailable).WithHeader("Retry-After", "60")
 ```
 
 <a name="cookies"></a>
-### Cookies
+### クッキー
 
-Sometimes a handler needs to store a small value in the user's browser, like their preferred color theme. You may attach a cookie to any outgoing response with `WithCookie`, and remove a cookie from the browser with `WithoutCookie`. The `cookie` package builds the cookie, and `cookie.Forever` makes one that the browser keeps for as long as browsers allow:
+ハンドラがユーザーの好みのカラーテーマなど、小さな値をユーザーのブラウザに保存する必要があることがあります。任意の発信レスポンスに`WithCookie`でクッキーを付け、`WithoutCookie`でブラウザからクッキーを削除できます。`cookie`パッケージがクッキーを組み立て、`cookie.Forever`はブラウザが許す限り保持されるクッキーを作ります。
 
 ```go
 package settings
@@ -312,12 +312,12 @@ func ForgetTheme(r *web.Request) *web.Response {
 }
 ```
 
-To learn more about cookie lifetimes, attributes, and how Laravel encrypts cookies, check out the [cookies guide](cookies.md).
+クッキーの有効期間、属性、Laravelによるクッキーの暗号化の詳細は、[クッキーガイド](cookies.md)を参照してください。
 
 <a name="redirects"></a>
-## Redirects
+## リダイレクト
 
-After saving a form or completing an action, you'll usually send the user to another page rather than render one directly. To redirect to a path or a full URL (like a payment provider's checkout page), return `web.Redirect`. To send the user back to the page they came from, return `web.Back`:
+フォームを保存したりアクションを完了した後は、通常、ページを直接レンダするのではなく、ユーザーを別のページへ送ります。パスや完全なURL（決済プロバイダのチェックアウトページなど）へリダイレクトするには、`web.Redirect`を返します。ユーザーを元のページへ戻すには、`web.Back`を返します。
 
 ```go
 func Dashboard(r *web.Request) *web.Response {
@@ -325,38 +325,38 @@ func Dashboard(r *web.Request) *web.Response {
 }
 
 func Update(r *web.Request) *web.Response {
-	// Save the user's settings...
+	// ユーザーの設定を保存する
 
 	return web.Back()
 }
 ```
 
-You don't need to redirect back yourself when a submitted form is invalid. When you pass a validation error to `web.Fail`, Laravel redirects the user back to the form with the errors and their input. To learn more, check out the validation guide's section on [validation responses](validation.md#validation-responses).
+送信されたフォームが無効な場合、自分でリダイレクトして戻る必要はありません。バリデーションエラーを`web.Fail`に渡すと、Laravelはエラーと入力内容とともにユーザーをフォームへリダイレクトします。詳細は、バリデーションガイドの[バリデーション応答](validation.md#validation-responses)のセクションを参照してください。
 
 <a name="redirecting-to-routes"></a>
-### Redirecting to routes
+### ルートへのリダイレクト
 
-To redirect to one of your application's [named routes](routing.md#named-routes), return `web.RedirectRoute` with the route's name. If you change the route's path later, the redirect follows it. For example, a handler that creates a post may redirect to the new post's page:
+アプリケーションの[名前付きルート](routing.md#named-routes)の1つへリダイレクトするには、ルート名を指定して`web.RedirectRoute`を返します。後でルートのパスを変更しても、リダイレクトはそれに追従します。たとえば、投稿を作成するハンドラは新しい投稿のページへリダイレクトします。
 
 ```go
 return web.RedirectRoute("posts.show", &post)
 ```
 
-You may also name the parameter explicitly: `return web.RedirectRoute("posts.show", "post", &post)`. Laravel fills the `post` parameter with the post's ID, or with its slug when the route names the slug (for example, `/posts/{post:slug}`). To learn more, check out the URL generation guide's section on [models and your own types](urls.md#models-and-your-own-types).
+パラメータの名前を明示的に指定することもできます: `return web.RedirectRoute("posts.show", "post", &post)`。Laravelは`post`パラメータに投稿のIDを入れます。ルートがslugを指定している場合（例: `/posts/{post:slug}`）はslugを入れます。詳細は、URL生成ガイドの[モデルと独自の型](urls.md#models-and-your-own-types)のセクションを参照してください。
 
-To redirect to `/posts/{post}/comments/{comment}`, you may pass a `Post` and a `Comment` directly:
+`/posts/{post}/comments/{comment}`へリダイレクトするには、`Post`と`Comment`を直接渡してもかまいません。
 
 ```go
 return web.RedirectRoute("comments.show", &post, &comment)
 ```
 
-If you'd rather name the parameters, pass each name followed by its value:
+パラメータに名前を付けたい場合は、名前とその値を順に渡します。
 
 ```go
 return web.RedirectRoute("comments.show", "post", &post, "comment", &comment)
 ```
 
-Like `urls.Route`, `web.RedirectRoute` also accepts a [`urls.Params` map](urls.md#route-parameters):
+`urls.Route`と同様に、`web.RedirectRoute`は[`urls.Params`マップ](urls.md#route-parameters)も受け付けます。
 
 ```go
 return web.RedirectRoute("comments.show", urls.Params{
@@ -365,7 +365,7 @@ return web.RedirectRoute("comments.show", urls.Params{
 })
 ```
 
-To attach query parameters to a redirect (like the active tab or a filter), chain `WithQuery` with a `url.Values`. To scroll the user to a specific section of the destination page, like a post's comments section, chain `WithFragment`. For example, this redirects to `/posts/42?tab=comments#reply`:
+リダイレクトにクエリパラメータ（アクティブなタブやフィルタなど）を付けるには、`url.Values`で`WithQuery`をチェーンします。投稿のコメントセクションのように、ユーザーを宛先ページの特定のセクションへスクロールするには、`WithFragment`をチェーンします。たとえば、これは`/posts/42?tab=comments#reply`へリダイレクトします。
 
 ```go
 return web.RedirectRoute("posts.show", &post).
@@ -374,32 +374,32 @@ return web.RedirectRoute("posts.show", &post).
 ```
 
 <a name="redirecting-with-flashed-session-data"></a>
-### Redirecting with flashed session data
+### フラッシュしたセッションデータによるリダイレクト
 
-Redirecting to a new page and [flashing data to the session](session.md#flash-data) often go together, for example showing a banner that confirms a form was saved. To flash a value for the next request, chain `With` onto the redirect:
+新しいページへのリダイレクトと[セッションへのデータのフラッシュ](session.md#flash-data)はよく組み合わされます。たとえばフォームが保存されたことを確認するバナーを表示する場合です。次のリクエストのために値をフラッシュするには、リダイレクトに`With`をチェーンします。
 
 ```go
 func Update(r *web.Request) *web.Response {
-	// Update the user's profile...
+	// ユーザーのプロフィールを更新する
 
 	return web.Back().With("status", "Profile saved.")
 }
 ```
 
-The flashed value is available only for the next request. A view may read it with [`session "status"`](templates.md#session-data). If your application uses Inertia, flash the value with [`inertia.Flash`](inertia.md#flash-data) instead, so the next page receives it in its flash data.
+フラッシュされた値は次のリクエストでのみ利用できます。ビューは[`session "status"`](templates.md#session-data)で読み取れます。アプリケーションがInertiaを使用している場合は、代わりに[`inertia.Flash`](inertia.md#flash-data)で値をフラッシュし、次のページがフラッシュデータとして受け取るようにします。
 
-If a check in your handler fails (like an expired coupon), you may send the user back with an error next to that field. Chain `WithError` onto the redirect with the field name and message, and chain `WithInput` so the form can [fill itself back in](requests.md#old-input):
+ハンドラ内のチェックが失敗した場合（クーポンの期限切れなど）は、そのフィールドと一緒にエラーを付けてユーザーを戻せます。フィールド名とメッセージを指定してリダイレクトに`WithError`をチェーンし、フォームが[入力を復元できる](requests.md#old-input)ように`WithInput`をチェーンします。
 
 ```go
 return web.Back().WithError("coupon", "That coupon has expired.").WithInput()
 ```
 
-Chain additional `WithError` calls to attach errors to more fields, or pass a `*web.InputError` to `WithErrors` when redirecting after a failed [form validation](validation.md). Because flash data is stored in the session, `With`, `WithInput`, `WithError`, and `WithErrors` on redirects only work on routes in the `web` middleware group.
+さらに`WithError`をチェーンして他のフィールドにもエラーを付けたり、[フォームバリデーション](validation.md)が失敗した後のリダイレクトでは`*web.InputError`を`WithErrors`に渡したりできます。フラッシュデータはセッションに保存されるため、リダイレクトの`With`、`WithInput`、`WithError`、`WithErrors`は`web`ミドルウェアグループのルートでのみ機能します。
 
 <a name="redirecting-to-the-intended-page"></a>
-### Redirecting to the intended page
+### 意図したページへのリダイレクト
 
-When a guest visits a page that requires authentication, the [`Authenticate`](authentication.md#redirecting-guests) middleware stores the page's URL in the session and sends the guest to your login page. After they log in, `auth.RedirectIntended` sends them on to the page they originally requested. If the session holds no such page, it redirects to the path you pass it (or use `auth.RedirectIntendedRoute` to fall back to a named route):
+ゲストが認証を必要とするページを訪問すると、[`Authenticate`](authentication.md#redirecting-guests)ミドルウェアがそのページのURLをセッションに保存し、ゲストをログインページへ送ります。ログイン後、`auth.RedirectIntended`が元々リクエストされたページへ送ります。セッションにそのようなページが存在しない場合は、渡したパスへリダイレクトします（名前付きルートへフォールバックするには`auth.RedirectIntendedRoute`を使用します）。
 
 ```go
 package login
@@ -410,16 +410,16 @@ import (
 )
 
 func Store(r *web.Request) *web.Response {
-	// Log the user in...
+	// ユーザーをログインさせる
 
 	return auth.RedirectIntendedRoute("dashboard")
 }
 ```
 
 <a name="redirect-status-codes"></a>
-### Redirect status codes
+### リダイレクトのステータスコード
 
-By default, redirects respond with a `302 Found` status code. If you need a different status code, chain `WithStatus` onto the redirect, for example `http.StatusSeeOther` for a `303`, or `http.StatusMovedPermanently` for a page that has moved for good:
+デフォルトでは、リダイレクトは`302 Found`ステータスコードで応答します。別のステータスコードが必要な場合は、リダイレクトに`WithStatus`をチェーンします。たとえば`303`には`http.StatusSeeOther`、恒久的に移動したページには`http.StatusMovedPermanently`を使用します。
 
 ```go
 return web.Redirect("/login").WithStatus(http.StatusSeeOther)
@@ -427,19 +427,19 @@ return web.Redirect("/login").WithStatus(http.StatusSeeOther)
 return web.Redirect("/pricing").WithStatus(http.StatusMovedPermanently)
 ```
 
-If the old address needs no handler of its own, you may register a [redirect route](routing.md#redirect-routes) instead.
+古いアドレス用のハンドラが不要な場合は、代わりに[リダイレクトルート](routing.md#redirect-routes)を登録してもかまいません。
 
-If your application uses Inertia, Laravel [automatically turns `302` redirects into `303`](inertia.md#redirects) after `PUT`, `PATCH`, and `DELETE` requests, so you don't need to set the status yourself.
+アプリケーションがInertiaを使用している場合、Laravelは`PUT`、`PATCH`、`DELETE`リクエストの後に[`302`リダイレクトを自動的に`303`へ変換する](inertia.md#redirects)ため、自分でステータスを設定する必要はありません。
 
 <a name="files"></a>
-## Files
+## ファイル
 
-Some files shouldn't be publicly accessible, such as invoices and reports that only their owner should see. After checking that the user has access, you may return a file on disk from your handler.
+請求書や所有者だけが閲覧すべきレポートのように、公開してはいけないファイルがあります。ユーザーがアクセス権を持つことを確認した後、ハンドラからディスク上のファイルを返せます。
 
 <a name="file-downloads"></a>
-### File downloads
+### ファイルダウンロード
 
-To prompt the user's browser to download a file, return `web.Download` with the file's path and the name the browser should save it under. Pass `""` as the name to keep the file's own name:
+ユーザーのブラウザにファイルのダウンロードを促すには、ファイルのパスとブラウザが保存するファイル名を指定して`web.Download`を返します。ファイル自身の名前を保つには、名前として`""`を渡します。
 
 ```go
 func Report(r *web.Request) *web.Response {
@@ -448,9 +448,9 @@ func Report(r *web.Request) *web.Response {
 ```
 
 <a name="file-responses"></a>
-### File responses
+### ファイルレスポンス
 
-To display a file directly in the browser instead of downloading it (like an image or a PDF), return `web.File`. For example, this handler shows the invoice for a route like `/invoices/{invoice}`:
+ファイルをダウンロードせずにブラウザで直接表示する（画像やPDFなど）には、`web.File`を返します。たとえば、このハンドラは`/invoices/{invoice}`のようなルートの請求書を表示します。
 
 ```go
 package invoices
@@ -471,42 +471,42 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-For both `web.Download` and `web.File`, Laravel sets the `Content-Type` header from the file's extension and answers conditional and range requests, so browsers can cache the file and resume interrupted downloads. If the file doesn't exist, Laravel responds with a `404`. Relative paths resolve against your application's [base path](configuration.md#the-base-path) rather than the process's working directory.
+`web.Download`と`web.File`のどちらでも、Laravelはファイルの拡張子から`Content-Type`ヘッダを設定し、条件付きリクエストと範囲リクエストに応答するため、ブラウザはファイルをキャッシュし、中断したダウンロードを再開できます。ファイルが存在しない場合は、Laravelは`404`で応答します。相対パスは、プロセスの作業ディレクトリではなく、アプリケーションの[ベースパス](configuration.md#the-base-path)を基準に解決されます。
 
 > [!WARNING]
-> Never build a file's path directly from untrusted user input, such as a raw filename from `r.PathValue`. A path containing `..` or a leading `/` could allow a user to read any file your application can read. Use an integer ID, as `r.PathInt` returns, look up the path in your database, or serve the file from a [storage disk](filesystem.md) instead.
+> 信頼できないユーザー入力（`r.PathValue`からの生のファイル名など）からファイルのパスを直接組み立てないでください。`..`や先頭の`/`を含むパスは、ユーザーがアプリケーションの読み取れる任意のファイルを読み取れる可能性があります。`r.PathInt`が返すような整数IDを使うか、データベースからパスを引くか、代わりに[ストレージディスク](filesystem.md)からファイルを配信してください。
 
-If a file is stored without an extension, set its content type yourself with `WithHeader`:
+拡張子なしで保存されるファイルは、`WithHeader`でコンテンツタイプを自分で設定します。
 
 ```go
 return web.File(fmt.Sprintf("storage/avatars/%d", id)).WithHeader("Content-Type", "image/png")
 ```
 
-If you generated a temporary file on disk only for this response (like a one-off export), register a function with `r.AfterResponse` that removes the file. Laravel calls the function once the response has been sent:
+このレスポンスのためだけにディスク上へ一時ファイルを生成した場合（一回限りのエクスポートなど）は、ファイルを削除する関数を`r.AfterResponse`に登録します。Laravelはレスポンスが送信された後にその関数を呼び出します。
 
 ```go
 path := "storage/exports/tmp-users.csv"
 
-// Write the export...
+// エクスポートを書き出す
 
 r.AfterResponse(func() { os.Remove(path) })
 
 return web.Download(path, "users.csv")
 ```
 
-For a file on one of your [storage disks](filesystem.md), like an S3 bucket, use `web.DiskFile` and `web.DiskDownload`. Both take the disk and the file's path on the disk, and `storage.From` returns your application's default disk:
+[ストレージディスク](filesystem.md)（S3バケットなど）上のファイルには、`web.DiskFile`と`web.DiskDownload`を使用します。どちらもディスクとディスク上のファイルのパスを受け取り、`storage.From`はアプリケーションのデフォルトディスクを返します。
 
 ```go
 return web.DiskDownload(storage.From(r), "invoices/2026-11.pdf", "invoice.pdf")
 ```
 
 > [!NOTE]
-> Laravel serves the files in your `public` directory without a route. Use `web.File` and `web.Download` for private files that your handlers decide whether to serve.
+> Laravelは`public`ディレクトリのファイルをルートなしで配信します。ハンドラが配信するかどうかを判断するプライベートファイルには、`web.File`と`web.Download`を使用してください。
 
 <a name="downloads-of-generated-content"></a>
-### Downloads of generated content
+### 生成されたコンテンツのダウンロード
 
-Sometimes you want to offer generated content as a download, like a CSV export, without writing a temporary file to disk first. Return `web.Attachment` with the file's name and any `io.Reader`, and Laravel sets the content type from the name:
+CSVエクスポートのように、一時ファイルを先にディスクへ書き出さずに、生成したコンテンツをダウンロードとして提供したいことがあります。ファイル名と任意の`io.Reader`を指定して`web.Attachment`を返すと、Laravelは名前からコンテンツタイプを設定します。
 
 ```go
 package users
@@ -540,7 +540,7 @@ func Export(r *web.Request) *web.Response {
 }
 ```
 
-`web.Attachment` sends the content as it reads it, so you may also pass on a download from another service without holding it in memory. For example, this handler sends an invoice PDF that a billing service returns. Laravel closes the billing service's response body once the download has been sent:
+`web.Attachment`は読み取った内容をそのまま送信するので、メモリに保持せずに別サービスからのダウンロードをそのまま渡すこともできます。たとえば、このハンドラは請求サービスが返した請求書PDFを送信します。Laravelはダウンロードの送信後に請求サービスのレスポンスボディを閉じます。
 
 ```go
 package invoices
@@ -563,14 +563,14 @@ func Download(r *web.Request) *web.Response {
 }
 ```
 
-For a large export, holding the entire file in memory isn't practical. Instead, return a [`web.StreamDownload`](#streamed-responses), which sends each row as your code writes it.
+大きなエクスポートでは、ファイル全体をメモリに保持するのは現実的ではありません。代わりに[`web.StreamDownload`](#streamed-responses)を返します。これはコードが書き込むたびに行を送信します。
 
 <a name="streamed-responses"></a>
-## Streamed responses
+## ストリームレスポンス
 
-Some responses take a while to produce, such as an AI model's reply that arrives token by token or the live output of a deployment. Instead of waiting until the entire response is ready, a streamed response sends each piece to the client as soon as your code writes it.
+トークンごとに届くAIモデルの返信やデプロイのライブ出力のように、生成に時間がかかるレスポンスがあります。ストリームレスポンスはレスポンス全体が準備できるまで待つ代わりに、コードが書き込んだ時点で各断片をクライアントへ送信します。
 
-To stream a response, return `web.Stream` with a function that writes the body. Laravel calls the function once your handler returns, and sends each write to the client right away:
+レスポンスをストリームするには、本文を書き込む関数とともに`web.Stream`を返します。Laravelはハンドラが戻ったときにその関数を呼び出し、各書き込みをすぐにクライアントへ送信します。
 
 ```go
 package deploys
@@ -585,7 +585,7 @@ import (
 func Deploy(r *web.Request) *web.Response {
 	return web.Stream(func(w io.Writer) error {
 		for _, step := range []string{"Building", "Migrating", "Done"} {
-			// Run the step...
+			// ステップを実行する
 
 			if _, err := fmt.Fprintln(w, step); err != nil {
 				return err
@@ -597,9 +597,9 @@ func Deploy(r *web.Request) *web.Response {
 }
 ```
 
-A write fails once the client disconnects, so returning the write's error stops your function. If your function returns any other error, Laravel [reports](errors.md#reporting-errors) the error and ends the response abruptly, so the client can tell the stream was cut short. By the time your function runs, Laravel has already sent the status and headers, so an error can't become an error page. Check what you can (like whether the user may see the deployment) in the handler before you return the stream.
+クライアントが切断すると書き込みは失敗するので、書き込みのエラーを返すと関数は停止します。関数がそれ以外のエラーを返した場合、Laravelはそのエラーを[報告](errors.md#reporting-errors)し、レスポンスを唐突に終了するため、クライアントはストリームが途中で切れたことを認識できます。関数が実行される時点で、Laravelはすでにステータスとヘッダを送信しているので、エラーをエラーページにすることはできません。ユーザーがデプロイを閲覧できるかどうかなど、確認できることはストリームを返す前にハンドラ内で確認してください。
 
-Streamed responses use `text/plain` by default. To send another content type, chain `WithHeader` onto the response:
+ストリームレスポンスはデフォルトで`text/plain`を使用します。別のコンテンツタイプを送信するには、レスポンスに`WithHeader`をチェーンします。
 
 ```go
 func Answer(r *web.Request) *web.Response {
@@ -611,7 +611,7 @@ func Answer(r *web.Request) *web.Response {
 }
 ```
 
-If you'd like the browser to save the stream as a file, return `web.StreamDownload` instead. It takes the file's name and the same kind of function, and sets the content type from the name. For example, this handler streams every post as a CSV row, reading the posts from the database 1,000 at a time with [`LazyByID`](models.md#chunking-and-streaming):
+ブラウザにストリームをファイルとして保存させたい場合は、代わりに`web.StreamDownload`を返します。ファイルの名前と同じ種類の関数を受け取り、名前からコンテンツタイプを設定します。たとえば、このハンドラはすべての投稿をCSVの行としてストリームし、[`LazyByID`](models.md#chunking-and-streaming)でデータベースから1,000件ずつ投稿を読み取ります。
 
 ```go
 package posts
@@ -648,18 +648,18 @@ func Export(r *web.Request) *web.Response {
 }
 ```
 
-The route's [timeout](routing.md#timeouts) covers the handler but not the stream, so a stream may run for as long as it has something to send.
+ルートの[タイムアウト](routing.md#timeouts)はハンドラに適用されますがストリームには適用されないため、ストリームは送信するものがある限り実行され続けます。
 
 > [!NOTE]
-> Laravel saves the session after your handler returns and before it sends the response body. Make any [session](session.md) changes in the handler before returning the stream, not inside the function that writes it.
+> Laravelはハンドラが戻った後、レスポンス本文を送信する前にセッションを保存します。[セッション](session.md)の変更は、ストリームを返す前のハンドラ内で行ってください。書き込み関数の中では行わないでください。
 
-On the frontend, you may consume a streamed response with the `useStream` hook from `@laravel/stream-react` or `@laravel/stream-vue`. Install the package for your frontend:
+フロントエンドでは、`@laravel/stream-react`または`@laravel/stream-vue`の`useStream`フックでストリームレスポンスを消費できます。フロントエンド用のパッケージをインストールします。
 
 ```shell
 npm install @laravel/stream-react
 ```
 
-`useStream` sends a `POST` request, so register the route with `route.Post` in `routes/web.go`, for example `route.Post("/deploy", deploys.Deploy)`. The hook reads the CSRF token from the `XSRF-TOKEN` cookie that the `web` group sets. Once you invoke `send`, the hook automatically appends each incoming chunk to `data`:
+`useStream`は`POST`リクエストを送信するので、`routes/web.go`で`route.Post`を使ってルートを登録します。たとえば`route.Post("/deploy", deploys.Deploy)`です。フックは`web`グループが設定する`XSRF-TOKEN`クッキーからCSRFトークンを読み取ります。`send`を呼び出すと、フックは受信する各チャンクを自動的に`data`へ追加します。
 
 ```tsx
 import { useStream } from "@laravel/stream-react";
@@ -680,11 +680,11 @@ export default function Deploy() {
 ```
 
 <a name="streamed-json-responses"></a>
-### Streamed JSON responses
+### ストリームJSONレスポンス
 
-When you need to return a large list as JSON, such as every user in your database, loading the entire list into memory at once can be slow and expensive. Instead, return `web.StreamJSON`, which encodes and sends each item as it arrives.
+データベース内のすべてのユーザーのような大きなリストをJSONとして返す必要がある場合、リスト全体を一度にメモリへ読み込むのは遅く高コストになりえます。代わりに`web.StreamJSON`を返します。これは項目が届くたびにエンコードして送信します。
 
-Pass `web.StreamJSON` an iterator like a model query's [`LazyByID`](models.md#chunking-and-streaming), which reads the rows from the database in batches. Laravel sends the items as a JSON array:
+`web.StreamJSON`には、モデルクエリの[`LazyByID`](models.md#chunking-and-streaming)のようなイテレータを渡します。これはデータベースから行をバッチで読み取ります。Laravelは項目をJSON配列として送信します。
 
 ```go
 package users
@@ -701,7 +701,7 @@ func Index(r *web.Request) *web.Response {
 }
 ```
 
-If you'd rather wrap the array in a JSON object under a top-level key, build a `web.JSONStream` with a `Key` and call its `Response` method:
+配列をトップレベルのキーの下でJSONオブジェクトにラップしたい場合は、`Key`を指定して`web.JSONStream`を組み立て、その`Response`メソッドを呼び出します。
 
 ```go
 return web.JSONStream[models.User]{
@@ -710,9 +710,9 @@ return web.JSONStream[models.User]{
 }.Response() // {"users":[{"id":1,...},...]}
 ```
 
-If the query fails part way, Laravel [reports](errors.md#reporting-errors) the error and ends the response abruptly, so the client sees incomplete JSON rather than a list that looks finished.
+クエリが途中で失敗した場合、Laravelはエラーを[報告](errors.md#reporting-errors)し、レスポンスを唐突に終了するため、クライアントは完成したように見えるリストではなく不完全なJSONを受け取ります。
 
-On the frontend, the `useJsonStream` hook from `@laravel/stream-react` or `@laravel/stream-vue` reads the streamed response and parses the JSON once the stream finishes:
+フロントエンドでは、`@laravel/stream-react`または`@laravel/stream-vue`の`useJsonStream`フックがストリームレスポンスを読み取り、ストリームが終了したらJSONをパースします。
 
 ```tsx
 import { useJsonStream } from "@laravel/stream-react";
@@ -740,9 +740,9 @@ export default function Users() {
 ```
 
 <a name="event-streams"></a>
-### Event streams
+### イベントストリーム
 
-When you want to push updates to a page as things happen on the server, such as a dashboard that shows how many posts there are as writers publish them, send server-sent events (`text/event-stream`) over one long-lived connection. Return `web.StreamEvents` with a function that calls `send` for each `web.Event` and returns any error. An event without a `Name` is sent as an `update` event. For example, this handler sends the number of posts every five seconds:
+ライターが投稿を公開するたびに投稿数を表示するダッシュボードのように、サーバで起きたことをリアルタイムにページへ更新をプッシュしたい場合は、1本の長命な接続でサーバ送信イベント（`text/event-stream`）を送信します。`web.StreamEvents`に、各`web.Event`に対して`send`を呼び出し任意のエラーを返す関数を渡します。`Name`のないイベントは`update`イベントとして送信されます。たとえば、このハンドラは5秒ごとに投稿数を送信します。
 
 ```go
 package posts
@@ -780,9 +780,9 @@ func Count(r *web.Request) *web.Response {
 }
 ```
 
-`send` fails once the client disconnects, so returning its error stops the function cleanly. If your function returns any other error, Laravel [reports](errors.md#reporting-errors) it and ends the stream without sending the final `</stream>` event. Make the function stop when the request ends, as the example does with `r.Done()`, or it keeps running after the user leaves the page. If you already have an `iter.Seq[web.Event]` that can't fail, pass it to `web.Events` instead.
+`send`はクライアントが切断すると失敗するので、そのエラーを返すと関数はクリーンに停止します。関数がそれ以外のエラーを返した場合、Laravelはそれを[報告](errors.md#reporting-errors)し、最終的な`</stream>`イベントを送信せずにストリームを終了します。例が`r.Done()`で行っているように、リクエストが終了したら関数を停止させてください。さもないとユーザーがページを離れた後も実行され続けます。失敗しない`iter.Seq[web.Event]`をすでに持っている場合は、代わりに`web.Events`に渡してください。
 
-Laravel sends an event's `Data` as it is when the data is a string or a `[]byte`, and as JSON otherwise. If you'd like to give an event a custom name that the browser can listen for separately, set its `Name`. To send HTML (for example, a table row for each post as it's published), pass a `web.Partial` with a view's name and its data, and Laravel renders the view for the event:
+Laravelはイベントの`Data`を、文字列または`[]byte`の場合はそのまま、それ以外はJSONとして送信します。ブラウザが個別にリッスンできるカスタム名をイベントに付けたい場合は、その`Name`を設定します。HTML（たとえば公開された投稿ごとのテーブル行）を送信するには、ビュー名とそのデータを持つ`web.Partial`を渡すと、Laravelがイベントのためにビューをレンダします。
 
 ```go
 if err := send(web.Event{
@@ -793,7 +793,7 @@ if err := send(web.Event{
 }
 ```
 
-On the frontend, the `useEventStream` hook from `@laravel/stream-react` or `@laravel/stream-vue` listens for `update` events and updates `message` as each one arrives:
+フロントエンドでは、`@laravel/stream-react`または`@laravel/stream-vue`の`useEventStream`フックが`update`イベントをリッスンし、到着するたびに`message`を更新します。
 
 ```tsx
 import { useEventStream } from "@laravel/stream-react";
@@ -805,7 +805,7 @@ export default function PostCount() {
 }
 ```
 
-When the iterator runs out of events, Laravel sends a final `update` event containing `</stream>` so the `@laravel/stream` hooks know the stream has finished. If you consume the stream manually with the browser's `EventSource` API, close the connection when `</stream>` arrives so the browser doesn't reconnect automatically:
+イテレータのイベントが尽きると、Laravelは`</stream>`を含む最終的な`update`イベントを送信し、`@laravel/stream`フックがストリームの終了を認識できるようにします。ブラウザの`EventSource` APIで手作業でストリームを消費する場合は、`</stream>`が届いたときに接続を閉じてください。そうしないとブラウザが自動的に再接続します。
 
 ```js
 const source = new EventSource("/posts/count");
@@ -821,7 +821,7 @@ source.addEventListener("update", (event) => {
 });
 ```
 
-If you'd like to send a different final event, or omit it altogether, build a `web.EventStream` and call its `Response` method:
+別の最終イベントを送信したい、または最終イベントを省略したい場合は、`web.EventStream`を組み立ててその`Response`メソッドを呼び出します。
 
 ```go
 return web.EventStream{
@@ -835,12 +835,12 @@ return web.EventStream{
 }.Response()
 ```
 
-While no events arrive, Laravel sends a comment every 15 seconds so proxies don't close the connection.
+イベントが届かない間は、プロキシが接続を閉じないように、Laravelは15秒ごとにコメントを送信します。
 
 <a name="responses-of-your-own"></a>
-## Responses of your own
+## 独自のレスポンス
 
-If several handlers in your application return the same kind of response, you may give it a function of its own that returns a `*web.Response`. For example, an API that queues background work might define an `Accepted` function that encodes a payload as JSON with a `202 Accepted` status:
+アプリケーションの複数のハンドラが同じ種類のレスポンスを返す場合は、`*web.Response`を返す専用の関数を用意できます。たとえば、バックグラウンド処理をキューに投入するAPIで、ペイロードを`202 Accepted`ステータスのJSONとしてエンコードする`Accepted`関数を定義できます。
 
 ```go
 package responses
@@ -851,18 +851,18 @@ import (
 	"go.laravel.com/web"
 )
 
-// Accepted answers a request whose work was queued.
+// Acceptedは処理をキューに投入したリクエストに応答する。
 func Accepted(value any) *web.Response {
 	return web.JSON(value).WithStatus(http.StatusAccepted)
 }
 ```
 
-Handlers may now return `responses.Accepted(job)`, and because it returns a `*web.Response`, they may chain `WithHeader`, `WithCookie`, and `WithoutCookie` onto it as they would onto any other response.
+ハンドラは`responses.Accepted(job)`を返せるようになり、これが`*web.Response`を返すので、他のレスポンスと同じように`WithHeader`、`WithCookie`、`WithoutCookie`をチェーンできます。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-To test the responses your routes return, send requests with the [test client](testing.md) and chain assertions onto each response. For example, these tests check that `/feed` returns an RSS content type and that saving the profile redirects back with a status message. `From` sets the page the request comes from, and `AssertRedirectBack` checks that the response redirected to that page:
+ルートが返すレスポンスをテストするには、[テストクライアント](testing.md)でリクエストを送信し、各レスポンスにアサーションをチェーンします。たとえば、これらのテストは`/feed`がRSSコンテンツタイプを返すことと、プロフィールの保存がステータスメッセージ付きで元に戻すリダイレクトを行うことを検証します。`From`はリクエスト元のページを設定し、`AssertRedirectBack`はレスポンスがそのページへリダイレクトしたことを検証します。
 
 ```go
 package feature_test
@@ -887,4 +887,4 @@ func TestSavingTheProfileRedirectsBack(t *testing.T) {
 }
 ```
 
-The test client reads a streamed response to its end before it returns, so `AssertSee` checks the stream's whole body. To learn more about asserting status codes, headers, cookies, redirects, and JSON responses, check out the testing guide's section on [available assertions](testing.md#available-assertions). If you'd like to inspect the page a redirect leads to, check out [following redirects](testing.md#following-redirects).
+テストクライアントはストリームレスポンスを最後まで読み切ってから返すので、`AssertSee`はストリームの本文全体を検証します。ステータスコード、ヘッダ、クッキー、リダイレクト、JSONレスポンスのアサーションの詳細は、テストガイドの[利用可能なアサーション](testing.md#available-assertions)のセクションを参照してください。リダイレクト先のページを検査したい場合は、[リダイレクトの追跡](testing.md#following-redirects)を参照してください。

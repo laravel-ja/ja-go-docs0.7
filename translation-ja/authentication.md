@@ -1,52 +1,52 @@
-# Authentication
+# 認証
 
-- [Introduction](#introduction)
-- [Setting up](#setting-up)
-    - [Your user type](#your-user-type)
-    - [The session middleware](#the-session-middleware)
-    - [Finding users yourself](#finding-users-yourself)
-    - [Naming pages](#naming-pages)
-- [Logging users in](#logging-users-in)
-    - [Attempting a login](#attempting-a-login)
-    - [Throttling login attempts](#throttling-login-attempts)
-    - [Remembering users](#remembering-users)
-    - [Logging in a user you already have](#logging-in-a-user-you-already-have)
-    - [Handling a failed login yourself](#handling-a-failed-login-yourself)
-- [Retrieving the logged-in user](#retrieving-the-logged-in-user)
-- [Protecting routes](#protecting-routes)
-    - [Redirecting guests](#redirecting-guests)
-    - [Pages for guests only](#pages-for-guests-only)
-- [Logging out](#logging-out)
-    - [Logging out the current device](#logging-out-the-current-device)
-    - [Logging out other devices](#logging-out-other-devices)
-- [Password confirmation](#password-confirmation)
-- [Changing a password](#changing-a-password)
-- [Stateless authentication](#stateless-authentication)
-    - [Fallback guards](#fallback-guards)
-    - [Optional authentication](#optional-authentication)
-- [Events](#events)
-    - [Dispatching the `Registered` event](#dispatching-the-registered-event)
-    - [Event payloads and listener behavior](#event-payloads-and-listener-behavior)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [セットアップ](#setting-up)
+    - [ユーザー型](#your-user-type)
+    - [セッションミドルウェア](#the-session-middleware)
+    - [ユーザーを自分で検索する](#finding-users-yourself)
+    - [ページの命名](#naming-pages)
+- [ユーザーのログイン](#logging-users-in)
+    - [ログインの試行](#attempting-a-login)
+    - [ログイン試行の制限](#throttling-login-attempts)
+    - [ユーザーを記憶する](#remembering-users)
+    - [すでに持っているユーザーをログインさせる](#logging-in-a-user-you-already-have)
+    - [失敗したログインを自分で処理する](#handling-a-failed-login-yourself)
+- [ログイン済みユーザーの取得](#retrieving-the-logged-in-user)
+- [ルートの保護](#protecting-routes)
+    - [ゲストのリダイレクト](#redirecting-guests)
+    - [ゲスト専用のページ](#pages-for-guests-only)
+- [ログアウト](#logging-out)
+    - [現在のデバイスのログアウト](#logging-out-the-current-device)
+    - [他のデバイスのログアウト](#logging-out-other-devices)
+- [パスワード確認](#password-confirmation)
+- [パスワードの変更](#changing-a-password)
+- [ステートレス認証](#stateless-authentication)
+    - [フォールバックガード](#fallback-guards)
+    - [オプションの認証](#optional-authentication)
+- [イベント](#events)
+    - [`Registered`イベントのディスパッチ](#dispatching-the-registered-event)
+    - [イベントペイロードとリスナの動作](#event-payloads-and-listener-behavior)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Laravel includes session-based authentication for checking passwords, keeping users logged in with the [session](session.md) and a "remember me" cookie, [resetting forgotten passwords](passwords.md), and [verifying email addresses](verification.md). Your application provides the pages and forms. If you'd like users to log in with Google, GitHub, or Microsoft, check out the [social login guide](social-login.md).
+Laravelには、パスワードを確認し、[セッション](session.md)と「remember me」クッキーでユーザーをログイン状態に保ち、[忘れたパスワードをリセット](passwords.md)し、[メールアドレスを検証](verification.md)するためのセッションベースの認証が組み込まれています。ページとフォームはアプリケーションが提供します。Google、GitHub、Microsoftでユーザーをログインさせたい場合は、[ソーシャルログインガイド](social-login.md)を参照してください。
 
-Authentication works through a "guard" and a "user provider". The guard identifies the user for each incoming request, while the provider loads that user from storage, typically your `users` table. The `auth.Session` middleware uses a cookie on `web` routes. On `api` routes, you may [issue personal access tokens or share your frontend's session](api-authentication.md).
+認証は「ガード」と「ユーザープロバイダ」を通じて動作します。ガードは受信する各リクエストのユーザーを識別し、プロバイダは通常`users`テーブルであるストレージからそのユーザーを読み込みます。`auth.Session`ミドルウェアは`web`ルートでクッキーを使用します。`api`ルートでは、[個人アクセストークンを発行するか、フロントエンドのセッションを共有](api-authentication.md)できます。
 
-Once authentication determines who the user is, [authorization](authorization.md) decides which actions they may perform.
+認証がユーザーを特定すると、そのユーザーが実行できるアクションを[認可](authorization.md)が決定します。
 
 <a name="setting-up"></a>
-## Setting up
+## セットアップ
 
-New applications include a `User` model, a migration for the `users` table, and the session middleware in `bootstrap/app.go`, while leaving the login, registration, and logout routes up to your application. The sections below walk through each piece so you can customize them (for example, logging users in by username instead of email).
+新規アプリケーションには`User`モデル、`users`テーブルのマイグレーション、`bootstrap/app.go`のセッションミドルウェアが含まれますが、ログイン、登録、ログアウトのルートはアプリケーションに任されます。以下のセクションでは各部分を順に説明するので、カスタマイズできます（たとえば、メールではなくユーザー名でユーザーをログインさせるなど）。
 
 <a name="your-user-type"></a>
-### Your user type
+### ユーザー型
 
-Your user is a [model](models.md) that implements `auth.Authenticatable`. Its methods return the user's ID, the password's [hash](hashing.md), and the remember token. The `User` model in new applications, in `models/user.go`, looks like this:
+ユーザーは`auth.Authenticatable`を実装する[モデル](models.md)です。そのメソッドはユーザーのID、パスワードの[ハッシュ](hashing.md)、rememberトークンを返します。新規アプリケーションの`models/user.go`にある`User`モデルは次のようになります。
 
 ```go
 package models
@@ -84,9 +84,9 @@ func (u User) AuthRememberToken() string {
 }
 ```
 
-The `json:"-"` tags keep the password hash and the remember token out of every page and JSON response that holds a user, so keep them when you add fields of your own.
+`json:"-"`タグは、パスワードハッシュとrememberトークンを、ユーザーを保持するあらゆるページやJSONレスポンスから外すので、独自のフィールドを追加するときはそのまま残してください。
 
-The `users` table needs a `password` column and a nullable `remember_token` column. The [migration](migrations.md) in new applications creates both:
+`users`テーブルには`password`カラムとnullableな`remember_token`カラムが必要です。新規アプリケーションの[マイグレーション](migrations.md)は両方を作成します。
 
 ```go
 package migrations
@@ -111,9 +111,9 @@ func createUsersTable(ctx context.Context) error {
 ```
 
 <a name="the-session-middleware"></a>
-### The session middleware
+### セッションミドルウェア
 
-The `auth.Session` middleware keeps the logged-in user's ID in the session, and loads the user on each request. It needs the session, so append it to the `web` group, after `StartSession`. New applications do this in `bootstrap/app.go`:
+`auth.Session`ミドルウェアはログイン済みユーザーのIDをセッションに保持し、各リクエストでユーザーを読み込みます。セッションが必要なので、`StartSession`の後で`web`グループに追加します。新規アプリケーションでは`bootstrap/app.go`でこれを行います。
 
 ```go
 import (
@@ -129,20 +129,20 @@ Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 },
 ```
 
-The type parameter names your user type. Without other settings, `auth.Session` finds users in that model's table, and users log in with their email address. To log them in by another column, like a username, set `Username`:
+型パラメータはユーザー型を指定します。他の設定がなければ、`auth.Session`はそのモデルのテーブルからユーザーを検索し、ユーザーはメールアドレスでログインします。ユーザー名のような別のカラムでログインさせるには、`Username`を設定します。
 
 ```go
 m.Web.Append(auth.Session[models.User]{Username: "username"})
 ```
 
-If you need to keep specific accounts (like suspended users) out of your application, you may [find users yourself](#finding-users-yourself) or check their account status during [login](#handling-a-failed-login-yourself).
+特定のアカウント（停止されたユーザーなど）をアプリケーションから除外する必要がある場合は、[ユーザーを自分で検索する](#finding-users-yourself)か、[ログイン](#handling-a-failed-login-yourself)中にアカウントの状態を確認できます。
 
-An application has one `auth.Session` middleware, for one user type. For roles such as administrators, store the role on your `User` model and check it in an [ability](authorization.md).
+アプリケーションは1つのユーザー型に対して1つの`auth.Session`ミドルウェアを持ちます。管理者のような役割については、役割を`User`モデルに保存し、[アビリティ](authorization.md)で確認します。
 
 <a name="finding-users-yourself"></a>
-### Finding users yourself
+### ユーザーを自分で検索する
 
-Laravel finds the user who logs in, loads the logged-in user on each request, and stores new passwords with `auth.ModelUsers`, which reads and writes your user model's table. If you need to customize those queries, write a type that embeds `auth.ModelUsers` and replaces the methods you need. For example, if your `users` table has a nullable `suspended_at` column, this type in `models/users.go` excludes suspended accounts:
+Laravelはログインするユーザーを検索し、各リクエストでログイン済みユーザーを読み込み、新しいパスワードを`auth.ModelUsers`で保存しますが、これはユーザーモデルのテーブルを読み書きします。これらのクエリをカスタマイズする必要がある場合は、`auth.ModelUsers`を埋め込み、必要なメソッドを置き換える型を書きます。たとえば、`users`テーブルにnullableな`suspended_at`カラムがある場合、`models/users.go`のこの型は停止されたアカウントを除外します。
 
 ```go
 package models
@@ -175,15 +175,15 @@ func (u Users) FindByEmail(ctx context.Context, email string) (*User, error) {
 }
 ```
 
-Then register the type in `bootstrap/app.go` with your user type as the type parameter:
+次に、ユーザー型を型パラメータとして`bootstrap/app.go`でその型を登録します。
 
 ```go
 Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 ```
 
-Laravel then uses your type everywhere it finds users: logins through `auth.Session`, routes authenticated by a [request guard](#stateless-authentication), [password resets](passwords.md), and [email verification](verification.md). A suspended user who was already logged in is logged out on their next request.
+するとLaravelは、ユーザーを検索するすべての場所でその型を使用します：`auth.Session`によるログイン、[リクエストガード](#stateless-authentication)で認証するルート、[パスワードリセット](passwords.md)、[メール検証](verification.md)。すでにログインしていた停止されたユーザーは、次のリクエストでログアウトされます。
 
-When a query matches no row, return its error as it is, and Laravel treats the user as missing. To turn away a user your query did find, return `auth.ErrUserNotFound`. For example, this version of `Find` checks a `Suspended` method on the model instead of a column:
+クエリがどの行とも一致しない場合は、そのエラーをそのまま返すと、Laravelはユーザーが存在しないものとして扱います。クエリが見つけたユーザーを拒否するには、`auth.ErrUserNotFound`を返します。たとえば、この`Find`のバージョンは、カラムではなくモデルの`Suspended`メソッドを確認します。
 
 ```go
 func (Users) Find(ctx context.Context, id string) (*User, error) {
@@ -200,37 +200,37 @@ func (Users) Find(ctx context.Context, id string) (*User, error) {
 ```
 
 <a name="naming-pages"></a>
-### Naming pages
+### ページの命名
 
-Laravel needs to know which routes serve a few core authentication pages, so it can redirect guests to your login form and build password reset and email verification links. Laravel finds each of these pages by its [route name](routing.md#named-routes), so give the routes your application has these names:
+Laravelは、いくつかの主要な認証ページをどのルートが提供するかを知る必要があり、ゲストをログインフォームへリダイレクトしたり、パスワードリセットやメール検証のリンクを組み立てたりできます。Laravelは各ページを[ルート名](routing.md#named-routes)で見つけるので、アプリケーションが持つルートに次の名前を付けてください。
 
-| Route name | Page | Who sends users there |
+| ルート名 | ページ | ユーザーをそこへ送るもの |
 | --- | --- | --- |
-| `login` | The login page | [`Authenticate`](#redirecting-guests), for guests |
-| `dashboard`, or else `home` | The logged-in user's home | [`RedirectIfAuthenticated`](#pages-for-guests-only), for logged-in users |
-| `password.confirm` | The form that confirms the user's current password | [`RequirePassword`](#password-confirmation) |
-| `password.reset` | The form that sets a new password | The link in [password reset emails](passwords.md#sending-reset-links) |
-| `two-factor.challenge` | The form that asks for a two-factor code | [`Attempt`](#attempting-a-login) and [`LoginWithTwoFactor`](two-factor-authentication.md#challenging-users-at-login) |
-| `verification.notice` | The page that asks the user to verify their email | [`RequireVerifiedEmail`](verification.md#requiring-a-verified-email) |
-| `verification.verify` | The handler that verifies the email | The link in [verification emails](verification.md#sending-verification-links) |
+| `login` | ログインページ | ゲストの場合は[`Authenticate`](#redirecting-guests) |
+| `dashboard`、なければ`home` | ログイン済みユーザーのホーム | ログイン済みユーザーの場合は[`RedirectIfAuthenticated`](#pages-for-guests-only) |
+| `password.confirm` | ユーザーの現在のパスワードを確認するフォーム | [`RequirePassword`](#password-confirmation) |
+| `password.reset` | 新しいパスワードを設定するフォーム | [パスワードリセットメール](passwords.md#sending-reset-links)のリンク |
+| `two-factor.challenge` | 二要素コードを求めるフォーム | [`Attempt`](#attempting-a-login)と[`LoginWithTwoFactor`](two-factor-authentication.md#challenging-users-at-login) |
+| `verification.notice` | ユーザーにメールの検証を求めるページ | [`RequireVerifiedEmail`](verification.md#requiring-a-verified-email) |
+| `verification.verify` | メールを検証するハンドラ | [検証メール](verification.md#sending-verification-links)のリンク |
 
-For example, this route in `routes/web.go` names your login page:
+たとえば、`routes/web.go`のこのルートはログインページに名前を付けます。
 
 ```go
 route.Get("/login", sessions.Create).Name("login")
 ```
 
-You don't need to name every page, only the ones your application has. For example, leave out `verification.notice` and `verification.verify` if your users don't verify their email. The links in Laravel's emails fill some parameters of their routes, so the `password.reset` route needs a `{token}` parameter, and the `verification.verify` route needs `{id}` and `{hash}`.
+すべてのページに名前を付ける必要はなく、アプリケーションが持つものだけです。たとえば、ユーザーがメールを検証しない場合は`verification.notice`と`verification.verify`を省略します。Laravelのメール内のリンクはルートの一部のパラメータを埋めるので、`password.reset`ルートには`{token}`パラメータ、`verification.verify`ルートには`{id}`と`{hash}`が必要です。
 
 <a name="logging-users-in"></a>
-## Logging users in
+## ユーザーのログイン
 
-Users log in through a form on your login page. The handler that the form posts to checks the user's email and password, then stores the user in the session, so your handlers can retrieve them on later requests.
+ユーザーはログインページのフォームからログインします。フォームの送信先のハンドラはユーザーのメールアドレスとパスワードを確認し、そのユーザーをセッションに保存するので、ハンドラは後続のリクエストでユーザーを取得できます。
 
 <a name="attempting-a-login"></a>
-### Attempting a login
+### ログインの試行
 
-In that handler, validate the form and pass the email and password to `auth.Attempt`. It finds the user, checks the password, and logs them in:
+そのハンドラでは、フォームをバリデーションし、メールアドレスとパスワードを`auth.Attempt`に渡します。それはユーザーを検索し、パスワードを確認し、ログインさせます。
 
 ```go
 package sessions
@@ -269,18 +269,18 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-When the email or password is wrong, `Attempt` returns a [validation](validation.md) error. The browser goes back to the form with "These credentials do not match our records." on the `email` field, and a JSON client gets a `422`. If you set `Username` on `auth.Session`, the error goes on that field instead, so give the form field the same name.
+メールアドレスまたはパスワードが間違っている場合、`Attempt`は[バリデーション](validation.md)エラーを返します。ブラウザはフォームに戻り、`email`フィールドに「入力した認証情報は記録と一致しません。」が表示され、JSONクライアントには`422`が返されます。`auth.Session`に`Username`を設定した場合は、エラーは代わりにそのフィールドに付くので、フォームのフィールドにも同じ名前を付けてください。
 
-If your login page also has a registration form, validate the login form with `r.ValidateIn[Login]("login")` instead of `r.Validate`. The credentials error then goes in the `login` error bag with the form's other errors, so a view reads it with `{{error "email" "login"}}`. To learn more, check out the validation guide's section on [pages with several forms](validation.md#pages-with-several-forms).
+ログインページに登録フォームもある場合は、`r.Validate`の代わりに`r.ValidateIn[Login]("login")`でログインフォームをバリデーションしてください。認証情報のエラーはフォームの他のエラーとともに`login`エラーバッグに入るので、ビューは`{{error "email" "login"}}`で読み取ります。詳しくは、バリデーションガイドの[複数のフォームがあるページ](validation.md#pages-with-several-forms)のセクションを参照してください。
 
-On success, `Attempt` gives the session a new ID and stores the user in it. `auth.RedirectIntendedRoute` sends the user to the page they tried to visit before [`Authenticate`](#redirecting-guests) sent them to log in, or else to the named route you give it (`auth.RedirectIntended` falls back to a path string instead).
+成功すると、`Attempt`はセッションに新しいIDを与え、ユーザーをセッションに保存します。`auth.RedirectIntendedRoute`は、[`Authenticate`](#redirecting-guests)がログインへ送る前にユーザーが訪れようとしていたページへ送り、なければ渡した名前付きルートへ送ります（`auth.RedirectIntended`は代わりにパス文字列にフォールバックします）。
 
-Laravel hashes passwords with bcrypt by default, and also supports Argon2i and Argon2id. When you switch `HASH_DRIVER` or raise your hashing cost settings, `Attempt` hashes the user's password again with the new configuration the next time they log in, as [Hashing](hashing.md#determining-if-a-password-needs-to-be-rehashed) describes.
+Laravelはデフォルトでbcryptでパスワードをハッシュ化し、Argon2iとArgon2idもサポートします。`HASH_DRIVER`を切り替えたりハッシュのコスト設定を上げたりすると、[ハッシュ化](hashing.md#determining-if-a-password-needs-to-be-rehashed)に書かれているように、`Attempt`は次回のログイン時に新しい設定でユーザーのパスワードを再ハッシュします。
 
 <a name="throttling-login-attempts"></a>
-### Throttling login attempts
+### ログイン試行の制限
 
-To slow down password guessing, `auth.Attempt` and `auth.Validate` allow five attempts per minute for each login from the same [client network](middleware.md#trusting-proxies). Laravel counts attempts by IPv4 address or IPv6 `/64` network. To change the limit on your login form, call `auth.AttemptThrottled`:
+パスワードの推測を遅くするため、`auth.Attempt`と`auth.Validate`は、同じ[クライアントネットワーク](middleware.md#trusting-proxies)からのログインごとに1分あたり5回の試行を許可します。LaravelはIPv4アドレスまたはIPv6の`/64`ネットワークで試行を数えます。ログインフォームの制限を変更するには、`auth.AttemptThrottled`を呼び出します。
 
 ```go
 package sessions
@@ -312,16 +312,16 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-Laravel counts each attempt before checking the password and clears the count when the password matches. Once the user reaches the limit, Laravel sends them back to the form with a message on the login field telling them how many seconds to wait. JSON clients receive the same message with a `429` status. In this example, the user gets one attempt back every 20 seconds.
+Laravelはパスワードを確認する前に各試行を数え、パスワードが一致するとカウントをクリアします。ユーザーが制限に達すると、Laravelはログインフィールドに何秒待つべきかを伝えるメッセージを付けてフォームへ送り返します。JSONクライアントは同じメッセージを`429`ステータスで受け取ります。この例では、ユーザーは20秒ごとに試行を1回取り戻します。
 
-The limit ignores case, accents, and surrounding whitespace in the email address or username. If you run several servers, use a [shared cache](rate-limiting.md#cache-configuration) so they all enforce the same limit.
+この制限は、メールアドレスまたはユーザー名の大文字小文字、アクセント、前後の空白を無視します。複数のサーバを運用する場合は、[共有キャッシュ](rate-limiting.md#cache-configuration)を使ってすべてのサーバが同じ制限を適用するようにしてください。
 
-If the user has enabled [two-factor authentication](two-factor-authentication.md), Laravel redirects them to your challenge page before signing them in using the same login handler. Two-factor codes have their own rate limit, so starting a new login doesn't give an attacker additional guesses.
+ユーザーが[二要素認証](two-factor-authentication.md)を有効にしている場合、Laravelは同じログインハンドラを使ってユーザーをサインインさせる前に、チャレンジページへリダイレクトします。二要素コードには独自のレート制限があるので、新しいログインを開始しても攻撃者に追加の推測は与えられません。
 
 <a name="remembering-users"></a>
-### Remembering users
+### ユーザーを記憶する
 
-Many applications show a "remember me" checkbox on their login form. Pass the checkbox's value to `Attempt` as its last argument:
+多くのアプリケーションはログインフォームに「remember me」チェックボックスを表示します。チェックボックスの値を`Attempt`の最後の引数として渡します。
 
 ```go
 if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
@@ -329,17 +329,17 @@ if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil 
 }
 ```
 
-A remembered user gets an encrypted cookie, `remember_web`, that lasts 400 days. After their session expires, the cookie logs them in again on their next visit.
+記憶されたユーザーは、400日間有効な暗号化されたクッキー`remember_web`を受け取ります。セッションが期限切れになった後、そのクッキーは次の訪問時にユーザーを再びログインさせます。
 
-To check whether the remember cookie signed the user in on this request, call `auth.ViaRemember`. Once the browser uses the new session, `auth.ViaRemember` returns `false` even if the browser still sends the cookie:
+rememberクッキーがこのリクエストでユーザーをサインインさせたかを確認するには、`auth.ViaRemember`を呼び出します。ブラウザが新しいセッションを使用すると、`auth.ViaRemember`はブラウザがまだクッキーを送っていても`false`を返します。
 
 ```go
 if auth.ViaRemember(r) {
-	// The remember cookie signed the user in...
+	// 持続ログインクッキーがユーザーをサインインさせた
 }
 ```
 
-If your application needs remembered logins to expire sooner, set `RememberFor` on `auth.Session` in `bootstrap/app.go`:
+記憶されたログインをより早く期限切れにしたい場合は、`bootstrap/app.go`の`auth.Session`で`RememberFor`を設定します。
 
 ```go
 Middleware: func(m *laravel.Middleware, cfg *config.Config) {
@@ -348,9 +348,9 @@ Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 ```
 
 <a name="logging-in-a-user-you-already-have"></a>
-### Logging in a user you already have
+### すでに持っているユーザーをログインさせる
 
-If you've just registered a user, you may want to sign them in right away. Pass the user to `auth.Login` to sign them in without asking for a password or a two-factor code. The last argument says whether to remember them. For example, a registration handler may dispatch the [`Registered` event](#events) after creating the account, then log the new user in:
+ユーザーを登録したばかりの場合は、すぐにサインインさせたいかもしれません。パスワードや二要素コードを尋ねずにサインインさせるには、`auth.Login`にユーザーを渡します。最後の引数はユーザーを記憶するかどうかを指定します。たとえば、登録ハンドラはアカウントを作成した後に[`Registered`イベント](#events)をディスパッチし、それから新しいユーザーをログインさせます。
 
 ```go
 package registrations
@@ -409,18 +409,18 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-[Hash](hashing.md) the password before you store it, so the plain text never reaches your database. The `hash.Password` rule fails validation for a password too long to hash, so the user sees an error on the password field instead of an error page.
+パスワードは保存する前に[ハッシュ](hashing.md)して、平文がデータベースに届かないようにしてください。`hash.Password`ルールはハッシュ化するには長すぎるパスワードのバリデーションを失敗させるので、ユーザーはエラーページではなくパスワードフィールドにエラーを見ます。
 
-On PostgreSQL and SQLite, text comparisons are case-sensitive, so `Taylor@example.com` and `taylor@example.com` don't match during sign-up or login. Adding `transform:"lowercase"` normalizes the email address before `model.Unique` and `auth.Attempt` run. To learn more, check out the validation guide's section on [transforming input fields](validation.md#transforming-input-fields).
+PostgreSQLとSQLiteではテキストの比較が大文字小文字を区別するので、登録やログイン時に`Taylor@example.com`と`taylor@example.com`は一致しません。`transform:"lowercase"`を追加すると、`model.Unique`と`auth.Attempt`が実行される前にメールアドレスが正規化されます。詳しくは、バリデーションガイドの[入力フィールドの変換](validation.md#transforming-input-fields)のセクションを参照してください。
 
 <a name="handling-a-failed-login-yourself"></a>
-### Handling a failed login yourself
+### 失敗したログインを自分で処理する
 
-If you want to handle a failed login yourself, call `auth.Validate` before logging the user in. `Validate` returns the matching user without signing them in. If the email and password don't match, you can check for `auth.ErrInvalidCredentials` with `errors.Is`. Only `auth.Attempt` and `auth.AttemptThrottled` dispatch the `LoginFailed` event.
+失敗したログインを自分で処理したい場合は、ユーザーをログインさせる前に`auth.Validate`を呼び出します。`Validate`は一致するユーザーをサインインさせずに返します。メールアドレスとパスワードが一致しない場合は、`errors.Is`で`auth.ErrInvalidCredentials`を確認できます。`LoginFailed`イベントをディスパッチするのは`auth.Attempt`と`auth.AttemptThrottled`だけです。
 
-Since `auth.Login` signs the user in immediately, call `auth.LoginWithTwoFactor` to ask for a code if they've enabled [two-factor authentication](two-factor-authentication.md).
+`auth.Login`はユーザーを即座にサインインさせるので、ユーザーが[二要素認証](two-factor-authentication.md)を有効にしている場合はコードを求めるために`auth.LoginWithTwoFactor`を呼び出します。
 
-For example, suppose your `users` table has a nullable `suspended_at` column, which your `User` holds in a `SuspendedAt *time.Time` field. This handler for the `Login` form [above](#attempting-a-login) logs failed attempts and informs suspended users why their account is locked:
+たとえば、`users`テーブルにnullableな`suspended_at`カラムがあり、`User`がそれを`SuspendedAt *time.Time`フィールドに保持しているとします。[上記](#attempting-a-login)の`Login`フォーム用のこのハンドラは、失敗した試行を記録し、停止されたユーザーにアカウントがロックされている理由を伝えます。
 
 ```go
 import (
@@ -459,9 +459,9 @@ func Store(r *web.Request) *web.Response {
 ```
 
 <a name="retrieving-the-logged-in-user"></a>
-## Retrieving the logged-in user
+## ログイン済みユーザーの取得
 
-In a handler, call `r.User` with your user type to retrieve the logged-in user, or `nil` for a guest:
+ハンドラでは、ユーザー型を指定して`r.User`を呼び出してログイン済みユーザーを取得します。ゲストの場合は`nil`です。
 
 ```go
 package dashboard
@@ -480,9 +480,9 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-On a route that [`Authenticate`](#protecting-routes) protects, the user is never nil. The session middleware loads the user once, before your handler runs, so `r.User` returns no error, and every call during the request shares that one lookup.
+[`Authenticate`](#protecting-routes)が保護するルートでは、ユーザーがnilになることはありません。セッションミドルウェアがハンドラの実行前にユーザーを一度読み込むので、`r.User`はエラーを返さず、リクエスト中のすべての呼び出しがその1回の検索を共有します。
 
-Code below the handler reads the user from its `ctx` with `auth.User`, so it doesn't need the user as an argument. On pages that guests can see too, check for nil:
+ハンドラより下のコードは`auth.User`で`ctx`からユーザーを読むので、ユーザーを引数として渡す必要はありません。ゲストも見られるページではnilをチェックします。
 
 ```go
 package dashboard
@@ -504,7 +504,7 @@ func greeting(ctx context.Context) string {
 }
 ```
 
-A handler would call `greeting(r)`. The same call works in a [listener](events.md), where `auth.User` returns the user who dispatched the event. New applications wrap `auth.User` in `models.CurrentUser`, in `models/user.go`, so code that reads the user doesn't repeat the type in brackets:
+ハンドラは`greeting(r)`を呼び出します。同じ呼び出しは[リスナ](events.md)でも動作し、`auth.User`はイベントをディスパッチしたユーザーを返します。新規アプリケーションは`models/user.go`で`auth.User`を`models.CurrentUser`で包むので、ユーザーを読むコードは括弧内に型を繰り返しません。
 
 ```go
 func CurrentUser(ctx context.Context) *User {
@@ -512,23 +512,23 @@ func CurrentUser(ctx context.Context) *User {
 }
 ```
 
-When you only need to know whether someone is logged in, without the user, call `auth.Check`. `auth.ID` returns the logged-in user's ID as text, or `""` for a guest:
+ユーザーが不要で、誰かがログインしているかだけを知りたい場合は、`auth.Check`を呼び出します。`auth.ID`はログイン済みユーザーのIDをテキストで返し、ゲストの場合は`""`を返します。
 
 ```go
 if auth.Check(r) {
-	// The user is logged in...
+	// ユーザーはログインしている
 }
 
 if id := auth.ID(r); id != "" {
-	// ...
+	// …
 }
 ```
 
-Both take the context too, so they work in [middleware](middleware.md) and in the code your handlers call.
+どちらもコンテキストも受け取るので、[ミドルウェア](middleware.md)やハンドラが呼び出すコードでも動作します。
 
-Your pages' layout usually shows the user too, like in a navigation bar. You may share the logged-in user with every Inertia page from the `share` function in `bootstrap/app.go`, as the `auth.user` prop, so each handler doesn't pass it in. To learn more, check out the Inertia guide's section on [shared data](inertia.md#shared-data). In a [view](templates.md), the `user` function returns the logged-in user, as the templates guide's section on [users and abilities](templates.md#users-and-abilities) describes.
+ページのレイアウトは通常ナビゲーションバーのようにユーザーも表示します。`bootstrap/app.go`の`share`関数から`auth.user`プロパティとしてログイン済みユーザーをすべてのInertiaページに共有すれば、各ハンドラが渡す必要はありません。詳しくは、Inertiaガイドの[共有データ](inertia.md#shared-data)のセクションを参照してください。[ビュー](templates.md)では、テンプレートガイドの[ユーザーとアビリティ](templates.md#users-and-abilities)のセクションで説明するように、`user`関数がログイン済みユーザーを返します。
 
-A [queued job](queues.md), a command, and a scheduled task have no logged-in user, so `auth.User` panics there. Give a job the user it acts for in a [model field](queues.md#models-in-jobs) instead. If the job runs code that reads the logged-in user from its context, like a listener that records who published a post, log the user in with `auth.WithUser`. It returns a copy of the context in which the user is logged in, so `auth.User`, `auth.Check`, and `auth.Authorize` work as they do in a request:
+[キューに入れられたジョブ](queues.md)、コマンド、スケジュールされたタスクにはログイン済みユーザーがいないので、そこで`auth.User`はパニックします。代わりに、ジョブが操作するユーザーを[モデルフィールド](queues.md#models-in-jobs)で与えます。投稿した人を記録するリスナのように、ジョブがコンテキストからログイン済みユーザーを読むコードを実行する場合は、`auth.WithUser`でユーザーをログインさせます。ユーザーがログインしているコンテキストのコピーを返すので、`auth.User`、`auth.Check`、`auth.Authorize`はリクエスト中と同じように動作します。
 
 ```go
 package jobs
@@ -554,12 +554,12 @@ func (j PublishPost) Handle(ctx context.Context) error {
 }
 ```
 
-Here `app/posts` stands for a [package of your own](structure.md#adding-your-own-packages) that takes the author as an argument.
+ここで`app/posts`は、authorを引数として受け取る[独自のパッケージ](structure.md#adding-your-own-packages)を表します。
 
 <a name="protecting-routes"></a>
-## Protecting routes
+## ルートの保護
 
-The `auth.Authenticate` middleware lets only logged-in users through. Attach it to a group of routes in your route file:
+`auth.Authenticate`ミドルウェアはログイン済みユーザーだけを通します。ルートファイルでルートのグループにアタッチします。
 
 ```go
 package routes
@@ -582,16 +582,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 ```
 
 <a name="redirecting-guests"></a>
-### Redirecting guests
+### ゲストのリダイレクト
 
-`Authenticate` sends a guest to the route named [`login`](#naming-pages). If the guest was visiting a page with `GET`, `Authenticate` stores that page's URL in the session, so `auth.RedirectIntended` can send them there once they log in. A request that expects JSON, or an application without a `login` route, gets a `401` instead.
+`Authenticate`はゲストを[`login`](#naming-pages)という名前のルートへ送ります。ゲストが`GET`でページを訪れていた場合、`Authenticate`はそのページのURLをセッションに保存するので、ログイン後に`auth.RedirectIntended`でそこへ送れます。JSONを期待するリクエストや、`login`ルートがないアプリケーションは、代わりに`401`を受け取ります。
 
-A handler or a form may also send a guest to the login page by failing with `auth.ErrUnauthenticated`.
+ハンドラやフォームは、`auth.ErrUnauthenticated`で失敗させることでゲストをログインページへ送ることもできます。
 
 <a name="pages-for-guests-only"></a>
-### Pages for guests only
+### ゲスト専用のページ
 
-The `auth.RedirectIfAuthenticated` middleware sends logged-in users to the route named `dashboard`, or else `home`, or else `/`. Use it for guest-only pages like the login page:
+`auth.RedirectIfAuthenticated`ミドルウェアは、ログイン済みユーザーを`dashboard`という名前のルートへ送り、なければ`home`、それもなければ`/`へ送ります。ログインページのようなゲスト専用ページに使います。
 
 ```go
 route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
@@ -601,9 +601,9 @@ route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Route
 ```
 
 <a name="logging-out"></a>
-## Logging out
+## ログアウト
 
-To log the user out, call `auth.Logout`. It removes the session's data, gives the session a new ID and CSRF token, and logs out the user's "remember me" cookies on every device:
+ユーザーをログアウトさせるには、`auth.Logout`を呼び出します。セッションのデータを削除し、セッションに新しいIDとCSRFトークンを与え、すべてのデバイスでユーザーの「remember me」クッキーをログアウトさせます。
 
 ```go
 import (
@@ -623,7 +623,7 @@ func Destroy(r *web.Request) *web.Response {
 }
 ```
 
-After a logout, the browser's back button can still show pages the user saw while logged in. With [Inertia](inertia.md#history-encryption), turn on history encryption in `inertia.Middleware` in `bootstrap/app.go`, and call `inertia.ClearHistory` when the user logs out, as above. The back button then can't restore those pages:
+ログアウト後も、ブラウザの戻るボタンはログイン中にユーザーが見たページを表示できます。[Inertia](inertia.md#history-encryption)の場合は、`bootstrap/app.go`の`inertia.Middleware`で履歴の暗号化を有効にし、上記のようにユーザーがログアウトするときに`inertia.ClearHistory`を呼び出します。そうすると戻るボタンはそれらのページを復元できなくなります。
 
 ```go
 m.Web.Append(inertia.Middleware{
@@ -634,9 +634,9 @@ m.Web.Append(inertia.Middleware{
 ```
 
 <a name="logging-out-the-current-device"></a>
-### Logging out the current device
+### 現在のデバイスのログアウト
 
-To log the user out of the current device only, call `auth.LogoutCurrentDevice`. Like `auth.Logout`, it clears the session, gives the session a new ID and CSRF token, and removes this browser's "remember me" cookie, but the user's "remember me" cookies on their other devices keep working:
+ユーザーを現在のデバイスだけからログアウトさせるには、`auth.LogoutCurrentDevice`を呼び出します。`auth.Logout`と同様に、セッションをクリアし、セッションに新しいIDとCSRFトークンを与え、このブラウザの「remember me」クッキーを削除しますが、他のデバイスにあるユーザーの「remember me」クッキーは引き続き機能します。
 
 ```go
 if err := auth.LogoutCurrentDevice(r); err != nil {
@@ -645,9 +645,9 @@ if err := auth.LogoutCurrentDevice(r); err != nil {
 ```
 
 <a name="logging-out-other-devices"></a>
-### Logging out other devices
+### 他のデバイスのログアウト
 
-If a user forgets to sign out on a shared computer, they can sign out of their other sessions from the device they're using. Ask for their current password and pass it to `auth.LogoutOtherDevices`:
+ユーザーが共有のコンピュータでサインアウトし忘れた場合は、使っているデバイスから他のセッションをサインアウトできます。現在のパスワードを尋ね、それを`auth.LogoutOtherDevices`に渡します。
 
 ```go
 import (
@@ -686,12 +686,12 @@ func LogoutOthers(r *web.Request) *web.Response {
 }
 ```
 
-If the password is incorrect, Laravel returns a validation error on `password`. Otherwise, Laravel invalidates the user's other sessions and "remember me" cookies. This doesn't revoke [personal access tokens](api-authentication.md).
+パスワードが正しくない場合、Laravelは`password`にバリデーションエラーを返します。そうでなければ、Laravelはユーザーの他のセッションと「remember me」クッキーを無効にします。これは[個人アクセストークン](api-authentication.md)を取り消しません。
 
 <a name="password-confirmation"></a>
-## Password confirmation
+## パスワード確認
 
-While building your application, you may have sensitive actions that require the user to confirm their password before continuing, such as viewing recovery codes, updating billing settings, or deleting their account. To protect those routes, attach `auth.RequirePassword` to them in `routes/web.go`, keeping the confirmation form itself outside that group:
+アプリケーションを構築する中で、リカバリコードの表示、請求設定の更新、アカウントの削除など、続行する前にユーザーにパスワードの確認を求める機密性の高いアクションがあるかもしれません。それらのルートを保護するには、`routes/web.go`でルートに`auth.RequirePassword`をアタッチし、確認フォーム自体はそのグループの外に置きます。
 
 ```go
 route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
@@ -702,9 +702,9 @@ route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 route.Get("/settings/security", security.Show).Middleware(auth.RequirePassword{})
 ```
 
-`auth.RequirePassword` sends guests to the login page. If a signed-in user hasn't confirmed their password in the last three hours, Laravel redirects them to the route named `password.confirm`. Requests expecting JSON receive a `423` response instead.
+`auth.RequirePassword`はゲストをログインページへ送ります。サインイン済みユーザーが過去3時間以内にパスワードを確認していない場合、Laravelはそのユーザーを`password.confirm`という名前のルートへリダイレクトします。JSONを期待するリクエストは代わりに`423`レスポンスを受け取ります。
 
-In `http/handlers/password/password.go`, display a form with a `password` field. When the user submits it, call `auth.ConfirmPassword` and redirect them to the page they originally requested:
+`http/handlers/password/password.go`では、`password`フィールドを持つフォームを表示します。ユーザーがそれを送信したら、`auth.ConfirmPassword`を呼び出し、最初に要求していたページへリダイレクトします。
 
 ```go
 package password
@@ -747,20 +747,20 @@ func Confirm(r *web.Request) *web.Response {
 }
 ```
 
-If the password is incorrect, Laravel returns a validation error on `password`; otherwise, it remembers the confirmation in the session. To require confirmation more often than the default three hours, pass a duration such as `auth.RequirePassword{Within: 15 * time.Minute}`.
+パスワードが正しくない場合、Laravelは`password`にバリデーションエラーを返します。そうでなければ、確認をセッションに記憶します。デフォルトの3時間より頻繁に確認を要求するには、`auth.RequirePassword{Within: 15 * time.Minute}`のような期間を渡します。
 
-If the confirmation expires while a user is filling out a form, `auth.RedirectIntended` sends them back to the form when the browser includes a `Referer` from your site, or falls back to the route you provide. Laravel doesn't replay the original form submission, so the user will need to submit the form again.
+ユーザーがフォームに入力している間に確認が期限切れになった場合、`auth.RedirectIntended`はブラウザがサイトの`Referer`を含めていればフォームへ送り返し、含めていなければ指定したルートにフォールバックします。Laravelは元のフォーム送信を再生しないので、ユーザーはフォームを再送信する必要があります。
 
-In a test, chain `PasswordConfirmed` onto `ActingAs` to visit a protected route without submitting the confirmation form first:
+テストでは、確認フォームを先に送信せずに保護されたルートへアクセスするために、`ActingAs`に`PasswordConfirmed`をチェーンします。
 
 ```go
 client.ActingAs(&user).PasswordConfirmed().Get("/settings/security").AssertOK()
 ```
 
 <a name="changing-a-password"></a>
-## Changing a password
+## パスワードの変更
 
-To change the logged-in user's password, call `auth.UpdatePassword`. It hashes the password, stores the hash, and keeps the current device logged in. Ask for the current password too, so someone who finds the user's laptop unlocked can't take over the account:
+ログイン済みユーザーのパスワードを変更するには、`auth.UpdatePassword`を呼び出します。パスワードをハッシュ化してハッシュを保存し、現在のデバイスのログイン状態を保ちます。ユーザーのノートPCがロックを解除された状態で見つかってアカウントを乗っ取られないよう、現在のパスワードも尋ねてください。
 
 ```go
 import (
@@ -804,16 +804,16 @@ func Update(r *web.Request) *web.Response {
 }
 ```
 
-The form's [`Authorize`](validation.md#authorizing-the-request) method sends a guest to the login page before the form is validated, and `hash.Password` keeps passwords within what bcrypt [reads](hashing.md#password-length).
+フォームの[`Authorize`](validation.md#authorizing-the-request)メソッドは、フォームがバリデーションされる前にゲストをログインページへ送り、`hash.Password`はパスワードをbcryptが[読める](hashing.md#password-length)範囲に保ちます。
 
-Changing a password logs the user out of every other session and "remember me" cookie, including any an attacker is using. This happens whenever the stored hash changes, even when you store it another way, like from a command.
+パスワードを変更すると、攻撃者が使っているものを含め、他のすべてのセッションと「remember me」クッキーからユーザーがログアウトされます。これは保存されたハッシュが変わるたびに発生し、コマンドからなど別の方法で保存した場合でも同じです。
 
 <a name="stateless-authentication"></a>
-## Stateless authentication
+## ステートレス認証
 
-For most mobile apps and integrations, [personal access tokens](api-authentication.md) are all you need. If your application already issues its own credentials, you may write a request guard. A request guard is a function that inspects the incoming `*web.Request` and returns the matching user, or `auth.ErrUserNotFound` if the request cannot be authenticated.
+ほとんどのモバイルアプリとインテグレーションには、[個人アクセストークン](api-authentication.md)だけで十分です。アプリケーションがすでに独自の認証情報を発行している場合は、リクエストガードを書けます。リクエストガードは、受信した`*web.Request`を調べ、一致するユーザーを返すか、リクエストを認証できない場合は`auth.ErrUserNotFound`を返す関数です。
 
-Store a hash of each API token rather than the API token itself, so a leaked database doesn't leak working tokens. A SHA-256 hash is enough for a long random token, and unlike a bcrypt hash, the database can look a row up by it. For example, say your `users` table has an `api_token` column that holds the SHA-256 hash. This guard, in `handlers/apitokens/apitokens.go`, reads the API token from the `Authorization: Bearer` header:
+APIトークンそのものではなく各APIトークンのハッシュを保存して、データベースが漏洩しても有効なトークンが漏れないようにしてください。長いランダムなトークンにはSHA-256ハッシュで十分で、bcryptハッシュと違いデータベースでその値から行を検索できます。たとえば、`users`テーブルにSHA-256ハッシュを保持する`api_token`カラムがあるとします。`handlers/apitokens/apitokens.go`にあるこのガードは、`Authorization: Bearer`ヘッダからAPIトークンを読み取ります。
 
 ```go
 package apitokens
@@ -842,7 +842,7 @@ func User(r *web.Request) (*models.User, error) {
 }
 ```
 
-To protect routes with the guard, use `auth.Via`, which runs it for each request:
+そのガードでルートを保護するには、リクエストごとにガードを実行する`auth.Via`を使用します。
 
 ```go
 func API(route *routing.Router, cfg *config.Config) {
@@ -850,7 +850,7 @@ func API(route *routing.Router, cfg *config.Config) {
 }
 ```
 
-If the guard finds no user, the request gets what `Authenticate` gives a guest: a `401` on an API route. Otherwise, `r.User`, `auth.Can`, and the other functions return the guard's user in your handlers:
+ガードがユーザーを見つけない場合、リクエストは`Authenticate`がゲストに返すものと同じ、APIルートでは`401`を受け取ります。そうでなければ、ハンドラ内で`r.User`、`auth.Can`、その他の関数がガードのユーザーを返します。
 
 ```go
 func Me(r *web.Request) *web.Response {
@@ -858,19 +858,19 @@ func Me(r *web.Request) *web.Response {
 }
 ```
 
-A request guard works without a session. When a custom guard authenticates a stateless request, `Login`, `Attempt`, `Logout`, `LogoutCurrentDevice`, and `UpdatePassword` return an error. Laravel's built-in [personal access tokens](api-authentication.md) also let users change their password without a session.
+リクエストガードはセッションなしで動作します。カスタムガードがステートレスなリクエストを認証する場合、`Login`、`Attempt`、`Logout`、`LogoutCurrentDevice`、`UpdatePassword`はエラーを返します。Laravel組み込みの[個人アクセストークン](api-authentication.md)も、セッションなしでユーザーがパスワードを変更できます。
 
 <a name="fallback-guards"></a>
-### Fallback guards
+### フォールバックガード
 
-To accept more than one request guard on the same route, chain `.Or`. Laravel tries the guards in order and uses the first user found:
+同じルートで複数のリクエストガードを受け付けるには、`.Or`をチェーンします。Laravelはガードを順に試し、最初に見つかったユーザーを使います。
 
 ```go
 route.Middleware(auth.Via(apitokens.User).Or(devicetokens.User)).
 	Get("/items", items.Index)
 ```
 
-To fall back to the session guard when no request guard matches, chain `.OrSession()`. Because session fallback reads the session, use it on routes that have one, such as routes in the `web` group or `api` routes with `m.StatefulAPI` enabled. On API routes, Laravel ignores session cookies whenever the request includes an `Authorization` header. Note that on `web` routes, `ValidateCSRFToken` runs before route middleware, so state-changing (`POST`, `PUT`, `PATCH`, `DELETE`) requests from non-browser token clients need CSRF handling or a separate stateless `api` route:
+どのリクエストガードも一致しない場合にセッションガードへフォールバックするには、`.OrSession()`をチェーンします。セッションのフォールバックはセッションを読むので、`web`グループのルートや`m.StatefulAPI`が有効な`api`ルートなど、セッションを持つルートで使用してください。APIルートでは、リクエストに`Authorization`ヘッダが含まれるときは常にLaravelはセッションクッキーを無視します。`web`ルートでは`ValidateCSRFToken`がルートミドルウェアより前に実行されるので、ブラウザ以外のトークンクライアントからの状態を変更する（`POST`、`PUT`、`PATCH`、`DELETE`）リクエストにはCSRF処理または別のステートレスな`api`ルートが必要なことに注意してください。
 
 ```go
 route.Middleware(auth.Via(apitokens.User).OrSession()).
@@ -878,24 +878,24 @@ route.Middleware(auth.Via(apitokens.User).OrSession()).
 ```
 
 <a name="optional-authentication"></a>
-### Optional authentication
+### オプションの認証
 
-To allow guests through on a public route that tailors its response when a credential is present, chain `.Optional()`. On stateless routes, `r.User` and `auth.User` then return `nil` for guests instead of panicking for lack of authentication middleware. Without `.OrSession()`, `.Optional()` ignores session cookies even on `web` routes; chain `.OrSession().Optional()` (in either order) to try the request guard, then the session guard, and still allow guests:
+認証情報がある場合に応答を調整する公開ルートでゲストも通すには、`.Optional()`をチェーンします。ステートレスなルートでは、`r.User`と`auth.User`は認証ミドルウェアがないためにパニックする代わりに、ゲストに対して`nil`を返します。`.OrSession()`がなければ、`.Optional()`は`web`ルートでもセッションクッキーを無視します。リクエストガードを試し、次にセッションガードを試し、それでもゲストを許可するには、`.OrSession().Optional()`（どちらの順でも可）をチェーンします。
 
 ```go
-// Bearer token or guest (stateless API route)...
+// ベアラートークンまたはゲスト（ステートレスなAPIルート）
 route.Middleware(auth.Via(apitokens.User).Optional()).
 	Get("/posts", posts.Index)
 
-// Bearer token, browser session, or guest (web route)...
+// ベアラートークン、ブラウザセッション、またはゲスト（Webルート）
 route.Middleware(auth.Via(apitokens.User).OrSession().Optional()).
 	Get("/feed", feed.Index)
 ```
 
 <a name="events"></a>
-## Events
+## イベント
 
-You may want to record when a user logs in or notify them when they reset their password. For example, to log each sign-in without recording every request the user makes, [register a listener](events.md#registering-listeners) for `auth.LoggedIn[models.User]` in `listeners/listeners.go`:
+ユーザーがログインしたときを記録したり、パスワードをリセットしたときに通知したりしたいかもしれません。たとえば、ユーザーが行うすべてのリクエストを記録せずに各サインインを記録するには、`listeners/listeners.go`で`auth.LoggedIn[models.User]`の[リスナを登録](events.md#registering-listeners)します。
 
 ```go
 package listeners
@@ -919,36 +919,36 @@ var All = []laravel.Listener{
 }
 ```
 
-Laravel provides the following events in the `auth` package. For events that carry a user, replace `U` with your user type:
+Laravelは`auth`パッケージで次のイベントを提供します。ユーザーを運ぶイベントでは、`U`をユーザー型に置き換えてください。
 
-| Event | Dispatched when |
+| イベント | ディスパッチされるタイミング |
 | --- | --- |
-| `AttemptingLogin` | `Attempt` or `AttemptThrottled` is about to check the credentials. |
-| `CredentialsValidated[U]` | `Attempt`, `AttemptThrottled`, or `Validate` finds the credentials valid, before the user is logged in. |
-| `CurrentDeviceLoggedOut[U]` | `LogoutCurrentDevice` logs a user out. |
-| `EmailVerified[U]` | `VerifyEmail` verifies a previously unverified address. |
-| `LoggedIn[U]` | `Login`, `LoginWithTwoFactor`, `Attempt`, or `AttemptThrottled` logs a user in, or a "remember me" cookie logs them back in. |
-| `LoggedOut[U]` | `Logout` logs a user out. |
-| `LoginFailed[U]` | `Attempt` or `AttemptThrottled` fails because the credentials are wrong. |
-| `LoginThrottled` | A password check exceeds the login limit. |
-| `OtherDevicesLoggedOut[U]` | `LogoutOtherDevices` or `UpdatePassword` signs the user out on other devices. |
-| `PasswordReset[U]` | `ResetPassword` resets a password using a valid token. |
-| `PasswordResetLinkSent[U]` | Laravel queues the reset email or your custom sender succeeds. |
-| `PasswordUpdated[U]` | `UpdatePassword` changes the password. |
-| `RecoveryCodesGenerated[U]` | Laravel generates recovery codes during setup or replaces the set. |
-| `RecoveryCodeUsed[U]` | A recovery code completes a login. `Remaining` tells you how many codes are left. |
-| `Registered[U]` | Your registration handler dispatches this event after creating an account. |
-| `TwoFactorChallenged[U]` | A login requires a second factor. |
-| `TwoFactorDisabled[U]` | The user removes their authenticator. |
-| `TwoFactorEnabled[U]` | The user confirms two-factor setup. |
-| `TwoFactorFailed[U]` | Laravel rejects an invalid or already used code during login. |
-| `TwoFactorThrottled[U]` | The user exceeds the code attempt limit during login or setup. |
-| `UserAuthenticated[U]` | A request loads its user from a session or personal access token, or `Login`, `Attempt`, or `AttemptThrottled` logs a user in. |
+| `AttemptingLogin` | `Attempt`または`AttemptThrottled`が認証情報を確認しようとしている。 |
+| `CredentialsValidated[U]` | `Attempt`、`AttemptThrottled`、または`Validate`が、ユーザーがログインされる前に認証情報を有効と判断した。 |
+| `CurrentDeviceLoggedOut[U]` | `LogoutCurrentDevice`がユーザーをログアウトさせた。 |
+| `EmailVerified[U]` | `VerifyEmail`が以前は未検証だったアドレスを検証した。 |
+| `LoggedIn[U]` | `Login`、`LoginWithTwoFactor`、`Attempt`、または`AttemptThrottled`がユーザーをログインさせた、または「remember me」クッキーがユーザーを再ログインさせた。 |
+| `LoggedOut[U]` | `Logout`がユーザーをログアウトさせた。 |
+| `LoginFailed[U]` | `Attempt`または`AttemptThrottled`が認証情報が正しくないため失敗した。 |
+| `LoginThrottled` | パスワード確認がログイン制限を超えた。 |
+| `OtherDevicesLoggedOut[U]` | `LogoutOtherDevices`または`UpdatePassword`が他のデバイスでユーザーをサインアウトさせた。 |
+| `PasswordReset[U]` | `ResetPassword`が有効なトークンを使ってパスワードをリセットした。 |
+| `PasswordResetLinkSent[U]` | Laravelがリセットメールをキューに入れた、またはカスタムの送信者が成功した。 |
+| `PasswordUpdated[U]` | `UpdatePassword`がパスワードを変更した。 |
+| `RecoveryCodesGenerated[U]` | Laravelがセットアップ中にリカバリコードを生成した、またはコードのセットを置き換えた。 |
+| `RecoveryCodeUsed[U]` | リカバリコードがログインを完了した。`Remaining`は残っているコードの数を示す。 |
+| `Registered[U]` | 登録ハンドラがアカウント作成後にこのイベントをディスパッチした。 |
+| `TwoFactorChallenged[U]` | ログインに第2要素が必要。 |
+| `TwoFactorDisabled[U]` | ユーザーが認証アプリを削除した。 |
+| `TwoFactorEnabled[U]` | ユーザーが二要素認証のセットアップを確認した。 |
+| `TwoFactorFailed[U]` | Laravelがログイン中に無効または使用済みのコードを拒否した。 |
+| `TwoFactorThrottled[U]` | ユーザーがログイン中またはセットアップ中にコード試行の制限を超えた。 |
+| `UserAuthenticated[U]` | リクエストがセッションまたは個人アクセストークンからユーザーを読み込んだ、または`Login`、`Attempt`、または`AttemptThrottled`がユーザーをログインさせた。 |
 
 <a name="dispatching-the-registered-event"></a>
-### Dispatching the `Registered` event
+### `Registered`イベントのディスパッチ
 
-Your application decides when a user has registered. In your [sign-up handler](#logging-in-a-user-you-already-have), dispatch `Registered` after creating the user and before calling `auth.Login`. Unlike events Laravel dispatches during authentication, errors from listeners on events you [dispatch yourself](events.md) are returned to your handler:
+ユーザーが登録済みになるタイミングはアプリケーションが決めます。[サインアップハンドラ](#logging-in-a-user-you-already-have)では、ユーザーを作成した後で`auth.Login`を呼ぶ前に`Registered`をディスパッチします。認証中にLaravelがディスパッチするイベントとは異なり、[自分でディスパッチする](events.md)イベントのリスナからのエラーはハンドラに返されます。
 
 ```go
 if err := event.Dispatch(r, auth.Registered[models.User]{User: user}); err != nil {
@@ -957,20 +957,20 @@ if err := event.Dispatch(r, auth.Registered[models.User]{User: user}); err != ni
 ```
 
 <a name="event-payloads-and-listener-behavior"></a>
-### Event payloads and listener behavior
+### イベントペイロードとリスナの動作
 
-For login and security audit listeners, several events carry additional fields alongside the user:
+ログインとセキュリティ監査のリスナ向けに、いくつかのイベントはユーザーに加えて追加のフィールドを持ちます。
 
-- `LoggedIn` includes `e.Remember`, which is `true` both when a user checks "remember me" at login and when a remember cookie signs them back in. To tell those cases apart, check [`auth.ViaRemember`](#remembering-users) on the request. When a user has [two-factor authentication](two-factor-authentication.md) enabled, `CredentialsValidated` fires after their password matches, so wait for `LoggedIn` before recording a completed sign-in.
-- `AttemptingLogin`, `LoginFailed`, and `LoginThrottled` include `e.Login` (the email address or username submitted, never the password). `LoginFailed` also includes `e.User` (`nil` if no matching user was found), and a throttled attempt fires `LoginThrottled` with `e.IP` and `e.RetryAfter` instead of `AttemptingLogin` and `LoginFailed`.
-- `TwoFactorThrottled` includes `e.User` and `e.RetryAfter`, which tells you how long the user must wait before trying again. Laravel doesn't check the code or dispatch `TwoFactorFailed` when it throttles an attempt.
+- `LoggedIn`は`e.Remember`を含み、これはユーザーがログイン時に「remember me」をチェックした場合と、rememberクッキーがユーザーを再ログインさせた場合の両方で`true`です。それらのケースを区別するには、リクエストで[`auth.ViaRemember`](#remembering-users)を確認してください。ユーザーが[二要素認証](two-factor-authentication.md)を有効にしている場合、`CredentialsValidated`はパスワードが一致した後に発火するので、完了したサインインを記録する前に`LoggedIn`を待ってください。
+- `AttemptingLogin`、`LoginFailed`、`LoginThrottled`は`e.Login`（送信されたメールアドレスまたはユーザー名で、パスワードは含まない）を含みます。`LoginFailed`は`e.User`も含み（一致するユーザーが見つからなかった場合は`nil`）、制限された試行では`AttemptingLogin`と`LoginFailed`の代わりに`e.IP`と`e.RetryAfter`を持つ`LoginThrottled`が発火します。
+- `TwoFactorThrottled`は`e.User`と`e.RetryAfter`を含み、後者はユーザーが再試行する前にどれだけ待つ必要があるかを示します。Laravelは試行を制限するとき、コードを確認せず、`TwoFactorFailed`もディスパッチしません。
 
-Laravel [reports](errors.md#reporting-errors) listener errors without interrupting authentication, even when listeners run [after a transaction commits](events.md#database-transactions), and discards pending events if the transaction rolls back. Authenticating a user with a [request guard](#stateless-authentication) or `ActingAs` in a test doesn't dispatch login events.
+Laravelは認証を中断せずにリスナのエラーを[報告](errors.md#reporting-errors)し、リスナが[トランザクションのコミット後](events.md#database-transactions)に実行される場合でも同様です。また、トランザクションがロールバックされると保留中のイベントを破棄します。[リクエストガード](#stateless-authentication)やテストの`ActingAs`でユーザーを認証しても、ログインイベントはディスパッチされません。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-To send a test request as a logged-in user, use `ActingAs` on the test client:
+ログイン済みユーザーとしてテストリクエストを送信するには、テストクライアントで`ActingAs`を使用します。
 
 ```go
 package feature_test
@@ -990,9 +990,9 @@ func TestTheDashboardGreetsTheUser(t *testing.T) {
 }
 ```
 
-`ActingAs` works on routes that a [request guard](#stateless-authentication) protects too, without running the guard.
+`ActingAs`は、[リクエストガード](#stateless-authentication)が保護するルートでも、そのガードを実行せずに動作します。
 
-The [`User` factory](factories.md) in new applications creates a user whose password is `password`. To test logging in itself, create a user with the factory and post their credentials to your login route. The client keeps the response's cookies, and with them the session, for its next request:
+新規アプリケーションの[`User`ファクトリ](factories.md)はパスワードが`password`のユーザーを作成します。ログイン自体をテストするには、ファクトリでユーザーを作成し、その認証情報をログインルートへPOSTします。クライアントはレスポンスのクッキーとそれに伴うセッションを次のリクエストまで保持します。
 
 ```go
 import "net/url"
@@ -1009,12 +1009,12 @@ func TestUsersCanLogIn(t *testing.T) {
 }
 ```
 
-`AssertAuthenticated` checks that the session has a logged-in user once the request has finished, `AssertAuthenticatedAs(&user)` checks which user, and `AssertGuest` checks that it has none (after a failed login, for example). To check that a login remembered the user, use `AssertCookiePresent("remember_web")`.
+`AssertAuthenticated`はリクエストが終了したときにセッションがログイン済みユーザーを持っていることを確認し、`AssertAuthenticatedAs(&user)`はどのユーザーかを確認し、`AssertGuest`は持っていないこと（たとえばログイン失敗後）を確認します。ログインがユーザーを記憶したことを確認するには、`AssertCookiePresent("remember_web")`を使用します。
 
 > [!NOTE]
-> The authentication assertions read the session, and `ActingAs` logs its user in without it. A request sent with `ActingAs` counts as a guest in these assertions unless the handler logs a user in.
+> 認証のアサーションはセッションを読むのに対し、`ActingAs`はセッションなしでユーザーをログインさせます。`ActingAs`で送ったリクエストは、ハンドラがユーザーをログインさせない限り、これらのアサーションではゲストとして数えられます。
 
-To test a route protected by [`auth.RequirePassword`](#password-confirmation) without submitting the confirmation form first, chain `PasswordConfirmed` onto `ActingAs`:
+[`auth.RequirePassword`](#password-confirmation)で保護されたルートを、確認フォームを先に送信せずにテストするには、`ActingAs`に`PasswordConfirmed`をチェーンします。
 
 ```go
 func TestUsersCanViewSecuritySettings(t *testing.T) {

@@ -1,35 +1,35 @@
-# Rate Limiting
+# レート制限
 
-- [Introduction](#introduction)
-    - [Cache configuration](#cache-configuration)
-- [Throttling routes](#throttling-routes)
-    - [How requests are counted](#how-requests-are-counted)
-    - [Several limits](#several-limits)
-    - [One limit for every client](#one-limit-for-every-client)
-    - [Choosing a limit for each request](#choosing-a-limit-for-each-request)
-    - [Responses](#responses)
-- [Limiting your own code](#limiting-your-own-code)
-    - [Clearing attempts](#clearing-attempts)
-    - [Counting only some attempts](#counting-only-some-attempts)
-    - [Outside a request](#outside-a-request)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+    - [キャッシュ設定](#cache-configuration)
+- [ルートのスロットル](#throttling-routes)
+    - [リクエストのカウント方法](#how-requests-are-counted)
+    - [複数の制限](#several-limits)
+    - [すべてのクライアントで1つの制限](#one-limit-for-every-client)
+    - [リクエストごとに制限を選ぶ](#choosing-a-limit-for-each-request)
+    - [レスポンス](#responses)
+- [独自のコードを制限する](#limiting-your-own-code)
+    - [試行のクリア](#clearing-attempts)
+    - [一部の試行のみをカウントする](#counting-only-some-attempts)
+    - [リクエスト外](#outside-a-request)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Rate limiting lets you cap how often an action can occur within a given time window. For example, you might allow each user to post 60 messages per minute. Once a user exceeds that limit, Laravel rejects their next requests with a `429 Too Many Requests` response.
+レート制限を使用すると、指定された時間ウィンドウ内でアクションが発生できる頻度に上限を設けられます。たとえば、各ユーザーが1分あたり60件のメッセージを投稿できるようにできます。ユーザーがその制限を超えると、Laravelは以降のリクエストを`429 Too Many Requests`レスポンスで拒否します。
 
-Rate limits also help protect your application from brute-force login attempts, keep high-volume API clients from slowing your application down for other users, and keep background jobs within the quotas of the third-party APIs they call.
+レート制限は、ブルートフォースによるログイン試行からアプリケーションを保護し、大量のAPIクライアントが他のユーザーのためにアプリケーションの速度を低下させるのを防ぎ、バックグラウンドジョブを呼び出すサードパーティAPIのクォータ内に収めるのにも役立ちます。
 
 <a name="cache-configuration"></a>
-### Cache configuration
+### キャッシュ設定
 
-Laravel tracks rate limit attempts in your application's default [cache store](cache.md). The `memory`, `database`, and `redis` stores all support rate limiting. Because the `memory` store is local to a single process and resets when the process restarts, use it only for local development and tests. In production, use the `database` or `redis` store, so rate limit counts survive deploys and every application server shares them. The `discard` store keeps no counts at all, so with the `discard` store, Laravel throttles nothing.
+Laravelはアプリケーションのデフォルトの[キャッシュストア](cache.md)でレート制限の試行を追跡します。`memory`、`database`、`redis`ストアはすべてレート制限をサポートしています。`memory`ストアは単一プロセスに対してローカルで、プロセスが再起動するとリセットされるため、ローカル開発とテストにのみ使用してください。本番環境では`database`または`redis`ストアを使用して、レート制限のカウントがデプロイを経ても保持され、すべてのアプリケーションサーバがそれを共有するようにしてください。`discard`ストアはカウントを一切保持しないため、`discard`ストアではLaravelは何もスロットルしません。
 
 <a name="throttling-routes"></a>
-## Throttling routes
+## ルートのスロットル
 
-To limit how often clients can call a route, attach a throttle middleware from the `middleware` package in your route file. For example, this route allows each client to post up to 60 messages per minute:
+クライアントがルートを呼び出せる頻度を制限するには、ルートファイルで`middleware`パッケージのスロットルミドルウェアをアタッチします。たとえば、このルートは各クライアントが1分あたり最大60件のメッセージを投稿できるようにします。
 
 ```go
 package routes
@@ -48,11 +48,11 @@ func API(route *routing.Router, cfg *config.Config) {
 }
 ```
 
-Alongside `middleware.ThrottlePerMinute`, you may use `middleware.ThrottlePerSecond`, `middleware.ThrottlePerHour`, `middleware.ThrottlePerDay`, or `middleware.ThrottlePer` with a span of your own (`middleware.ThrottlePer(100, 5*time.Minute)`). Each returns a `middleware.Throttle` value you may refine with chaining methods.
+`middleware.ThrottlePerMinute`に加えて、`middleware.ThrottlePerSecond`、`middleware.ThrottlePerHour`、`middleware.ThrottlePerDay`、または独自の期間を指定する`middleware.ThrottlePer`（`middleware.ThrottlePer(100, 5*time.Minute)`）を使用できます。いずれも、チェーンメソッドで調整できる`middleware.Throttle`値を返します。
 
-Limits don't reset all at once at the end of a window. Instead, Laravel uses a [token bucket](https://en.wikipedia.org/wiki/Token_bucket) algorithm: a client may use its whole allowance in a burst, and then gets attempts back steadily over time. With a limit of 60 requests per minute, a client that sends 60 requests in a few seconds may make its next request about one second later, and one more each second after that.
+制限はウィンドウの終了時に一斉にリセットされるわけではありません。代わりに、Laravelは[トークンバケット](https://en.wikipedia.org/wiki/Token_bucket)アルゴリズムを使用します。クライアントは割り当て全体をバーストで使い切ることができ、その後時間の経過とともに試行を着実に取り戻します。1分あたり60リクエストの制限では、数秒間に60リクエストを送信したクライアントは、およそ1秒後に次のリクエストを行え、その後は毎秒1回ずつ行えます。
 
-Because `Throttle` is ordinary [middleware](middleware.md), you may also attach it to route groups and middleware groups. To rate limit every route in your API, append a throttle to the `api` middleware group in `bootstrap/app.go`:
+`Throttle`は通常の[ミドルウェア](middleware.md)であるため、ルートグループやミドルウェアグループにアタッチすることもできます。APIのすべてのルートにレート制限を掛けるには、`bootstrap/app.go`の`api`ミドルウェアグループにスロットルを追加します。
 
 ```go
 Middleware: func(m *laravel.Middleware, cfg *config.Config) {
@@ -60,25 +60,25 @@ Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 },
 ```
 
-Routes with the same limit share each client's count. For example, a client that sends 60 requests to `/messages` above has also used up its requests on every other route throttled at 60 per minute. To give a route a count of its own, chain `WithBucket` with a bucket name:
+同じ制限を持つルートは、各クライアントのカウントを共有します。たとえば、上記の`/messages`に60リクエストを送信したクライアントは、1分あたり60にスロットルされた他のすべてのルートでもリクエストを使い果たしています。ルートに独自のカウントを与えるには、バケット名を指定して`WithBucket`をチェーンします。
 
 ```go
 route.Post("/uploads", uploads.Store).
 	Middleware(middleware.ThrottlePerMinute(60).WithBucket("uploads"))
 ```
 
-If a route sits inside several groups that each have a throttle, every throttle counts the request. To keep a group's throttle off one route (like a health check that your monitoring service polls), call [`Without`](middleware.md#excluding-middleware) on the route:
+ルートがそれぞれスロットルを持つ複数のグループ内にある場合、すべてのスロットルがリクエストをカウントします。グループのスロットルを1つのルート（監視サービスがポーリングするヘルスチェックなど）で無効にするには、ルートで[`Without`](middleware.md#excluding-middleware)を呼び出します。
 
 ```go
 route.Get("/status", status.Show).Without(middleware.Throttle{})
 ```
 
 <a name="how-requests-are-counted"></a>
-### How requests are counted
+### リクエストのカウント方法
 
-For logged-in users, Laravel counts requests by user ID across devices and IP addresses. For guests, Laravel uses the client address reported by your [trusted proxies](middleware.md#trusting-proxies). Each IPv4 address gets its own limit. IPv6 addresses on the same `/64` network share a limit, so changing addresses within that network doesn't reset the count.
+ログイン済みユーザーの場合、LaravelはデバイスとIPアドレスをまたいでユーザーIDごとにリクエストをカウントします。ゲストの場合、Laravelは[信頼されたプロキシ](middleware.md#trusting-proxies)が報告するクライアントアドレスを使用します。各IPv4アドレスには独自の制限があります。同じ`/64`ネットワーク上のIPv6アドレスは1つの制限を共有するため、そのネットワーク内でアドレスを変更してもカウントはリセットされません。
 
-Laravel finds the logged-in user from the session, or from a [request guard](authentication.md#stateless-authentication) like an `apitokens.User` guard that reads API tokens. Because a request guard logs the user in inside `auth.Via`, put the throttle after `auth.Via` so the throttle can identify the user rather than counting them as a guest:
+Laravelはセッション、またはAPIトークンを読み取る`apitokens.User`ガードのような[リクエストガード](authentication.md#stateless-authentication)からログイン済みユーザーを見つけます。リクエストガードは`auth.Via`の内部でユーザーをログインさせるため、スロットルがユーザーをゲストとしてカウントするのではなくユーザーを識別できるよう、`auth.Via`の後にスロットルを配置してください。
 
 ```go
 import "go.laravel.com/auth"
@@ -88,22 +88,22 @@ route.Middleware(auth.Via(apitokens.User), middleware.ThrottlePerMinute(60)).
 ```
 
 <a name="several-limits"></a>
-### Several limits
+### 複数の制限
 
-Sometimes a single window isn't enough. For example, an export route might allow bursts of 10 exports per minute while capping total use at 100 per day. Chain `WithLimits` with the extra `rate.Limit` values. A request reaches the handler only when it's within every limit:
+単一のウィンドウでは足りないことがあります。たとえば、エクスポートルートが1分あたり10件のエクスポートのバーストを許可しつつ、1日あたりの総使用量を100に制限する場合です。追加の`rate.Limit`値を指定して`WithLimits`をチェーンします。リクエストはすべての制限内に収まる場合にのみハンドラに到達します。
 
 ```go
 route.Prefix("/exports").
 	Middleware(middleware.ThrottlePerMinute(10).WithLimits(rate.PerDay(100))).
 	Group(func(route *routing.Router) {
-		// ...
+		// …
 	})
 ```
 
 <a name="one-limit-for-every-client"></a>
-### One limit for every client
+### すべてのクライアントで1つの制限
 
-Some limits protect your whole application rather than each user, such as a cap on total sign-ups per minute across all of your traffic. Chain `Globally` to share one count across every client, and give the throttle a bucket name with `WithBucket` so its count doesn't collide with other global throttles:
+一部の制限はユーザーごとではなくアプリケーション全体を保護します。たとえば、すべてのトラフィックを通じた1分あたりの総サインアップ数の上限です。`Globally`をチェーンしてすべてのクライアントで1つのカウントを共有し、`WithBucket`でスロットルにバケット名を付けて、そのカウントが他のグローバルスロットルと衝突しないようにします。
 
 ```go
 route.Post("/signups", signups.Store).
@@ -111,11 +111,11 @@ route.Post("/signups", signups.Store).
 ```
 
 <a name="choosing-a-limit-for-each-request"></a>
-### Choosing a limit for each request
+### リクエストごとに制限を選ぶ
 
-When the right limit depends on the caller (for example, higher API quotas on paid plans), write a [middleware](middleware.md#defining-middleware) that builds a `Throttle` for each request and calls its `Handle` method.
+適切な制限が呼び出し元によって異なる場合（たとえば、有料プランでより高いAPIクォータを提供する場合）、リクエストごとに`Throttle`を構築してその`Handle`メソッドを呼び出す[ミドルウェア](middleware.md#defining-middleware)を書いてください。
 
-For example, suppose each `models.User` belongs to a `models.Team` whose plan sets `APIRequestsPerMinute`. This middleware chains `WithKey` to share one count across every member of a logged-in user's team and sets a lower limit for guests:
+たとえば、各`models.User`が`models.Team`に属し、そのプランが`APIRequestsPerMinute`を設定しているとします。このミドルウェアは`WithKey`をチェーンしてログイン済みユーザーのチームのすべてのメンバーで1つのカウントを共有し、ゲストにはより低い制限を設定します。
 
 ```go
 package teams
@@ -131,7 +131,7 @@ import (
 	"app/models"
 )
 
-// ThrottleAPI limits each team's API requests to its plan's limit.
+// ThrottleAPIは各チームのAPIリクエストをプランの制限内に制限します。
 type ThrottleAPI struct{}
 
 func (ThrottleAPI) Handle(r *web.Request, next web.Next) *web.Response {
@@ -152,9 +152,9 @@ func (ThrottleAPI) Handle(r *web.Request, next web.Next) *web.Response {
 }
 ```
 
-Whereas `WithBucket` names the feature or group of routes being counted, `WithKey` chooses whose requests the count tracks, in place of the logged-in user or client network, and `Globally` shares one count across all clients. You may combine `WithBucket` and `WithKey` to keep separate counts for each feature with the same key. A bucket also carries a team's usage over when their plan's limit changes, because a throttle with a bucket names its count without its limits.
+`WithBucket`がカウント対象の機能またはルートグループに名前を付けるのに対し、`WithKey`はログイン済みユーザーやクライアントネットワークの代わりにカウントが追跡するリクエストの持ち主を選び、`Globally`はすべてのクライアントで1つのカウントを共有します。`WithBucket`と`WithKey`を組み合わせて、同じキーで機能ごとに別々のカウントを保つことができます。バケットはまた、プランの制限が変わったときにチームの使用量を引き継ぎます。バケット付きのスロットルは、制限ではなくカウントに名前を付けるからです。
 
-Then attach `teams.ThrottleAPI` to your routes or route groups in `routes/web.go`:
+次に、`routes/web.go`のルートまたはルートグループに`teams.ThrottleAPI`をアタッチします。
 
 ```go
 package routes
@@ -178,18 +178,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 ```
 
 <a name="responses"></a>
-### Responses
+### レスポンス
 
-Laravel adds two headers to every response from a throttled route, giving the route's limit and the attempts the client has left:
+Laravelはスロットルされたルートからのすべてのレスポンスに2つのヘッダを追加し、ルートの制限とクライアントに残っている試行回数を示します。
 
 ```text
 X-RateLimit-Limit: 60
 X-RateLimit-Remaining: 42
 ```
 
-Requests that exceed the limit never reach your handler. Instead, Laravel responds with `429 Too Many Requests` and a `Retry-After` header, which gives the number of seconds the client should wait before trying again.
+制限を超えるリクエストはハンドラに到達しません。代わりに、Laravelは`429 Too Many Requests`と`Retry-After`ヘッダで応答し、そのヘッダは、クライアントが再試行する前に待つべき秒数を示します。
 
-Because the `429` response comes from a `*rate.TooManyAttemptsError` [error](errors.md), Laravel renders JSON for requests that expect JSON and an error page otherwise. To render a response of your own, such as an Inertia page that shows the remaining wait, check for the error in the `Render` function of the `Errors` option in `bootstrap/app.go`. Laravel still adds the rate limit headers to your response:
+`429`レスポンスは`*rate.TooManyAttemptsError`[エラー](errors.md)から来るため、LaravelはJSONを期待するリクエストにはJSONをレンダリングし、それ以外にはエラーページをレンダリングします。残り待機時間を表示するInertiaページなど独自のレスポンスをレンダリングするには、`bootstrap/app.go`の`Errors`オプションの`Render`関数内でエラーを確認します。Laravelは引き続きあなたのレスポンスにレート制限ヘッダを追加します。
 
 ```go
 import (
@@ -217,11 +217,11 @@ Errors: web.Errors{
 ```
 
 <a name="limiting-your-own-code"></a>
-## Limiting your own code
+## 独自のコードを制限する
 
-Not every rate limit belongs on an entire route. You might limit a user to sending 5 messages per minute inside a broader handler, or throttle calls to a third-party API from a background job. For these cases, call the functions in the `rate` package directly. Each function takes a context first, which in a handler is the request, then a key string that names what you're limiting, like `messages:` followed by the user's ID.
+すべてのレート制限がルート全体に属するわけではありません。より広いハンドラの内部でユーザーが1分あたり5メッセージを送信することを制限したり、バックグラウンドジョブからサードパーティAPIへの呼び出しをスロットルしたりできます。これらの場合は、`rate`パッケージの関数を直接呼び出します。各関数は最初にコンテキスト（ハンドラではリクエスト）を取り、次に制限対象に名前を付けるキー文字列（たとえば`messages:`の後にユーザーIDを続けたもの）を取ります。
 
-`rate.Attempt` records an attempt and checks whether it's within the limit. It returns the `rate.Quota` that's left when the attempt is allowed, or a `*rate.TooManyAttemptsError` when it's throttled. In a handler, pass the error to `web.Fail`, and a throttled call gets the same `429` response that `Throttle` sends. This handler, on a route that requires a logged-in user, lets each user send 5 messages per minute:
+`rate.Attempt`は試行を記録し、その試行が制限内かどうかを確認します。試行が許可されたときに残っている`rate.Quota`を返し、スロットルされたときは`*rate.TooManyAttemptsError`を返します。ハンドラではエラーを`web.Fail`に渡します。すると、スロットルされた呼び出しは`Throttle`が送るのと同じ`429`レスポンスを受け取ります。ログイン済みユーザーを必要とするルート上のこのハンドラは、各ユーザーが1分あたり5メッセージを送信できるようにします。
 
 ```go
 package messages
@@ -242,22 +242,22 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Send the message...
+	// メッセージを送信
 
 	return web.Back()
 }
 ```
 
-To enforce several windows against the same action (like `WithLimits` on route middleware), pass the extra limits after the first. The attempt is allowed only when it's within every limit. Give each limit a different span, because a key keeps one count for each span:
+同じアクションに対して複数のウィンドウを適用するには（ルートミドルウェアの`WithLimits`と同様に）、最初の制限の後に追加の制限を渡します。試行はすべての制限内に収まる場合にのみ許可されます。キーは期間ごとに1つのカウントを保持するため、各制限に異なる期間を指定してください。
 
 ```go
 _, err := rate.Attempt(r, fmt.Sprintf("messages:%d", user.ID), rate.PerMinute(5), rate.PerDay(100))
 ```
 
 <a name="clearing-attempts"></a>
-### Clearing attempts
+### 試行のクリア
 
-Sometimes a successful action should reset a client's rate limit. For instance, Laravel [limits login attempts](authentication.md#throttling-login-attempts) and clears the count when the password matches. To reset a limit of your own, pass the same key to `rate.Clear` after the action succeeds:
+成功したアクションがクライアントのレート制限をリセットすべき場合があります。たとえば、Laravelは[ログイン試行を制限](authentication.md#throttling-login-attempts)し、パスワードが一致するとカウントをクリアします。独自の制限をリセットするには、アクションが成功した後に同じキーを`rate.Clear`に渡します。
 
 ```go
 if err := rate.Clear(r, fmt.Sprintf("invitations:%d", user.ID)); err != nil {
@@ -266,11 +266,11 @@ if err := rate.Clear(r, fmt.Sprintf("invitations:%d", user.ID)); err != nil {
 ```
 
 <a name="counting-only-some-attempts"></a>
-### Counting only some attempts
+### 一部の試行のみをカウントする
 
-Other times you only want to count failed attempts without letting a valid request clear previous failures. When redeeming a coupon code, for example, valid codes shouldn't count against the user's limit, and a valid code shouldn't reset their failed guesses. Call `rate.Check` to verify the remaining capacity without counting an attempt, then call `rate.Hit` only when the attempt fails.
+一方、有効なリクエストで以前の失敗がクリアされないようにしつつ、失敗した試行のみをカウントしたい場合もあります。たとえばクーポンコードを引き換えるとき、有効なコードはユーザーの制限にカウントされるべきではなく、有効なコードで失敗した推測がリセットされるべきでもありません。試行をカウントせずに残りの容量を確認するには`rate.Check`を呼び出し、試行が失敗したときにのみ`rate.Hit`を呼び出します。
 
-This handler allows 5 invalid coupon codes per hour for each user:
+このハンドラは各ユーザーに1時間あたり5つの無効なクーポンコードを許可します。
 
 ```go
 package coupons
@@ -328,16 +328,16 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Apply coupon...
+	// クーポンを適用
 
 	return web.Back()
 }
 ```
 
 <a name="outside-a-request"></a>
-### Outside a request
+### リクエスト外
 
-Inside a [queued job](queues.md), returning a `*rate.TooManyAttemptsError` from `Handle` puts the job back on the queue until the rate limit allows it to run, instead of failing the job. For example, this job stays within a mail provider's limit of 14 sends per second, however many workers run it:
+[クエージョブ](queues.md)の内部では、`Handle`から`*rate.TooManyAttemptsError`を返すと、ジョブを失敗させる代わりに、レート制限で実行が許可されるまでジョブをキューに戻します。たとえば、このジョブは何個のワーカが実行しても、メールプロバイダの1秒あたり14送信の制限内に収まります。
 
 ```go
 package jobs
@@ -363,15 +363,15 @@ func (j SendNewsletter) Handle(ctx context.Context) error {
 		return err
 	}
 
-	// Send the newsletter...
+	// ニュースレターを送信
 
 	return nil
 }
 ```
 
-Because a rate-limited job may be released many times before it runs, give the job a `RetryFor` rather than a fixed number of tries. If the next available attempt falls past the job's `RetryFor`, the worker fails the job right away with the `*rate.TooManyAttemptsError` rather than letting it wait. To also cap genuine failures while allowing releases, set `MaxErrors` as described in [limiting errors](queues.md#limiting-errors).
+レート制限されたジョブは実行されるまでに何度もリリースされる可能性があるため、ジョブには固定の試行回数ではなく`RetryFor`を与えます。次に利用可能な試行がジョブの`RetryFor`を超える場合、ワーカはジョブを待機させるのではなく、`*rate.TooManyAttemptsError`で直ちにジョブを失敗させます。リリースを許可しつつ実際の失敗にも上限を設けるには、[エラーの制限](queues.md#limiting-errors)で説明されているように`MaxErrors`を設定します。
 
-If you want custom behavior when a job hits a rate limit (dropping the newsletter, for example), check for the error with `errors.AsType` instead of returning it. Returning `nil` finishes the job without sending anything:
+ジョブがレート制限に達したときのカスタム動作（たとえばニュースレターを破棄するなど）が必要な場合は、エラーを返すのではなく`errors.AsType`でエラーを確認します。`nil`を返すと、何も送信せずにジョブを終了します。
 
 ```go
 _, err := rate.Attempt(ctx, "newsletter", rate.PerSecond(14))
@@ -382,13 +382,13 @@ if err != nil {
 	return err
 }
 
-// Send the newsletter...
+// ニュースレターを送信
 ```
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-Each test builds its own application with an empty `memory` cache, so rate limit counts never leak between tests. To verify that limits recover as time passes, [travel forward in time](testing.md#time-travel) instead of sleeping:
+各テストは空の`memory`キャッシュで独自のアプリケーションを構築するため、レート制限のカウントがテスト間で漏れることはありません。時間の経過とともに制限が回復することを確認するには、スリープする代わりに[時間を進め](testing.md#time-travel)てください。
 
 ```go
 package feature_test
@@ -417,7 +417,7 @@ func TestMessagesAreThrottled(t *testing.T) {
 }
 ```
 
-Test requests come from `192.0.2.1` by default. Use `WithIP` to simulate several guest clients, or `ActingAs` to test per-user limits:
+テストリクエストはデフォルトで`192.0.2.1`から来ます。複数のゲストクライアントをシミュレートするには`WithIP`を、ユーザーごとの制限をテストするには`ActingAs`を使用します。
 
 ```go
 client.WithIP("203.0.113.7").PostJSON("/api/messages", map[string]any{"body": "Hello"}).AssertOK()

@@ -1,36 +1,36 @@
-# Search
+# 検索
 
-- [Introduction](#introduction)
-- [Configuration](#configuration)
-    - [Search engines](#search-engines)
-    - [Creating indexes](#creating-indexes)
-- [Making models searchable](#making-models-searchable)
-    - [Search tags](#search-tags)
-    - [Engine-specific behavior](#engine-specific-behavior)
-    - [Naming the index](#naming-the-index)
-    - [Choosing which rows are searchable](#choosing-which-rows-are-searchable)
-- [Searching](#searching)
-    - [Filtering and ordering](#filtering-and-ordering)
-    - [Loading relationships](#loading-relationships)
-    - [Pagination](#pagination)
-    - [Engine options](#engine-options)
-- [Semantic search](#semantic-search)
-    - [Embedding your models](#embedding-your-models)
-    - [Searching by meaning](#searching-by-meaning)
-    - [Hybrid search](#hybrid-search)
-    - [Letting the engine embed](#letting-the-engine-embed)
-- [Keeping the index in sync](#keeping-the-index-in-sync)
-    - [Queueing syncs](#queueing-syncs)
-    - [Writes that skip model events](#writes-that-skip-model-events)
-    - [Pausing syncing](#pausing-syncing)
-    - [Importing and flushing](#importing-and-flushing)
-- [Custom engines](#custom-engines)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [設定](#configuration)
+    - [検索エンジン](#search-engines)
+    - [インデックスの作成](#creating-indexes)
+- [モデルを検索可能にする](#making-models-searchable)
+    - [検索タグ](#search-tags)
+    - [エンジン固有の動作](#engine-specific-behavior)
+    - [インデックスの名前](#naming-the-index)
+    - [検索対象の行を選択する](#choosing-which-rows-are-searchable)
+- [検索](#searching)
+    - [フィルタと並び替え](#filtering-and-ordering)
+    - [リレーションの読み込み](#loading-relationships)
+    - [ペジネーション](#pagination)
+    - [エンジンオプション](#engine-options)
+- [セマンティック検索](#semantic-search)
+    - [モデルの埋め込み](#embedding-your-models)
+    - [意味による検索](#searching-by-meaning)
+    - [ハイブリッド検索](#hybrid-search)
+    - [エンジンに埋め込ませる](#letting-the-engine-embed)
+- [インデックスを同期し続ける](#keeping-the-index-in-sync)
+    - [同期のキューイング](#queueing-syncs)
+    - [モデルイベントをスキップする書き込み](#writes-that-skip-model-events)
+    - [同期の一時停止](#pausing-syncing)
+    - [インポートとフラッシュ](#importing-and-flushing)
+- [カスタムエンジン](#custom-engines)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-The `search` package can add full-text and semantic search to your [models](models.md). For example, a blog might let readers search posts by title and body while showing only published entries. You tag the fields a search should read on your model, and `search.Query` returns the matching models, ready to filter, order, and paginate like any model query:
+`search`パッケージは、[モデル](models.md)に全文検索とセマンティック検索を追加できます。たとえばブログでは、公開済みの記事だけを表示しながら、読者がタイトルと本文で投稿を検索できるようにできます。モデル上で検索が読むフィールドにタグを付け、`search.Query`を呼び出すと、一致するモデルが返され、通常のモデルクエリと同じようにフィルタ、並び替え、ペジネーションできます。
 
 ```go
 // models/post.go
@@ -50,7 +50,7 @@ type Post struct {
 }
 ```
 
-A handler then passes the reader's search terms to `search.Query` to retrieve the matching posts:
+次にハンドラは、読者の検索語を`search.Query`に渡して一致する投稿を取得します。
 
 ```go
 posts, err := search.Query[models.Post](terms).
@@ -59,41 +59,41 @@ posts, err := search.Query[models.Post](terms).
 	Get(r)
 ```
 
-By default, Laravel uses the `database` engine, which runs each search directly against the model's table using `like` conditions and your database's full-text indexes on PostgreSQL, MySQL, and MariaDB. Because it requires no extra service and no separate copy of your data, it's a great place to get started.
+既定では、Laravelは`database`エンジンを使用し、これはモデルのテーブルに対して直接、`like`条件とPostgreSQL、MySQL、MariaDBのデータベースの全文インデックスを使って各検索を実行します。追加のサービスもデータの別コピーも必要としないため、最初に始める場所として最適です。
 
-When your application outgrows database search, such as when readers expect typo tolerance or a table holds millions of rows, you may switch to [Meilisearch](#meilisearch), [Typesense](#typesense), or [Turbopuffer](#turbopuffer) by changing your environment variables. These services keep a dedicated index of your searchable rows, and Laravel keeps that index [in sync](#keeping-the-index-in-sync) when your models change. Your model definitions and search queries stay the same across engines.
+アプリケーションがデータベース検索の域を超えた場合、たとえば読者がタイプミス耐性を期待したり、テーブルが数百万行を保持したりするようになったら、環境変数を変更するだけで[Meilisearch](#meilisearch)、[Typesense](#typesense)、または[Turbopuffer](#turbopuffer)に切り替えられます。これらのサービスは検索可能な行の専用インデックスを保持し、Laravelはモデルが変化したときにそのインデックスを[同期](#keeping-the-index-in-sync)し続けます。モデル定義と検索クエリはエンジンをまたいで同じままです。
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-List a zero value of each searchable model in `Searchable` inside `bootstrap/app.go`:
+`bootstrap/app.go`内の`Searchable`に、検索可能な各モデルのゼロ値をリストアップします。
 
 ```go
 // bootstrap/app.go
 Searchable: []any{models.Post{}},
 ```
 
-Laravel validates each listed model's search tags when the application starts and returns an error if a model has no search tags or uses an unknown tag.
+Laravelはアプリケーションの起動時に、リストアップされた各モデルの検索タグを検証し、モデルに検索タグがないか未知のタグを使用している場合にエラーを返します。
 
-Laravel reads your search settings from environment variables. The defaults work for most applications:
+Laravelは検索設定を環境変数から読み取ります。既定値はほとんどのアプリケーションで機能します。
 
-| Variable | Default | What it does |
+| 変数 | 既定値 | 説明 |
 | --- | --- | --- |
-| `SEARCH_ENGINE` | `database` | Selects the search engine: `database`, `meilisearch`, `typesense`, `turbopuffer`, or `discard`. |
-| `SEARCH_QUEUE` | `false` | Runs index syncs from a [queued job](#queueing-syncs) instead of during the request. |
-| `SEARCH_PREFIX` | No prefix | Prepends text (`staging_`, for example) to every index name and sync lock key so applications that share a search service or cache don't collide. |
+| `SEARCH_ENGINE` | `database` | 検索エンジンを選択します: `database`、`meilisearch`、`typesense`、`turbopuffer`、または`discard`。 |
+| `SEARCH_QUEUE` | `false` | インデックスの同期をリクエスト中ではなく[キューに入ったジョブ](#queueing-syncs)から実行します。 |
+| `SEARCH_PREFIX` | プレフィックスなし | すべてのインデックス名と同期ロックキーの先頭にテキスト（たとえば`staging_`）を付けて、検索サービスやキャッシュを共有するアプリケーションが衝突しないようにします。 |
 
 <a name="search-engines"></a>
-### Search engines
+### 検索エンジン
 
-The `database` engine searches PostgreSQL, MySQL, MariaDB, and SQLite directly and needs no extra environment variables. When you want to disable indexing and searching (for example, on a staging server that shares production's database), set `SEARCH_ENGINE=discard`. The `discard` engine stores nothing, finds nothing, and embeds nothing, so it never calls your [embedder](#embedding-your-models).
+`database`エンジンはPostgreSQL、MySQL、MariaDB、SQLiteを直接検索し、追加の環境変数を必要としません。インデックス作成と検索を無効にしたい場合（たとえば、本番のデータベースを共有するステージングサーバ上では）、`SEARCH_ENGINE=discard`を設定します。`discard`エンジンは何も保存せず、何も見つけず、何も埋め込まないため、[埋め込み生成器](#embedding-your-models)を呼び出すことはありません。
 
-To use a dedicated search service, set `SEARCH_ENGINE` along with that service's credentials in your `.env` file.
+専用の検索サービスを使用するには、`.env`ファイルで`SEARCH_ENGINE`とそのサービスの認証情報を設定します。
 
 <a name="meilisearch"></a>
 #### Meilisearch
 
-[Meilisearch](https://www.meilisearch.com) is an open-source search engine that you may self-host or run on Meilisearch Cloud. Set `SEARCH_ENGINE`, your server URL, and your master or API key:
+[Meilisearch](https://www.meilisearch.com)はオープンソースの検索エンジンで、セルフホストしたりMeilisearch Cloudで実行したりできます。`SEARCH_ENGINE`、サーバURL、およびマスタキーまたはAPIキーを設定します。
 
 ```ini
 SEARCH_ENGINE=meilisearch
@@ -101,12 +101,12 @@ MEILISEARCH_HOST=http://127.0.0.1:7700
 MEILISEARCH_KEY=masterKey
 ```
 
-`MEILISEARCH_HOST` defaults to `http://localhost:7700`. You may leave `MEILISEARCH_KEY` unset for a local server started without a master key.
+`MEILISEARCH_HOST`の既定値は`http://localhost:7700`です。マスタキーなしで起動したローカルサーバでは、`MEILISEARCH_KEY`を未設定のままにできます。
 
 <a name="typesense"></a>
 #### Typesense
 
-[Typesense](https://typesense.org) is an open-source search engine that you may self-host or run on Typesense Cloud. Set `SEARCH_ENGINE` along with your server's host, port, protocol, and API key:
+[Typesense](https://typesense.org)はオープンソースの検索エンジンで、セルフホストしたりTypesense Cloudで実行したりできます。`SEARCH_ENGINE`と、サーバのホスト、ポート、プロトコル、APIキーを設定します。
 
 ```ini
 SEARCH_ENGINE=typesense
@@ -116,12 +116,12 @@ TYPESENSE_PROTOCOL=http
 TYPESENSE_API_KEY=xyz
 ```
 
-`TYPESENSE_HOST` defaults to `localhost`, `TYPESENSE_PORT` defaults to `8108`, and `TYPESENSE_PROTOCOL` defaults to `http`.
+`TYPESENSE_HOST`の既定値は`localhost`、`TYPESENSE_PORT`の既定値は`8108`、`TYPESENSE_PROTOCOL`の既定値は`http`です。
 
 <a name="turbopuffer"></a>
 #### Turbopuffer
 
-[Turbopuffer](https://turbopuffer.com) is a hosted search engine built on object storage. Set `SEARCH_ENGINE`, your API key, and your region if it differs from the default `gcp-us-central1`:
+[Turbopuffer](https://turbopuffer.com)はオブジェクトストレージ上に構築されたホスト型検索エンジンです。`SEARCH_ENGINE`、APIキー、および既定の`gcp-us-central1`と異なる場合はリージョンを設定します。
 
 ```ini
 SEARCH_ENGINE=turbopuffer
@@ -130,44 +130,44 @@ TURBOPUFFER_REGION=gcp-us-central1
 ```
 
 <a name="creating-indexes"></a>
-### Creating indexes
+### インデックスの作成
 
-Dedicated search engines track index settings derived from your [search tags](#search-tags), including which fields are searchable, filterable, and sortable. Run `search:index` to create missing indexes and push those settings:
+専用の検索エンジンは、[検索タグ](#search-tags)から導かれるインデックス設定（どのフィールドが検索可能、フィルタ可能、並び替え可能かなど）を追跡します。`search:index`を実行して不足しているインデックスを作成し、それらの設定をプッシュします。
 
 ```shell
 laravel search:index
 ```
 
-Whether you need to run `search:index` up front depends on the engine:
+事前に`search:index`を実行する必要があるかどうかはエンジンによります。
 
-- **Meilisearch** requires `search:index` before filtering, sorting, or using embedders, because Meilisearch rejects filters and sorts until those settings are pushed. Laravel waits for the settings update to finish so searches immediately after a deploy use them.
-- **Typesense** creates a missing collection automatically on the first write, so you only need `search:index` when adding new tagged fields to an existing collection.
-- **Turbopuffer** creates the namespace and applies your schema automatically on every write, so you can start writing documents immediately without running `search:index` first (running it pushes schema changes ahead of the next write).
-- **`database` and `discard`** keep no separate indexes, so `search:index` and `search:delete-index` report that there is nothing to do.
+- **Meilisearch**はフィルタ、並び替え、埋め込み生成器を使用する前に`search:index`が必要です。Meilisearchはそれらの設定がプッシュされるまでフィルタと並び替えを拒否するためです。Laravelは設定の更新が完了するまで待つので、デプロイ直後の検索でもその設定が使われます。
+- **Typesense**は最初の書き込み時に不足しているコレクションを自動作成するので、既存のコレクションに新しいタグ付きフィールドを追加する場合にのみ`search:index`が必要です。
+- **Turbopuffer**は書き込みのたびに名前空間を作成してスキーマを自動適用するので、`search:index`を先に実行せずにすぐドキュメントの書き込みを始められます（実行するとスキーマ変更を次の書き込みより前にプッシュします）。
+- **`database`と`discard`**は別のインデックスを保持しないので、`search:index`と`search:delete-index`は何もすることがないと報告します。
 
-Neither Typesense nor Turbopuffer can change the type of an existing field, so after changing a tagged field's Go type, run `search:delete-index`, `search:index`, and `search:import` to rebuild the index. Running `search:index` again is safe when nothing changed, so you may still include it in your deploy script before `search:import`.
+TypesenseもTurbopufferも既存フィールドの型は変更できないので、タグ付きフィールドのGo型を変更した後は、`search:delete-index`、`search:index`、`search:import`を実行してインデックスを再構築します。何も変わっていなければ`search:index`を再実行しても安全なので、デプロイスクリプトで`search:import`の前に含めてもよいです。
 
-To create or update indexes for specific models, pass their names:
+特定のモデルのインデックスを作成または更新するには、その名前を渡します。
 
 ```shell
 laravel search:index Post
 ```
 
-Searching an index that doesn't exist yet returns empty results rather than failing, so pages keep working before your first import. If searches on a new server find nothing at all, check that `SEARCH_PREFIX` matches the prefix used when creating the indexes.
+まだ存在しないインデックスを検索しても、失敗せず空の結果が返るので、初回インポート前でもページは動作し続けます。新しいサーバでの検索がまったく何も見つけない場合は、`SEARCH_PREFIX`がインデックス作成時に使ったプレフィックスと一致しているか確認します。
 
-To delete an index along with all of its documents and settings (for example, after renaming an index with `SearchIndex`), run `search:delete-index` with the model's name or the index's name. `SEARCH_PREFIX` is added automatically unless the name already starts with it:
+ドキュメントと設定をすべて含めてインデックスを削除するには（たとえば`SearchIndex`でインデックス名を変更した後）、モデル名またはインデックス名を指定して`search:delete-index`を実行します。名前がすでにそのプレフィックスで始まっていない限り、`SEARCH_PREFIX`は自動的に付加されます。
 
 ```shell
 laravel search:delete-index Post
 laravel search:delete-index old_posts
 ```
 
-When the index doesn't exist, the command says there's nothing to delete and still succeeds, so deploy scripts that clean up old indexes can run safely more than once.
+インデックスが存在しない場合、コマンドは削除するものがないと表示し、それでも成功するので、古いインデックスを掃除するデプロイスクリプトは何度実行しても安全です。
 
 <a name="making-models-searchable"></a>
-## Making models searchable
+## モデルを検索可能にする
 
-To make a model searchable, add `search` struct tags to the fields that searches read and list a zero value of the model in `Searchable` in `bootstrap/app.go`:
+モデルを検索可能にするには、検索が読むフィールドに`search`構造体タグを追加し、`bootstrap/app.go`の`Searchable`にモデルのゼロ値をリストアップします。
 
 ```go
 // models/post.go
@@ -181,9 +181,9 @@ type Post struct {
 ```
 
 <a name="search-tags"></a>
-### Search tags
+### 検索タグ
 
-A search reads only the fields you tag, so untagged columns such as `stripe_customer_id` stay out of your index. Tagging a field `text` marks it as searchable text. To rank matches in one text field higher than another (on engines that support field weights), add `weight=N`:
+検索はタグを付けたフィールドだけを読むので、`stripe_customer_id`のようなタグのないカラムはインデックスに含まれません。フィールドに`text`タグを付けると、検索可能なテキストとしてマークされます。1つのテキストフィールドの一致を別のフィールドより上位にランク付けしたい場合（フィールドの重みに対応するエンジンでは）、`weight=N`を追加します。
 
 ```go
 // models/post.go
@@ -196,31 +196,31 @@ type Post struct {
 }
 ```
 
-Filtering and ordering also require tags, because a search can only filter or sort on fields that the index tracks. Tag a field `filterable` to make it filterable in search queries, and `sortable` to make it sortable. Combine tags with commas (`search:"filterable,sortable"` or `search:"text,filterable"`).
+フィルタと並び替えにもタグが必要です。検索はインデックスが追跡しているフィールドでしかフィルタや並び替えができないためです。フィールドに`filterable`タグを付けると検索クエリでフィルタ可能になり、`sortable`を付けると並び替え可能になります。タグはカンマで組み合わせます（`search:"filterable,sortable"`または`search:"text,filterable"`）。
 
-Each search tag controls how the index treats that field:
+各検索タグは、インデックスがそのフィールドをどう扱うかを制御します。
 
-| Tag | Purpose |
+| タグ | 目的 |
 | --- | --- |
-| `text` | Marks the field as searchable text. |
-| `weight=N` | Ranks matches in this text field higher than lighter fields on engines that support weights. |
-| `filterable` | Makes the field available for search filters. |
-| `sortable` | Makes the field available for sorting search results. |
+| `text` | フィールドを検索可能なテキストとしてマークします。 |
+| `weight=N` | 重みに対応するエンジンで、このテキストフィールドの一致をより軽いフィールドより上位にランク付けします。 |
+| `filterable` | フィールドを検索フィルタで利用可能にします。 |
+| `sortable` | フィールドを検索結果の並び替えで利用可能にします。 |
 
-Text tags apply to string fields, and every searchable model needs at least one. `filterable` and `sortable` apply to strings, numbers, booleans, `time.Time` fields, and types that marshal to text (like `uuid.UUID`). The model's primary key is always indexed and can be filtered or sorted without a tag. Primary keys can't be tagged for text search; if a query might be an ID, look the row up by primary key in your handler instead.
+テキストタグは文字列フィールドに適用され、検索可能なモデルには少なくとも1つ必要です。`filterable`と`sortable`は文字列、数値、真偽値、`time.Time`フィールド、およびテキストにマーシャルされる型（`uuid.UUID`など）に適用されます。モデルの主キーは常にインデックスされ、タグなしでフィルタや並び替えができます。主キーにはテキスト検索用のタグを付けられません。クエリがIDかもしれない場合は、代わりにハンドラで主キーによって行を探してください。
 
 <a name="engine-specific-behavior"></a>
-### Engine-specific behavior
+### エンジン固有の動作
 
-While your model definitions and search queries stay the same across engines, each engine has its own strengths and nuances when matching text, indexing fields, and sorting results. Keep the following details in mind when choosing or switching engines.
+モデル定義と検索クエリはエンジンをまたいで同じままですが、各エンジンにはテキストのマッチング、フィールドのインデックス、結果の並び替えにおいて独自の強みと細かな違いがあります。エンジンを選択したり切り替えたりする際は、次の詳細を念頭に置いてください。
 
 <a name="database-engine"></a>
-#### Database
+#### データベース
 
-On the `database` engine, `text` runs a case-insensitive substring `like` match (`%terms%`) and `weight=N` is ignored. For better performance or stricter matching on database queries, you may use two additional text tags:
+`database`エンジンでは、`text`は大文字小文字を区別しない部分文字列の`like`マッチ（`%terms%`）を実行し、`weight=N`は無視されます。データベースクエリでより良いパフォーマンスやより厳密なマッチングが必要な場合は、2つの追加のテキストタグを使えます。
 
-- `prefix` runs a prefix `like` match (`terms%`) that can use a standard index, which fits fields like email addresses or slugs.
-- `fulltext` runs a word-based full-text search ranked by relevance, which fits long text like bios or article bodies.
+- `prefix`は標準のインデックスを使用できる前方一致の`like`マッチ（`terms%`）を実行し、メールアドレスやスラッグのようなフィールドに適しています。
+- `fulltext`は関連度でランク付けされる単語ベースの全文検索を実行し、自己紹介や記事本文のような長いテキストに適しています。
 
 ```go
 // models/user.go
@@ -234,9 +234,9 @@ type User struct {
 }
 ```
 
-Dedicated engines treat `prefix` and `fulltext` the same as `text`, because they already handle tokenization, prefix matching, and full-text indexing automatically.
+専用エンジンは`prefix`と`fulltext`を`text`と同じように扱います。すでにトークン化、前方一致、全文インデックスを自動的に処理するためです。
 
-A `fulltext` field requires a full-text index on PostgreSQL, MySQL, and MariaDB. Create it in a migration with [`table.FullText`](schema.md#creating-indexes):
+`fulltext`フィールドはPostgreSQL、MySQL、MariaDBでは全文インデックスが必要です。マイグレーションで[`table.FullText`](schema.md#creating-indexes)を使って作成します。
 
 ```go
 table.Text("body")
@@ -244,21 +244,21 @@ table.FullText("body")
 ```
 
 <a name="meilisearch-and-typesense"></a>
-#### Meilisearch and Typesense
+#### MeilisearchとTypesense
 
-Meilisearch and Typesense match whole words and word prefixes with typo tolerance rather than arbitrary substrings, so `onara` won't match "Editorial Carbonara", while `otw` matches "Taylor Otwell".
+MeilisearchとTypesenseは任意の部分文字列ではなく、タイプミス耐性を備えた単語全体と単語のプレフィックスにマッチするので、`onara`は「Editorial Carbonara」にマッチせず、`otw`は「Taylor Otwell」にマッチします。
 
-On Typesense, primary keys are stored as text, so searches can't sort by the primary key or filter it with `WhereLt`, `WhereLe`, `WhereGt`, or `WhereGe` (only `WhereEq`, `WhereNe`, `WhereIn`, and `WhereNotIn`).
+Typesenseでは主キーがテキストとして保存されるため、検索で主キーによる並び替えや、`WhereLt`、`WhereLe`、`WhereGt`、`WhereGe`によるフィルタはできません（`WhereEq`、`WhereNe`、`WhereIn`、`WhereNotIn`のみ）。
 
 <a name="turbopuffer-engine"></a>
 #### Turbopuffer
 
-Turbopuffer matches whole words and treats the last word of the search terms as a prefix. Turbopuffer does not support sorting queries that have search terms, so `OrderBy`, `Latest`, and `Oldest` return an error there unless the search terms are blank.
+Turbopufferは単語全体にマッチし、検索語の最後の単語をプレフィックスとして扱います。Turbopufferは検索語を持つクエリの並び替えをサポートしないので、検索語が空でない限り、`OrderBy`、`Latest`、`Oldest`はそこでエラーを返します。
 
 <a name="naming-the-index"></a>
-### Naming the index
+### インデックスの名前
 
-By default, each searchable model's index is named after its table, with `SEARCH_PREFIX` in front. On the `database` engine, the index is the table itself. If you'd like a different index name (for example, when two models share one table), define a `SearchIndex` method on the model:
+既定では、検索可能な各モデルのインデックスはそのテーブルにちなんで命名され、先頭に`SEARCH_PREFIX`が付きます。`database`エンジンでは、インデックスはテーブルそのものです。別のインデックス名にしたい場合（たとえば2つのモデルが1つのテーブルを共有する場合）は、モデルに`SearchIndex`メソッドを定義します。
 
 ```go
 func (Post) SearchIndex() string {
@@ -267,9 +267,9 @@ func (Post) SearchIndex() string {
 ```
 
 <a name="choosing-which-rows-are-searchable"></a>
-### Choosing which rows are searchable
+### 検索対象の行を選択する
 
-By default, every row in the model's table is searchable. When only some rows should appear in search results (like published posts and never drafts), define a `SearchIndexed` method on the model. It receives the model's query and narrows it. Every search, sync, and import starts from the query it returns, so drafts never appear even without `WhereEq("published", true)`:
+既定では、モデルのテーブルのすべての行が検索可能です。一部の行だけが検索結果に表示されるべき場合（公開済みの投稿のみで、下書きは絶対に表示しないなど）は、モデルに`SearchIndexed`メソッドを定義します。このメソッドはモデルのクエリを受け取り、絞り込みます。すべての検索、同期、インポートはそのメソッドが返すクエリから始まるので、`WhereEq("published", true)`がなくても下書きが表示されることはありません。
 
 ```go
 func (Post) SearchIndexed(q *model.Builder[Post]) *model.Builder[Post] {
@@ -277,12 +277,12 @@ func (Post) SearchIndexed(q *model.Builder[Post]) *model.Builder[Post] {
 }
 ```
 
-Because `SearchIndexed` uses an ordinary model query, it supports any condition as well as eager loading with `With`.
+`SearchIndexed`は通常のモデルクエリを使うので、あらゆる条件と`With`によるイーガーローディングをサポートします。
 
 <a name="searching"></a>
-## Searching
+## 検索
 
-Call `search.Query` with the model type and the terms to look for, then run it with a terminal method such as `Get`, `First`, `Keys`, `Paginate`, or `SimplePaginate`. By default, results are ranked by relevance. For example, this handler reads the `q` query parameter using [`r.Query`](requests.md#query-string-input) and returns the matching posts as JSON:
+モデル型と探す語を指定して`search.Query`を呼び出し、`Get`、`First`、`Keys`、`Paginate`、`SimplePaginate`などの終端メソッドで実行します。既定では、結果は関連度でランク付けされます。たとえばこのハンドラは、[`r.Query`](requests.md#query-string-input)を使って`q`クエリパラメータを読み取り、一致する投稿をJSONとして返します。
 
 ```go
 // handlers/posts/index.go
@@ -314,7 +314,7 @@ func Index(r *web.Request) *web.Response {
 }
 ```
 
-Besides `Get`, you may fetch only the best match, cap the number of results, or retrieve only the matching primary keys without loading the models:
+`Get`のほか、最良の一致だけを取得したり、結果数を制限したり、モデルを読み込まずに一致する主キーだけを取得したりできます。
 
 ```go
 post, err := search.Query[models.Post]("carbonara").First(r)
@@ -324,12 +324,12 @@ posts, err := search.Query[models.Post]("carbonara").Limit(5).Get(r)
 ids, err := search.Query[models.Post]("carbonara").Keys(r)
 ```
 
-`First` returns a `*db.NotFoundError` (which responds with a `404`) when nothing matches. To paginate results, call `Paginate` or `SimplePaginate`, as covered in [Pagination](#pagination).
+`First`は何も一致しない場合、`*db.NotFoundError`（`404`で応答します）を返します。結果をペジネーションするには、[ペジネーション](#pagination)で説明するように`Paginate`または`SimplePaginate`を呼び出します。
 
 <a name="filtering-and-ordering"></a>
-### Filtering and ordering
+### フィルタと並び替え
 
-A search accepts the same filter conditions as a model query. Use `WhereEq`, `WhereNe`, `WhereLt`, `WhereLe`, `WhereGt`, and `WhereGe` to compare a column with a value, and `WhereIn` or `WhereNotIn` to compare against a slice of values:
+検索はモデルクエリと同じフィルタ条件を受け付けます。カラムと値を比較するには`WhereEq`、`WhereNe`、`WhereLt`、`WhereLe`、`WhereGt`、`WhereGe`を使い、値のスライスと比較するには`WhereIn`または`WhereNotIn`を使います。
 
 ```go
 posts, err := search.Query[models.Post](terms).
@@ -340,7 +340,7 @@ posts, err := search.Query[models.Post](terms).
 	Get(r)
 ```
 
-By default, results are ranked by relevance. To sort by a different field, call `OrderBy` or `OrderByDesc`. `Latest()` and `Oldest()` sort by `created_at` unless you pass another column, as in `Latest("published_at")`. Tag the column you use with `search:"sortable"`:
+既定では、結果は関連度でランク付けされます。別のフィールドで並び替えるには、`OrderBy`または`OrderByDesc`を呼び出します。`Latest()`と`Oldest()`は、`Latest("published_at")`のように別のカラムを渡さない限り`created_at`で並び替えます。使用するカラムには`search:"sortable"`タグを付けます。
 
 ```go
 posts, err := search.Query[models.Post](terms).
@@ -349,7 +349,7 @@ posts, err := search.Query[models.Post](terms).
 	Get(r)
 ```
 
-Foreign keys are among the most common filters (for example, scoping documents to the current team in a multi-tenant application). Tag the foreign key `search:"filterable"` and filter by it on every search:
+外部キーは最もよく使うフィルタの1つです（たとえばマルチテナントアプリケーションでドキュメントを現在のチームに限定する場合）。外部キーに`search:"filterable"`タグを付けて、すべての検索でそれによってフィルタします。
 
 ```go
 type Document struct {
@@ -363,7 +363,7 @@ documents, err := search.Query[models.Document](terms).
 	Paginate(r, r.Page(15))
 ```
 
-If a reader can pick a category beside the search box, use `WhereEqIf` to filter by category only when they choose one. The first argument decides whether Laravel adds the filter, so you can also filter by values like `0` or `false`:
+読者が検索ボックスの横でカテゴリを選べる場合、カテゴリを選んだときだけカテゴリでフィルタするには`WhereEqIf`を使います。最初の引数がLaravelがフィルタを追加するかどうかを決めるので、`0`や`false`のような値でもフィルタできます。
 
 ```go
 type PostSearch struct {
@@ -382,7 +382,7 @@ posts, err := search.Query[models.Post](params.Q).
 	Paginate(r, r.Page(15))
 ```
 
-When several clauses depend on the same condition, pass a callback to `When`. For example, if a signed-in author checks "Only my posts", you may limit the search to their posts and show the newest ones first:
+複数の条件節が同じ条件に依存する場合は、コールバックを`When`に渡します。たとえば、サインインした著者が「自分の投稿のみ」をチェックした場合、検索をその著者の投稿に限定し、新しいものから表示できます。
 
 ```go
 posts, err := search.Query[models.Post](terms).
@@ -393,9 +393,9 @@ posts, err := search.Query[models.Post](terms).
 	Get(r)
 ```
 
-Pass each filter a value of the field's type, such as an integer for `team_id`, a `bool` for `published`, or a `time.Time` for `created_at`. Laravel sends the value to the engine as you pass it, converting a `time.Time` to the Unix seconds the index holds, so parse a date or a number read from the query string before you filter by it.
+各フィルタにはそのフィールドの型の値を渡します。たとえば`team_id`には整数、`published`には`bool`、`created_at`には`time.Time`です。Laravelは渡された値をそのままエンジンに送り、`time.Time`はインデックスが保持しているUnix秒に変換するので、クエリ文字列から読み取った日付や数値はフィルタする前にパースしてください。
 
-Each `Where` method adds a condition that every match must pass. To match any of several values of one field (like posts in either of two categories), use `WhereIn`:
+各`Where`メソッドは、すべての一致が満たす必要のある条件を追加します。1つのフィールドの複数の値のいずれかに一致させる（2つのカテゴリのどちらかの投稿など）には、`WhereIn`を使います。
 
 ```go
 posts, err := search.Query[models.Post](terms).
@@ -404,12 +404,12 @@ posts, err := search.Query[models.Post](terms).
 	Get(r)
 ```
 
-A search may filter only by the primary key or fields tagged `filterable`, and sort only by the primary key or fields tagged `sortable`.
+検索は主キーまたは`filterable`タグの付いたフィールドでのみフィルタでき、主キーまたは`sortable`タグの付いたフィールドでのみ並び替えできます。
 
 <a name="loading-relationships"></a>
-### Loading relationships
+### リレーションの読み込み
 
-Because a search returns ordinary models, you may eager-load their [relationships](model-relationships.md) with `With`, as you would on a model query:
+検索は通常のモデルを返すので、モデルクエリと同じように`With`でその[リレーション](model-relationships.md)をイーガーロードできます。
 
 ```go
 posts, err := search.Query[models.Post](terms).
@@ -417,12 +417,12 @@ posts, err := search.Query[models.Post](terms).
 	Paginate(r, r.Page(15))
 ```
 
-To eager-load a relationship on every search of the model, call `With` inside [`SearchIndexed`](#choosing-which-rows-are-searchable).
+モデルのすべての検索でリレーションをイーガーロードするには、[`SearchIndexed`](#choosing-which-rows-are-searchable)の中で`With`を呼び出します。
 
 <a name="pagination"></a>
-### Pagination
+### ペジネーション
 
-To paginate search results, call `Paginate` or `SimplePaginate`. Both return the same `*pagination.Paginator` and `*pagination.SimplePaginator` types described in the [pagination guide](pagination.md). Their page links keep the request's entire query string, so page 2 of `/posts?q=carbonara&sort=new` links to `/posts?q=carbonara&sort=new&page=2`:
+検索結果をペジネーションするには、`Paginate`または`SimplePaginate`を呼び出します。どちらも[ペジネーションガイド](pagination.md)で説明する同じ`*pagination.Paginator`と`*pagination.SimplePaginator`型を返します。ページリンクはリクエストのクエリ文字列全体を保持するので、`/posts?q=carbonara&sort=new`の2ページ目は`/posts?q=carbonara&sort=new&page=2`にリンクします。
 
 ```go
 posts, err := search.Query[models.Post](terms).
@@ -430,12 +430,12 @@ posts, err := search.Query[models.Post](terms).
 	Paginate(r, r.Page(15))
 ```
 
-`Paginate` counts every matching row so it can display the total number of pages. If you only need previous and next links, call `SimplePaginate` to skip the count.
+`Paginate`は総ページ数を表示できるように一致するすべての行を数えます。前と次のリンクだけが必要な場合は、`SimplePaginate`を呼び出してカウントを省きます。
 
 <a name="engine-options"></a>
-### Engine options
+### エンジンオプション
 
-Each search service offers features that Laravel doesn't wrap, such as Meilisearch's facets for counting matches per field value. Pass the service's own parameters with `Options`, which merges them into the outgoing request, and call `Raw` when you need the service's full JSON response as a `map[string]any`. The `database` engine sends no request, so a search with `Options` or `Raw` returns an error there. In this example, a handler counts matching posts by author:
+各検索サービスは、Meilisearchのフィールド値ごとの一致を数えるファセットのように、Laravelがラップしていない機能を提供します。サービス独自のパラメータは`Options`で渡し、送信リクエストにマージされます。サービスの完全なJSONレスポンスを`map[string]any`として必要な場合は`Raw`を呼び出します。`database`エンジンはリクエストを送信しないので、そこで`Options`や`Raw`を使った検索はエラーを返します。この例では、ハンドラが著者ごとに一致する投稿を数えます。
 
 ```go
 results, err := search.Query[models.Post](terms).
@@ -448,9 +448,9 @@ if err != nil {
 return web.JSON(results["facetDistribution"])
 ```
 
-Any option with the same name as a parameter Laravel sends replaces Laravel's value. For example, passing Meilisearch's `filter` or Typesense's `filter_by` replaces Laravel's generated filters, and passing a paging option like `per_page` overrides `Limit` and `Paginate`.
+Laravelが送るパラメータと同じ名前のオプションは、Laravelの値を置き換えます。たとえばMeilisearchの`filter`やTypesenseの`filter_by`を渡すとLaravelが生成したフィルタが置き換わり、`per_page`のようなページングオプションを渡すと`Limit`と`Paginate`が上書きされます。
 
-Passing a native filter option is also how you express `OR` conditions across different fields. Because it replaces every filter Laravel builds (including tenant filters like `team_id`), include all required conditions in the expression. For example, on Meilisearch, with `team_id`, `shared`, and `owner_id` tagged `filterable`:
+ネイティブのフィルタオプションを渡すことは、異なるフィールドにまたがる`OR`条件を表現する方法でもあります。Laravelが構築するすべてのフィルタ（`team_id`のようなテナントフィルタを含む）を置き換えるので、必要な条件をすべて式に含めてください。たとえばMeilisearchで、`team_id`、`shared`、`owner_id`に`filterable`タグが付いている場合。
 
 ```go
 filter := fmt.Sprintf(
@@ -465,16 +465,16 @@ documents, err := search.Query[models.Document](terms).
 ```
 
 <a name="semantic-search"></a>
-## Semantic search
+## セマンティック検索
 
-A text search finds posts that contain the reader's words, but readers often describe what they want in different words. Someone typing "pasta recipes" wants your post titled "How I make carbonara" even though it never uses the word "pasta".
+テキスト検索は読者の言葉を含む投稿を見つけますが、読者は望むものを別の言葉で表現することがよくあります。「pasta recipes」と入力する人は、「pasta」という単語を一度も使っていなくても「How I make carbonara」というタイトルの投稿を求めています。
 
-Semantic search matches posts by meaning. An embedding model converts each post's text into an embedding, a list of numbers that places texts with similar meanings close together, and each search compares the reader's terms against the stored embeddings.
+セマンティック検索は意味によって投稿をマッチします。埋め込みモデルは各投稿のテキストを埋め込み（類似した意味のテキストを近くに配置する数値のリスト）に変換し、各検索は読者の検索語を保存された埋め込みと比較します。
 
 <a name="embedding-your-models"></a>
-### Embedding your models
+### モデルの埋め込み
 
-To make a model searchable by meaning, define `SearchEmbeddingDimensions` on it, returning the number of dimensions your embedding model produces (1,536 for OpenAI's `text-embedding-3-small`, for example):
+モデルを意味で検索可能にするには、モデルに`SearchEmbeddingDimensions`を定義し、埋め込みモデルが生成する次元数を返します（たとえばOpenAIの`text-embedding-3-small`では1,536）。
 
 ```go
 // models/post.go
@@ -483,15 +483,15 @@ func (Post) SearchEmbeddingDimensions() int {
 }
 ```
 
-How Laravel stores those vectors depends on your search engine:
+Laravelがそれらのベクトルをどう保存するかは検索エンジンによります。
 
-- **Meilisearch, Typesense, and Turbopuffer** store each model's embedding directly in the search index alongside its other fields, so your database table needs no `embedding` column. After adding `SearchEmbeddingDimensions`, run `search:index` (on Meilisearch and Typesense) so the index includes the vector field, then run [`search:import`](#importing-and-flushing) to embed existing rows.
-- **`database`** stores each model's embedding in a vector column named `embedding` on the model's table (supported on PostgreSQL with pgvector and MariaDB 11.7+).
+- **Meilisearch、Typesense、Turbopuffer**は各モデルの埋め込みを他のフィールドと一緒に検索インデックスに直接保存するので、データベーステーブルに`embedding`カラムは不要です。`SearchEmbeddingDimensions`を追加した後、インデックスにベクトルフィールドが含まれるように`search:index`を実行し（MeilisearchとTypesenseでは）、次に[`search:import`](#importing-and-flushing)を実行して既存の行を埋め込みます。
+- **`database`**は各モデルの埋め込みをモデルのテーブル上の`embedding`という名前のベクトルカラムに保存します（pgvectorを使用するPostgreSQLとMariaDB 11.7+でサポート）。
 
 <a name="storing-embeddings-in-your-database"></a>
-#### Storing embeddings in your database
+#### データベースに埋め込みを保存する
 
-If you're using the `database` engine, add a nullable `embedding` vector column with the same number of dimensions in a migration. Your model struct doesn't need a field for it. On PostgreSQL, call `schema.EnsureVectorExtension` first to install pgvector if needed:
+`database`エンジンを使用している場合は、マイグレーションで同じ次元数のNULL許容な`embedding`ベクトルカラムを追加します。モデルの構造体にそのフィールドは必要ありません。PostgreSQLでは、必要であればpgvectorをインストールするために最初に`schema.EnsureVectorExtension`を呼び出します。
 
 ```go
 // database/migrations/2026_11_21_090000_add_embedding_to_posts_table.go
@@ -506,18 +506,18 @@ func addEmbeddingToPostsTable(ctx context.Context) error {
 }
 ```
 
-On PostgreSQL, you may chain `.Index()` (or call `table.VectorIndex("embedding")`) to add an HNSW vector index for faster semantic searches on large tables. To learn more, check out the [schema builder guide's section on vector columns](schema.md#vector-columns):
+PostgreSQLでは、`.Index()`をチェーンする（または`table.VectorIndex("embedding")`を呼び出す）ことで、大きなテーブルでのセマンティック検索を高速化するHNSWベクトルインデックスを追加できます。詳しくは[スキーマビルダガイドのベクトルカラムのセクション](schema.md#vector-columns)を参照してください。
 
 ```go
 table.Vector("embedding", 1536).Nullable().Index()
 ```
 
 <a name="registering-an-embedder"></a>
-#### Registering an embedder
+#### 埋め込み生成器の登録
 
-Laravel generates embeddings automatically using the [AI SDK](ai.md#embeddings) with your configured `AI_EMBEDDINGS_PROVIDER` and the dimensions returned by `SearchEmbeddingDimensions`, with document and query hints and caching handled for you. No extra setup in `bootstrap/app.go` is needed.
+Laravelは、設定された`AI_EMBEDDINGS_PROVIDER`と`SearchEmbeddingDimensions`が返す次元数を使用して、[AI SDK](ai.md#embeddings)で自動的に埋め込みを生成し、ドキュメントとクエリのヒントおよびキャッシュを代わりに処理します。`bootstrap/app.go`で追加の設定は必要ありません。
 
-If you want to override the embedder used by search (for example, to target a different provider or model), implement `search.Embedder` (returning one `db.Vector` per input text in the same order) and register it as `SearchEmbedder` in `bootstrap/app.go`:
+検索が使う埋め込み生成器をオーバーライドしたい場合（たとえば別のプロバイダやモデルを対象にする場合）は、`search.Embedder`を実装し（入力テキストごとに同じ順序で1つの`db.Vector`を返します）、`bootstrap/app.go`で`SearchEmbedder`として登録します。
 
 ```go
 // services/embedder.go
@@ -553,14 +553,14 @@ return laravel.Options{
 }
 ```
 
-Laravel embeds a model whenever it [syncs](#keeping-the-index-in-sync) (up to 100 rows per call). On the `database` engine, Laravel still embeds models after `model.Create` and after updates to tagged fields, saving the vector to the `embedding` column without triggering another sync. To embed rows that already exist, run [`search:import`](#importing-and-flushing).
+Laravelはモデルを[同期](#keeping-the-index-in-sync)するたびに埋め込みます（1回の呼び出しにつき最大100行）。`database`エンジンでも、Laravelは`model.Create`の後とタグ付きフィールドの更新後にモデルを埋め込み、別の同期をトリガーせずにベクトルを`embedding`カラムに保存します。すでに存在する行を埋め込むには、[`search:import`](#importing-and-flushing)を実行します。
 
 <a name="customizing-the-embedded-text"></a>
-#### Customizing the embedded text
+#### 埋め込むテキストのカスタマイズ
 
-By default, Laravel embeds all non-empty text fields tagged `text`, `prefix`, or `fulltext`, joined with blank lines. Untagged columns are never embedded or sent to the index.
+既定では、Laravelは`text`、`prefix`、`fulltext`タグが付いた空でないすべてのテキストフィールドを空行で結合して埋め込みます。タグのないカラムは埋め込まれたりインデックスに送られたりすることはありません。
 
-To customize the text that gets embedded (for example, embedding only the title when bodies exceed your model's token limit), define `SearchEmbeddingInput`. Because Laravel can't tell which fields `SearchEmbeddingInput` reads, defining it syncs on every update unless you also define [`SearchNeedsReindex`](#keeping-the-index-in-sync):
+埋め込まれるテキストをカスタマイズするには（たとえば本文がモデルのトークン上限を超える場合にタイトルだけを埋め込む）、`SearchEmbeddingInput`を定義します。Laravelは`SearchEmbeddingInput`がどのフィールドを読むかを知ることができないので、[`SearchNeedsReindex`](#keeping-the-index-in-sync)も定義しない限り、これを定義するとすべての更新で同期されます。
 
 ```go
 func (p Post) SearchEmbeddingInput() string {
@@ -568,12 +568,12 @@ func (p Post) SearchEmbeddingInput() string {
 }
 ```
 
-When the text to embed is blank, Laravel skips calling your embedder and clears the model's stored embedding.
+埋め込むテキストが空白の場合、Laravelは埋め込み生成器の呼び出しをスキップし、モデルに保存された埋め込みを消去します。
 
 <a name="searching-by-meaning"></a>
-### Searching by meaning
+### 意味による検索
 
-Call `Semantic` to rank posts by how close their stored embedding is to the embedding of the reader's terms, most similar first. Laravel embeds the terms when the search runs and doesn't match the post's text directly, so "pasta recipes" finds the carbonara post:
+`Semantic`を呼び出すと、保存された埋め込みが読者の検索語の埋め込みにどれだけ近いかで投稿をランク付けし、最も類似したものを最初にします。Laravelは検索実行時に検索語を埋め込み、投稿のテキストと直接マッチしないので、「pasta recipes」でカルボナーラの投稿が見つかります。
 
 ```go
 posts, err := search.Query[models.Post]("pasta recipes").
@@ -582,7 +582,7 @@ posts, err := search.Query[models.Post]("pasta recipes").
 	Get(r)
 ```
 
-Closeness is measured by cosine similarity, where 1 represents identical meaning and values fall toward 0 for unrelated text. On the `database` engine, a semantic search keeps posts whose similarity is at least `0.4` by default. Meilisearch, Typesense, and Turbopuffer rank every post by similarity, without a cutoff of their own. Pass `MinSimilarity` to set the cutoff yourself. Turbopuffer has no similarity cutoff, so `MinSimilarity` returns an error there:
+近さはコサイン類似度で測定され、1は同じ意味を表し、無関係なテキストでは値が0に近づきます。`database`エンジンでは、セマンティック検索は既定で類似度が`0.4`以上の投稿を保持します。Meilisearch、Typesense、Turbopufferは独自のカットオフなしで、すべての投稿を類似度でランク付けします。カットオフを自分で設定するには`MinSimilarity`を渡します。Turbopufferには類似度カットオフがないので、そこで`MinSimilarity`はエラーを返します。
 
 ```go
 posts, err := search.Query[models.Post](q).
@@ -591,16 +591,16 @@ posts, err := search.Query[models.Post](q).
 	Paginate(r, r.Page(15))
 ```
 
-On Meilisearch, `MinSimilarity` is a threshold on Meilisearch's ranking score rather than on cosine similarity, and a post with an unrelated meaning scores about 0.5 there.
+Meilisearchでは、`MinSimilarity`はコサイン類似度ではなくMeilisearchのランキングスコアのしきい値で、無関係な意味の投稿はそこで約0.5のスコアになります。
 
-Because each embedding model distributes cosine similarity scores differently, you may need to tune `MinSimilarity` against your own data by testing a few sample queries and raising the threshold where irrelevant results begin.
+各埋め込みモデルはコサイン類似度スコアを異なるように分布させるので、いくつかのサンプルクエリを試し、無関係な結果が始まるしきい値に引き上げて、自分のデータに合わせて`MinSimilarity`を調整する必要があるかもしれません。
 
-Filters, `With`, `Limit`, and all terminal methods work as they do in a text search. Because similarity determines the order, calling `OrderBy`, `OrderByDesc`, `Latest`, or `Oldest` on a semantic search returns an error naming the conflict. A semantic or hybrid search with empty terms also returns an error, so fall back to text search when the search box is empty.
+フィルタ、`With`、`Limit`、およびすべての終端メソッドはテキスト検索と同じように動作します。順序を類似度が決めるので、セマンティック検索で`OrderBy`、`OrderByDesc`、`Latest`、`Oldest`を呼び出すと、競合を名指しするエラーが返ります。検索語が空のセマンティック検索やハイブリッド検索もエラーを返すので、検索ボックスが空のときはテキスト検索にフォールバックしてください。
 
 <a name="hybrid-search"></a>
-### Hybrid search
+### ハイブリッド検索
 
-A semantic search can miss a post that contains an exact keyword or product code, while a text search misses posts that express the same idea in different words. Calling `Hybrid` combines both, merging the text ranking and the semantic ranking so posts that score well in both appear first:
+セマンティック検索は正確なキーワードや製品コードを含む投稿を見逃すことがあり、テキスト検索は同じ考えを別の言葉で表現した投稿を見逃すことがあります。`Hybrid`を呼び出すと両方を組み合わせ、テキストのランキングとセマンティックのランキングをマージして、両方で良いスコアの投稿が先に表示されます。
 
 ```go
 posts, err := search.Query[models.Post](q).
@@ -608,7 +608,7 @@ posts, err := search.Query[models.Post](q).
 	Paginate(r, r.Page(15))
 ```
 
-Text and semantic rankings carry equal weight by default (`1` and `1`). To emphasize one over the other, call `Weights` with the text weight followed by the semantic weight. The numbers are relative: passing `1` and `2` gives semantic meaning twice as much influence as text matching, which works well in a help center where readers rarely guess your exact terminology:
+テキストとセマンティックのランキングは既定で等しい重み（`1`と`1`）を持ちます。一方を他方より重視するには、テキストの重みに続けてセマンティックの重みを指定して`Weights`を呼び出します。数値は相対的で、`1`と`2`を渡すとセマンティックな意味がテキストマッチングの2倍の影響力を持ちます。これは読者があなたの正確な用語をめったに当てないヘルプセンターでうまく機能します。
 
 ```go
 posts, err := search.Query[models.Post](q).
@@ -617,14 +617,14 @@ posts, err := search.Query[models.Post](q).
 	Paginate(r, r.Page(15))
 ```
 
-`MinSimilarity` sets the minimum similarity for the semantic half of a hybrid search, so a post that matches neither the reader's words nor their meaning never appears.
+`MinSimilarity`はハイブリッド検索のセマンティック部分の最小類似度を設定するので、読者の言葉にも意味にもマッチしない投稿は決して表示されません。
 
-Each engine merges the two rankings its own way, so the same search may order posts differently on each.
+各エンジンは独自の方法で2つのランキングをマージするので、同じ検索でもエンジンごとに投稿の順序が異なることがあります。
 
 <a name="letting-the-engine-embed"></a>
-### Letting the engine embed
+### エンジンに埋め込ませる
 
-If you prefer not to call an embedding provider from your application, Meilisearch, Typesense, and Turbopuffer can generate embeddings for your documents and search terms themselves. Your model only needs its standard `search` tags, with no `SearchEmbeddingDimensions` method and no `SearchEmbedder` registered:
+アプリケーションから埋め込みプロバイダを呼び出したくない場合は、Meilisearch、Typesense、Turbopufferがドキュメントと検索語の埋め込みを自ら生成できます。モデルには標準の`search`タグだけが必要で、`SearchEmbeddingDimensions`メソッドも`SearchEmbedder`の登録も不要です。
 
 ```go
 // models/post.go
@@ -637,12 +637,12 @@ type Post struct {
 }
 ```
 
-Once you configure the embedding environment variable for your chosen engine using one of the examples below, `Semantic()` and `Hybrid()` will work automatically.
+以下に示す例のいずれかを使って、選択したエンジンの埋め込み環境変数を設定すれば、`Semantic()`と`Hybrid()`は自動的に機能します。
 
 <a name="typesense-embeddings"></a>
 #### Typesense
 
-Set `TYPESENSE_EMBEDDING_MODEL` to a model Typesense supports (like its built-in `ts/all-MiniLM-L12-v2`), then run `laravel search:index`. The command adds an `embedding` field that Typesense computes from your model's text fields:
+Typesenseがサポートするモデル（組み込みの`ts/all-MiniLM-L12-v2`など）を`TYPESENSE_EMBEDDING_MODEL`に設定し、`laravel search:index`を実行します。このコマンドはTypesenseがモデルのテキストフィールドから計算する`embedding`フィールドを追加します。
 
 ```ini
 TYPESENSE_EMBEDDING_MODEL=ts/all-MiniLM-L12-v2
@@ -651,18 +651,18 @@ TYPESENSE_EMBEDDING_MODEL=ts/all-MiniLM-L12-v2
 <a name="turbopuffer-embeddings"></a>
 #### Turbopuffer
 
-Set `TURBOPUFFER_EMBEDDING_MODEL` to one of [Turbopuffer's embedding models](https://turbopuffer.com/docs/embedding) available in your region. Laravel writes each post's text fields, joined with blank lines, to an `embedding_input` attribute that Turbopuffer embeds:
+あなたのリージョンで利用可能な[Turbopufferの埋め込みモデル](https://turbopuffer.com/docs/embedding)の1つを`TURBOPUFFER_EMBEDDING_MODEL`に設定します。Laravelは各投稿のテキストフィールドを空行で結合し、Turbopufferが埋め込む`embedding_input`属性に書き込みます。
 
 ```ini
 TURBOPUFFER_EMBEDDING_MODEL=openai/text-embedding-3-small
 ```
 
-Because Turbopuffer bills per embedded token, run `laravel search:import` once to embed existing rows rather than on every deploy. If the namespace already holds documents from before you set `TURBOPUFFER_EMBEDDING_MODEL`, rebuild the namespace with `search:delete-index`, `search:index`, and `search:import`.
+Turbopufferは埋め込みトークンごとに課金するので、毎回のデプロイではなく、一度`laravel search:import`を実行して既存の行を埋め込みます。`TURBOPUFFER_EMBEDDING_MODEL`を設定する前からのドキュメントが名前空間にすでに存在する場合は、`search:delete-index`、`search:index`、`search:import`で名前空間を再構築します。
 
 <a name="meilisearch-embeddings"></a>
 #### Meilisearch
 
-Set `MEILISEARCH_EMBEDDING_SOURCE` to `huggingFace` for a Hugging Face model that Meilisearch runs itself, or to `openAi`, and name the model in `MEILISEARCH_EMBEDDING_MODEL`. An OpenAI model also requires `MEILISEARCH_EMBEDDING_API_KEY`:
+Meilisearchが自ら実行するHugging Faceモデルでは`MEILISEARCH_EMBEDDING_SOURCE`を`huggingFace`に、または`openAi`に設定し、`MEILISEARCH_EMBEDDING_MODEL`でモデルを指定します。OpenAIモデルには`MEILISEARCH_EMBEDDING_API_KEY`も必要です。
 
 ```ini
 MEILISEARCH_EMBEDDING_SOURCE=huggingFace
@@ -675,26 +675,26 @@ MEILISEARCH_EMBEDDING_MODEL=text-embedding-3-small
 MEILISEARCH_EMBEDDING_API_KEY=sk-your-key
 ```
 
-Because Meilisearch stores embedder configuration in each index's settings, run `laravel search:index` (even on a new application with no data yet) to register the embedder on your searchable indexes. Meilisearch embeds the first 400 bytes of each model's tagged text fields, joined with blank lines.
+Meilisearchは埋め込み生成器の設定を各インデックスの設定に保存するので、検索可能なインデックスに埋め込み生成器を登録するには`laravel search:index`を実行します（データがまだない新しいアプリケーションでも）。Meilisearchは各モデルのタグ付きテキストフィールドを空行で結合したものの最初の400バイトを埋め込みます。
 
-If you later change the source, model, or tagged text fields (or unset `MEILISEARCH_EMBEDDING_SOURCE`), run `laravel search:index` again to update or remove the embedder.
+後でソース、モデル、またはタグ付きテキストフィールドを変更した場合（または`MEILISEARCH_EMBEDDING_SOURCE`を解除した場合）は、埋め込み生成器を更新または削除するために`laravel search:index`を再度実行します。
 
-If you'd rather configure an embedder yourself (for example, one with a custom `documentTemplate`, as [Meilisearch's AI-powered search guide](https://www.meilisearch.com/docs/capabilities/hybrid_search/getting_started) describes), set `MEILISEARCH_EMBEDDER` to its name instead, and `search:index` leaves its settings untouched:
+代わりに自分で埋め込み生成器を設定したい場合（たとえば[MeilisearchのAI搭載検索ガイド](https://www.meilisearch.com/docs/capabilities/hybrid_search/getting_started)で説明されているようなカスタム`documentTemplate`を持つもの）は、代わりに`MEILISEARCH_EMBEDDER`をその名前に設定すると、`search:index`はその設定に手を付けません。
 
 ```ini
 MEILISEARCH_EMBEDDER=posts
 ```
 
 <a name="keeping-the-index-in-sync"></a>
-## Keeping the index in sync
+## インデックスを同期し続ける
 
-Whenever your application calls `model.Create`, `model.Update`, `model.Save`, or `model.Delete` on a searchable model, Laravel syncs the row after the write's [database transaction](database.md#transactions) commits. If a transaction rolls back, nothing syncs.
+アプリケーションが検索可能なモデルで`model.Create`、`model.Update`、`model.Save`、`model.Delete`を呼び出すと、Laravelは書き込みの[データベーストランザクション](database.md#transactions)がコミットした後に行を同期します。トランザクションがロールバックされた場合は、何も同期されません。
 
-Typesense and Turbopuffer reflect a synced write as soon as it returns. Meilisearch applies writes asynchronously in the background, so a new or updated post may take a moment to appear in search results after `model.Create` or `model.Update` returns.
+TypesenseとTurbopufferは、同期された書き込みが返るとすぐに反映します。Meilisearchは書き込みをバックグラウンドで非同期に適用するので、新しい投稿や更新された投稿は、`model.Create`や`model.Update`が返った後、検索結果に表示されるまで少し時間がかかることがあります。
 
-Each sync re-reads the row through [`SearchIndexed`](#choosing-which-rows-are-searchable). If `SearchIndexed` still returns the row, Laravel sends its tagged fields to the index. If it doesn't (for example, when a post is unpublished or deleted), Laravel removes the row from the index.
+各同期は[`SearchIndexed`](#choosing-which-rows-are-searchable)を通じて行を再読み込みします。`SearchIndexed`がまだその行を返す場合は、Laravelはタグ付きフィールドをインデックスに送ります。返さない場合（たとえば投稿が非公開にされたり削除されたりした場合）は、Laravelはその行をインデックスから削除します。
 
-A model with only search tags syncs on an update only when a tagged field changed, so calling `model.Increment(r, &post, "views", 1)` on every page view skips syncing. A model that defines `SearchIndexed` or `SearchEmbeddingInput` syncs on every update, because an update to any column could change whether the row belongs in the index or what it contains. To name the columns that trigger a sync instead, define `SearchNeedsReindex`:
+検索タグだけを持つモデルは、タグ付きフィールドが変更されたときだけ更新時に同期するので、ページビューのたびに`model.Increment(r, &post, "views", 1)`を呼んでも同期はスキップされます。`SearchIndexed`や`SearchEmbeddingInput`を定義するモデルはすべての更新で同期します。任意のカラムへの更新が、その行がインデックスに属するかやその内容を変える可能性があるためです。代わりに同期をトリガーするカラムを指定するには、`SearchNeedsReindex`を定義します。
 
 ```go
 func (Post) SearchNeedsReindex(e model.Updated[Post]) bool {
@@ -708,24 +708,24 @@ func (Post) SearchNeedsReindex(e model.Updated[Post]) bool {
 }
 ```
 
-If the search engine fails during a sync (for example, when the search service is unreachable), the database write still succeeds because the row is already saved and retrying the request could save it twice. `model.Create` and the other model writes return `nil`, inside or outside `db.Transaction`, and Laravel reports the sync error to your application's error reporter. For automatic retries during brief outages, enable [queued syncs](#queueing-syncs). Once the service recovers, call `search.Sync` or run [`search:import`](#importing-and-flushing) to send missed rows. Because you call `search.Sync` directly, it returns sync errors to the caller.
+同期中に検索エンジンが失敗した場合（たとえば検索サービスに到達できない場合）、行はすでに保存されており、リクエストを再試行すると二重に保存される可能性があるため、データベースの書き込みはそれでも成功します。`model.Create`などのモデル書き込みは`db.Transaction`の内側でも外側でも`nil`を返し、Laravelは同期エラーをアプリケーションのエラーリポータに報告します。短い障害中の自動リトライには、[キューによる同期](#queueing-syncs)を有効にします。サービスが復旧したら、`search.Sync`を呼び出すか[`search:import`](#importing-and-flushing)を実行して、逃した行を送ります。`search.Sync`を直接呼び出すので、同期エラーは呼び出し元に返されます。
 
-The `database` engine queries your tables directly and has no separate index to sync, except for the embeddings of a model that defines [`SearchEmbeddingDimensions`](#embedding-your-models).
+`database`エンジンはテーブルを直接クエリし、[`SearchEmbeddingDimensions`](#embedding-your-models)を定義するモデルの埋め込みを除いて、同期する別のインデックスを持ちません。
 
 <a name="queueing-syncs"></a>
-### Queueing syncs
+### 同期のキューイング
 
-By default, Laravel syncs the index during the request that writes the model. In production, set `SEARCH_QUEUE=true` so syncs run on your [queue](queues.md) and a slow search service never delays web requests:
+既定では、Laravelはモデルを書き込むリクエストの間にインデックスを同期します。本番環境では、`SEARCH_QUEUE=true`を設定して同期を[キュー](queues.md)上で実行し、遅い検索サービスがWebリクエストを遅延させないようにします。
 
 ```ini
 SEARCH_QUEUE=true
 ```
 
-A queued sync carries the model's key and re-reads the row when a worker runs it, so the index receives the latest saved version. When an editor autosaves a post several times in a few seconds, Laravel [debounces](queues.md#debounced-jobs) single-row syncs for 5 seconds (up to 1 minute maximum) before running. If the search service is temporarily unavailable, queued syncs retry up to 10 times with a 1, 5, and 30 second backoff before moving to the failed jobs table with an error naming the model and keys (`search: syncing models.Post 42: ...`).
+キューに入った同期はモデルのキーを運び、ワーカがそれを実行するときに行を再読み込みするので、インデックスは最新の保存バージョンを受け取ります。編集者が数秒の間に投稿を何度も自動保存すると、Laravelは単一行の同期を実行前に5秒間（最大1分）[デバウンス](queues.md#debounced-jobs)します。検索サービスが一時的に利用できない場合、キューに入った同期は1秒、5秒、30秒のバックオフで最大10回リトライした後、モデルとキーを名指しするエラー（`search: syncing models.Post 42: ...`）とともに失敗したジョブテーブルに移動します。
 
-Each single-row sync also acquires a lock on that row in your default [cache](cache.md) store so an older, slower sync can't overwrite a newer one. If a queued sync finds the row locked, it releases back onto the queue and tries again a second later, which counts as one of its 10 tries. Because both debouncing and row locks live in your cache, use a shared cache store like `database` or `redis` in production.
+各単一行の同期はまた、古い遅い同期が新しい同期を上書きできないよう、既定の[キャッシュ](cache.md)ストアでその行のロックを取得します。キューに入った同期が行のロックを見つけると、キューにリリースし戻し、1秒後に再試行します。これは10回の試行のうちの1回に数えられます。デバウンスと行ロックの両方がキャッシュに存在するので、本番環境では`database`や`redis`のような共有キャッシュストアを使用してください。
 
-To adjust the debounce windows, set `cfg.Search.DebounceFor` and `cfg.Search.MaxWait` in a [`Configure` callback](configuration.md#changing-laravels-configuration) on `laravel.Options` in `bootstrap/app.go`:
+デバウンスのウィンドウを調整するには、`bootstrap/app.go`の`laravel.Options`で[`Configure`コールバック](configuration.md#changing-laravels-configuration)に`cfg.Search.DebounceFor`と`cfg.Search.MaxWait`を設定します。
 
 ```go
 // bootstrap/app.go
@@ -739,9 +739,9 @@ return laravel.Options{
 ```
 
 <a name="writes-that-skip-model-events"></a>
-### Writes that skip model events
+### モデルイベントをスキップする書き込み
 
-Bulk query operations such as `db.Table("posts").Update` or `Insert` don't dispatch [model events](models.md#events), so Laravel doesn't sync them automatically. After running a bulk write, pass a model, a slice of models, or a model query to `search.Sync`:
+`db.Table("posts").Update`や`Insert`のような一括クエリ操作は[モデルイベント](models.md#events)をディスパッチしないので、Laravelはそれらを自動的に同期しません。一括書き込みを実行した後は、モデル、モデルのスライス、またはモデルクエリを`search.Sync`に渡します。
 
 ```go
 _, err := db.Table("posts").
@@ -754,9 +754,9 @@ if err != nil {
 err = search.Sync(r, model.Query[models.Post]().WhereEq("user_id", user.ID))
 ```
 
-`search.Sync` extracts the primary keys from the model, slice, or query you pass, re-queries the database through [`SearchIndexed`](#choosing-which-rows-are-searchable) in chunks of 500, upserts the rows that still match, and removes any keys that no longer exist or no longer match `SearchIndexed`. When `SEARCH_QUEUE=true`, it dispatches one queued job per 500 rows without debouncing.
+`search.Sync`は渡されたモデル、スライス、またはクエリから主キーを抽出し、[`SearchIndexed`](#choosing-which-rows-are-searchable)を通じて500件ずつのチャンクでデータベースを再クエリし、まだ一致する行をアップサートし、存在しなくなったか`SearchIndexed`にもう一致しないキーを削除します。`SEARCH_QUEUE=true`の場合、デバウンスなしで500行ごとに1つのジョブをキューにディスパッチします。
 
-A query finds only rows that still exist, so after a bulk delete, a query passed to `search.Sync` can't find the deleted posts to remove them. Read their keys before deleting them, then pass `search.Sync` posts that hold only those keys. Each sync reads its rows again when it runs, and removes the keys whose rows are gone:
+クエリはまだ存在する行だけを見つけるので、一括削除の後に`search.Sync`に渡されたクエリは、削除された投稿を見つけて削除できません。削除する前にそれらのキーを読み、次にそれらのキーだけを持つ投稿を`search.Sync`に渡します。各同期は実行時にその行を再び読み込み、行がなくなったキーを削除します。
 
 ```go
 posts := model.Query[models.Post]().WhereEq("user_id", user.ID)
@@ -779,9 +779,9 @@ err = search.Sync(r, deleted)
 ```
 
 <a name="pausing-syncing"></a>
-### Pausing syncing
+### 同期の一時停止
 
-When you need to write many rows without syncing each one individually (for example, inside a seeder that imports the whole table afterward), pass a context wrapped with `search.Muted`:
+各行を個別に同期せずに多くの行を書き込む必要がある場合（たとえば、後でテーブル全体をインポートするシーダの内部）、`search.Muted`でラップしたコンテキストを渡します。
 
 ```go
 muted := search.Muted(ctx)
@@ -793,30 +793,30 @@ for _, post := range posts {
 }
 ```
 
-Because `search.Muted` returns a derived context without modifying `ctx`, any later writes using `ctx` continue to sync normally. Other model event listeners continue to receive the writes' events, and calling `search.Sync` explicitly still syncs a muted context's rows. To skip every event listener including syncing, use `event.Muted`.
+`search.Muted`は`ctx`を変更せずに派生コンテキストを返すので、`ctx`を使うその後の書き込みは通常どおり同期し続けます。他のモデルイベントリスナは書き込みのイベントを引き続き受け取り、`search.Sync`を明示的に呼び出すとミュートされたコンテキストの行も同期します。同期を含むすべてのイベントリスナをスキップするには、`event.Muted`を使用します。
 
 <a name="importing-and-flushing"></a>
-### Importing and flushing
+### インポートとフラッシュ
 
-When you make an existing model searchable or change its tags, run `search:import` with the model's name (`Post` or `models.Post`) to upsert every row returned by `SearchIndexed` in chunks of 500, updating existing documents in place. When `SEARCH_QUEUE=true`, Laravel queues one job per 500 rows instead. Pass `--fresh` to clear the index first (for example, to remove stale documents that no longer match `SearchIndexed`):
+既存のモデルを検索可能にしたり、そのタグを変更したりする場合、モデル名（`Post`または`models.Post`）を指定して`search:import`を実行し、`SearchIndexed`が返すすべての行を500件ずつのチャンクでアップサートして、既存のドキュメントをその場で更新します。`SEARCH_QUEUE=true`の場合は、代わりに500行ごとに1つのジョブをキューに入れます。最初にインデックスをクリアするには（たとえば、`SearchIndexed`にもう一致しない古いドキュメントを削除するため）、`--fresh`を渡します。
 
 ```shell
 laravel search:import Post
 laravel search:import Post --fresh
 ```
 
-To remove every document from a model's index without re-importing, run `search:flush`:
+再インポートせずにモデルのインデックスからすべてのドキュメントを削除するには、`search:flush`を実行します。
 
 ```shell
 laravel search:flush Post
 ```
 
-For a model that defines [`SearchEmbeddingDimensions`](#embedding-your-models), `search:import` also regenerates embeddings for every row (including on the `database` engine, where it populates the `embedding` column). Run it after switching embedding models or changing the text a model embeds. Because Laravel calls your embedding provider in batches of 100 rows, importing a large table may take a while.
+[`SearchEmbeddingDimensions`](#embedding-your-models)を定義するモデルの場合、`search:import`はすべての行の埋め込みも再生成します（`database`エンジンでも同様で、そこでは`embedding`カラムを設定します）。埋め込みモデルを切り替えたり、モデルが埋め込むテキストを変更した後に実行します。Laravelは埋め込みプロバイダを100行ずつのバッチで呼び出すので、大きなテーブルのインポートには時間がかかることがあります。
 
 <a name="custom-engines"></a>
-## Custom engines
+## カスタムエンジン
 
-If you want to use a search service that Laravel doesn't ship with, such as Algolia, implement `search.Engine`. An engine stores documents and answers searches with matching keys. Laravel converts each query into a `search.Request`, validates filters and sorts against your tags, and loads the models for the keys the engine returns, so an engine never sees a model or a database query:
+Laravelに同梱されていない検索サービス（Algoliaなど）を使いたい場合は、`search.Engine`を実装します。エンジンはドキュメントを保存し、一致するキーで検索に応答します。Laravelは各クエリを`search.Request`に変換し、フィルタと並び替えをタグに対して検証し、エンジンが返すキーのモデルを読み込むので、エンジンがモデルやデータベースクエリを見ることはありません。
 
 ```go
 type Engine interface {
@@ -837,7 +837,7 @@ type Engine interface {
 }
 ```
 
-The `search.Index` describes the model's tagged fields so your engine can derive its settings from them. `SyncIndex` creates the index when it's missing and sends those settings, and `search:index` calls it for each searchable model. Register your engine by name in the `Register` option of `bootstrap/app.go`, then select it with `SEARCH_ENGINE=algolia`:
+`search.Index`はモデルのタグ付きフィールドを記述するので、エンジンはそれらから設定を導けます。`SyncIndex`はインデックスが存在しないときに作成し、それらの設定を送り、`search:index`は検索可能な各モデルに対してこれを呼び出します。エンジンを`bootstrap/app.go`の`Register`オプションで名前登録し、次に`SEARCH_ENGINE=algolia`で選択します。
 
 ```go
 // bootstrap/app.go
@@ -852,12 +852,12 @@ return laravel.Options{
 }
 ```
 
-A [package](packages.md#what-a-package-can-add) registers a search engine the same way inside its `Register` method with `app.SearchEngine`. An engine registered in `bootstrap/app.go` overrides a package's engine of the same name.
+[パッケージ](packages.md#what-a-package-can-add)も、その`Register`メソッドの中で`app.SearchEngine`を使って同じように検索エンジンを登録します。`bootstrap/app.go`で登録されたエンジンは、同じ名前のパッケージのエンジンをオーバーライドします。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-We recommend running your tests on the `database` engine. It searches your test database, so a test can create posts and search for them without a search service. New applications set `SEARCH_ENGINE` to `database` in `tests/tests.go`:
+テストは`database`エンジンで実行することをお勧めします。テストデータベースを検索するので、テストは検索サービスなしで投稿を作成して検索できます。新しいアプリケーションは`tests/tests.go`で`SEARCH_ENGINE`を`database`に設定します。
 
 ```go
 // tests/tests.go
@@ -868,7 +868,7 @@ laraveltest.Env(map[string]string{
 }),
 ```
 
-In this example, a test creates two posts and searches for the published one:
+この例では、テストが2つの投稿を作成し、公開されたものを検索します。
 
 ```go
 // tests/feature/search_test.go
@@ -902,12 +902,12 @@ func TestSearchesFindOnlyPublishedPosts(t *testing.T) {
 }
 ```
 
-If most of your tests don't care about search, you may set `SEARCH_ENGINE` to `discard` in `tests/tests.go` instead. The `discard` engine keeps nothing and finds nothing, and Laravel embeds nothing on it, so creating a model that defines [`SearchEmbeddingDimensions`](#embedding-your-models) doesn't call your embedder. A test that searches then sets the `database` engine again with `laraveltest.Env(map[string]string{"SEARCH_ENGINE": "database"})`.
+ほとんどのテストが検索を気にしない場合は、代わりに`tests/tests.go`で`SEARCH_ENGINE`を`discard`に設定できます。`discard`エンジンは何も保持せず、何も見つけず、Laravelもそこでは何も埋め込まないので、[`SearchEmbeddingDimensions`](#embedding-your-models)を定義するモデルを作成しても埋め込み生成器は呼び出されません。検索するテストは、次に`laraveltest.Env(map[string]string{"SEARCH_ENGINE": "database"})`で再び`database`エンジンを設定します。
 
 <a name="testing-against-a-dedicated-engine"></a>
-#### Testing against a dedicated engine
+#### 専用エンジンに対するテスト
 
-Engine-specific behavior (like Typesense's typo tolerance) only shows up against the real service (see [engine-specific behavior](#engine-specific-behavior)). Keep those tests in a file with a build tag like `integration`, override `SEARCH_ENGINE` with `laraveltest.Env`, and set a dedicated `SEARCH_PREFIX` (`test_blog_`) so flushing or deleting the test index never touches your development indexes:
+エンジン固有の動作（Typesenseのタイプミス耐性など）は、実際のサービスに対してのみ現れます（[エンジン固有の動作](#engine-specific-behavior)を参照）。それらのテストは`integration`のようなビルドタグを付けたファイルに置き、`laraveltest.Env`で`SEARCH_ENGINE`をオーバーライドし、専用の`SEARCH_PREFIX`（`test_blog_`）を設定して、テストインデックスのフラッシュや削除が開発用インデックスに決して触れないようにします。
 
 ```go
 //go:build integration
@@ -935,7 +935,7 @@ func TestTypesenseToleratesTypos(t *testing.T) {
 	client.Command("search:flush Post").AssertSuccessful()
 	client.Command("search:index Post").AssertSuccessful()
 
-	// Defer deletion so it runs before the test context ends...
+	// 削除はテストコンテキストが終了する前に実行されるよう遅延する
 	defer client.Command("search:delete-index Post")
 
 	client.Create(factories.Post, func(p *models.Post) {
@@ -949,13 +949,13 @@ func TestTypesenseToleratesTypos(t *testing.T) {
 }
 ```
 
-Run the tests tagged `integration` with `-tags`. A plain `go test ./...` leaves out files with a build tag, so your everyday test runs don't need a search service:
+`integration`タグの付いたテストは`-tags`を付けて実行します。素の`go test ./...`はビルドタグのあるファイルを除外するので、日常のテスト実行に検索サービスは必要ありません。
 
 ```shell
 go test -tags integration ./...
 ```
 
-A semantic search calls your `SearchEmbedder` to embed the reader's terms, so put semantic searches in the integration group too.
+セマンティック検索は読者の検索語を埋め込むために`SearchEmbedder`を呼び出すので、セマンティック検索も統合テストのグループに入れてください。
 
 > [!NOTE]
-> On MySQL and MariaDB, a full-text search can't see rows written inside an uncommitted transaction, and refreshed tests never commit. To test `fulltext` search on MySQL or MariaDB, insert the rows in a seeder with [`laraveltest.SeedOnce`](testing.md#seeding-the-database), whose rows are committed.
+> MySQLとMariaDBでは、全文検索は未コミットのトランザクション内で書き込まれた行を見ることができず、リフレッシュされたテストは決してコミットされません。MySQLやMariaDBで`fulltext`検索をテストするには、[`laraveltest.SeedOnce`](testing.md#seeding-the-database)を使ってシーダで行を挿入します。この行はコミットされます。

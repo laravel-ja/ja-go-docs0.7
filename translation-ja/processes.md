@@ -1,37 +1,37 @@
-# Processes
+# プロセス
 
-- [Introduction](#introduction)
-- [Running processes](#running-processes)
-    - [Failed processes](#failed-processes)
-    - [Shell commands](#shell-commands)
-- [Process options](#process-options)
-    - [Working directory](#working-directory)
-    - [Timeouts](#timeouts)
-    - [Environment variables](#environment-variables)
-    - [Input](#input)
-- [Reading output while a process runs](#process-output)
-- [Starting processes](#starting-processes)
-    - [Reading output as it arrives](#reading-output-as-it-arrives)
-    - [Waiting for output](#waiting-for-output)
-    - [Signals and stopping](#signals-and-stopping)
-- [Concurrent processes](#concurrent-processes)
-- [Testing](#testing)
-    - [Faking results](#faking-results)
-    - [Faking failures](#faking-failures)
-    - [Preventing stray processes](#preventing-stray-processes)
-    - [Available assertions](#available-assertions)
+- [イントロダクション](#introduction)
+- [プロセスの実行](#running-processes)
+    - [失敗したプロセス](#failed-processes)
+    - [シェルコマンド](#shell-commands)
+- [プロセスのオプション](#process-options)
+    - [作業ディレクトリ](#working-directory)
+    - [タイムアウト](#timeouts)
+    - [環境変数](#environment-variables)
+    - [入力](#input)
+- [プロセスの実行中に出力を読む](#process-output)
+- [プロセスの開始](#starting-processes)
+    - [出力が届くたびに読む](#reading-output-as-it-arrives)
+    - [出力を待つ](#waiting-for-output)
+    - [シグナルと停止](#signals-and-stopping)
+- [並行プロセス](#concurrent-processes)
+- [テスト](#testing)
+    - [結果のフェイク](#faking-results)
+    - [失敗のフェイク](#faking-failures)
+    - [予期しないプロセスの防止](#preventing-stray-processes)
+    - [利用可能なアサート](#available-assertions)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Laravel's `process` package runs external programs (like `ffmpeg` to generate a video thumbnail or `git` during a deploy) and gives you their output and exit code. It stops a program that exceeds its timeout or whose request has ended, and lets you fake processes in tests so your suite never depends on binaries installed on the host machine.
+Laravelの`process`パッケージは、外部プログラム（`ffmpeg`で動画サムネイルを生成したり、デプロイ中に`git`を実行したりするなど）を実行し、その出力と終了コードを返します。タイムアウトを超えたプログラムやリクエストが終了したプログラムを停止し、テストでプロセスをフェイクできるようにするので、テストスイートはホストマシンにインストールされたバイナリに依存しません。
 
-Every process takes a context, which carries your application. A handler passes `r`, and a job, listener, or command passes the `ctx` it received. Because each process runs through your application, your tests' [fakes](#testing) can answer every one of them.
+すべてのプロセスは、アプリケーションを運ぶコンテキストを受け取ります。ハンドラは`r`を渡し、ジョブ、リスナ、コマンドは受け取った`ctx`を渡します。各プロセスはアプリケーションを通じて実行されるので、テストの[フェイク](#testing)はそのすべてに応答できます。
 
 <a name="running-processes"></a>
-## Running processes
+## プロセスの実行
 
-To run a program and wait for it to finish, call `process.Run` with the context, the program, and its arguments. No shell runs in between, so the program receives each argument exactly as you wrote it. For example, this handler shows the commit that the server is running:
+プログラムを実行して終了まで待つには、コンテキスト、プログラム、引数を渡して`process.Run`を呼びます。間にシェルが介在しないので、プログラムは書いた通りの引数を1つずつ受け取ります。例えば、このハンドラはサーバが実行しているコミットを表示します。
 
 ```go
 package deploys
@@ -51,41 +51,41 @@ func Show(r *web.Request) *web.Response {
 }
 ```
 
-`Run` returns a `*process.Result`, which describes how the process ended and what it wrote:
+`Run`はプロセスの終了方法と書き出した内容を表す`*process.Result`を返します。
 
-| Field or method | What it holds |
+| フィールドまたはメソッド | 内容 |
 | --- | --- |
-| `Command` | The command line, for example `git log -1 '--format=%h %s'` |
-| `ExitCode` | The exit code, or `-1` when the process was killed |
-| `Output` | Standard output |
-| `ErrorOutput` | Standard error |
-| `Successful()` | Whether the exit code is `0` |
-| `Failed()` | Whether the process exited with another code, or was killed |
-| `EnsureSuccessful()` | A `*process.ExitError` unless the process succeeded |
+| `Command` | コマンドライン。例えば`git log -1 '--format=%h %s'` |
+| `ExitCode` | 終了コード。プロセスが強制終了された場合は`-1` |
+| `Output` | 標準出力 |
+| `ErrorOutput` | 標準エラー出力 |
+| `Successful()` | 終了コードが`0`かどうか |
+| `Failed()` | プロセスが別のコードで終了したか、または強制終了されたか |
+| `EnsureSuccessful()` | プロセスが成功しなかった場合の`*process.ExitError` |
 
-`Output` and `ErrorOutput` are strings, and a Go string may hold binary data as well as text. For a program that writes an image, convert the output with `[]byte(res.Output)`.
+`Output`と`ErrorOutput`は文字列で、Goの文字列はテキストだけでなくバイナリデータも保持できます。画像を書き出すプログラムでは、出力を`[]byte(res.Output)`で変換します。
 
 <a name="failed-processes"></a>
-### Failed processes
+### 失敗したプロセス
 
-A non-zero exit code isn't an error by itself, because some programs use one during normal operation, such as `grep` exiting with `1` when no lines match. When a non-zero exit code should count as a failure, start with `EnsureSuccessful`, and `Run` returns a `*process.ExitError` instead of the `*process.Result`:
+0以外の終了コードはそれ自体ではエラーではありません。`grep`が一致する行がない場合に`1`で終了するなど、一部のプログラムは通常の操作で0以外のコードを使います。0以外の終了コードを失敗とみなす必要がある場合は、`EnsureSuccessful`から始めると、`Run`は`*process.Result`の代わりに`*process.ExitError`を返します。
 
 ```go
 _, err := process.EnsureSuccessful().Run(ctx, "git", "pull")
 ```
 
-You may also call `res.EnsureSuccessful()` on a result you already have. The error's message names the command and its exit code, followed by the end of the command's output, so your logs show why the process failed. Returning the error from a handler with `web.Fail` gives the user a `500` response.
+すでに持っている結果に対して`res.EnsureSuccessful()`を呼ぶこともできます。エラーのメッセージにはコマンドとその終了コード、続いてコマンド出力の末尾が示されるので、ログでプロセスが失敗した理由を確認できます。ハンドラから`web.Fail`でこのエラーを返すと、ユーザーには`500`レスポンスが返されます。
 
-`Run` returns these errors:
+`Run`は次のエラーを返します。
 
-| Error | When |
+| エラー | 発生条件 |
 | --- | --- |
-| `*process.StartError` | The program couldn't start (for example, when it isn't installed). `errors.Is(err, exec.ErrNotFound)` reports a missing program |
-| `*process.ExitError` | The process failed, with `EnsureSuccessful`. Its `Result` field holds the `*process.Result` |
-| `*process.TimeoutError` | The process ran past its [timeout](#timeouts) and was killed |
-| An error that wraps the context's error | The context ended first (for example, when the client disconnected), and the process was killed. `errors.Is(err, context.Canceled)` reports it |
+| `*process.StartError` | プログラムを起動できなかった場合（例えば、インストールされていないとき）。インストールされていないプログラムは`errors.Is(err, exec.ErrNotFound)`で報告されます |
+| `*process.ExitError` | `EnsureSuccessful`を付けた場合にプロセスが失敗したとき。`Result`フィールドが`*process.Result`を保持します |
+| `*process.TimeoutError` | プロセスが[タイムアウト](#timeouts)を超えて実行され、強制終了されたとき |
+| コンテキストのエラーをラップするエラー | コンテキストが先に終了した（例えばクライアントが切断した）ためプロセスが強制終了されたとき。`errors.Is(err, context.Canceled)`で報告されます |
 
-To handle particular failures, like a missing program or an image the program can't read, match the error with `errors.Is` and `errors.As`:
+プログラムが見つからない、画像をプログラムが読み取れないなどの特定の失敗を処理するには、`errors.Is`と`errors.As`でエラーを照合します。
 
 ```go
 res, err := process.EnsureSuccessful().Run(r, "convert", path, "thumbnail.png")
@@ -102,21 +102,21 @@ case err != nil:
 ```
 
 <a name="shell-commands"></a>
-### Shell commands
+### シェルコマンド
 
-Sometimes you need features that only a shell has, such as pipes, redirects, or globs. `Shell` runs a command line with the system's shell, which is `sh -c` on Unix and `cmd /C` on Windows:
+パイプ、リダイレクト、グロブなど、シェルにしかない機能が必要なときがあります。`Shell`はシステムのシェルでコマンドラインを実行します。Unixでは`sh -c`、Windowsでは`cmd /C`です。
 
 ```go
 res, err := process.Shell(r, "cat storage/logs/*.log | grep -c ERROR")
 ```
 
 > [!WARNING]
-> Never build a shell command from user input. `Shell(ctx, "convert "+name+" thumbnail.png")` lets a crafted file name run commands of its own. Pass user input to `Run` as an argument instead, where it stays one argument whatever it contains.
+> ユーザー入力を組み込んでシェルコマンドを組み立てないでください。`Shell(ctx, "convert "+name+" thumbnail.png")`は、細工されたファイル名に独自のコマンドを実行させます。ユーザー入力は代わりに引数として`Run`に渡せば、内容が何であっても1つの引数のままです。
 
 <a name="process-options"></a>
-## Process options
+## プロセスのオプション
 
-To change how a process runs (its working directory, time limit, environment variables, or standard input), chain options before you call `Run`. Each option returns a new runner and leaves the runner you called it on unchanged, so you may keep a runner as a template and run it again. For example, this importer runs the same script for users and then for posts:
+プロセスの実行方法（作業ディレクトリ、時間制限、環境変数、標準入力）を変えるには、`Run`を呼ぶ前にオプションをチェーンします。各オプションは新しいランナを返し、呼び出した元のランナは変えないので、ランナをテンプレートとして保持して再実行できます。例えば、このインポータは同じスクリプトをユーザー用に実行し、次に投稿用に実行します。
 
 ```go
 importer := process.Dir("scripts").
@@ -128,9 +128,9 @@ posts, err := importer.Run(ctx, "bash", "import.sh", "posts")
 ```
 
 <a name="working-directory"></a>
-### Working directory
+### 作業ディレクトリ
 
-Processes start in your application's [base path](configuration.md#the-base-path). To run a process somewhere else, like a `frontend` directory that holds your build scripts, pass the directory to `Dir`. `Dir` resolves a relative path against the base path, and you may also give an absolute path:
+プロセスはアプリケーションの[ベースパス](configuration.md#the-base-path)で開始します。ビルドスクリプトを置く`frontend`ディレクトリなど、別の場所でプロセスを実行するには、そのディレクトリを`Dir`に渡します。`Dir`は相対パスをベースパスに対して解決し、絶対パスを渡すこともできます。
 
 ```go
 res, err := process.Dir("frontend").Run(ctx, "npm", "run", "build")
@@ -139,9 +139,9 @@ res, err = process.Dir("/tmp/builds").Run(ctx, "git", "status")
 ```
 
 <a name="timeouts"></a>
-### Timeouts
+### タイムアウト
 
-Laravel kills a process that runs longer than 60 seconds, and `Run` returns a `*process.TimeoutError`. You may change the limit with `Timeout`, or remove it with `Timeout(0)`. You may also set `IdleTimeout`, which kills a process that goes too long without writing any output. An idle timeout catches a script that's stuck waiting on a network call, even when you allow the script to run for a long time:
+Laravelは60秒以上実行されるプロセスを終了し、`Run`は`*process.TimeoutError`を返します。制限は`Timeout`で変更でき、`Timeout(0)`で解除できます。`IdleTimeout`も設定でき、これは出力を何も書かずに長時間経過したプロセスを終了します。アイドルタイムアウトは、スクリプトの実行を長時間許可していても、ネットワーク呼び出しを待って止まったスクリプトを捕捉します。
 
 ```go
 res, err := process.Timeout(10*time.Minute).
@@ -149,12 +149,12 @@ res, err := process.Timeout(10*time.Minute).
 	Run(ctx, "bash", "import.sh")
 ```
 
-The error's `Result` holds what the process wrote before Laravel killed it, and the error's `Idle` field is `true` when the process hit the idle timeout.
+エラーの`Result`はLaravelが強制終了する前にプロセスが書き出した内容を保持し、プロセスがアイドルタイムアウトに達したときはエラーの`Idle`フィールドが`true`です。
 
 <a name="environment-variables"></a>
-### Environment variables
+### 環境変数
 
-Processes inherit your application's environment, including the values from your `.env` file. A script may need a variable of its own, like the directory to import from. `Env` sets a variable, replacing an inherited variable with the same name, and `UnsetEnv` removes an inherited variable:
+プロセスは`.env`ファイルの値など、アプリケーションの環境を継承します。スクリプトは、インポート元のディレクトリなど、独自の変数を必要とする場合があります。`Env`は変数を設定し（同じ名前の継承変数を置き換えます）、`UnsetEnv`は継承した変数を削除します。
 
 ```go
 res, err := process.Env("IMPORT_PATH", "storage/imports").
@@ -163,7 +163,7 @@ res, err := process.Env("IMPORT_PATH", "storage/imports").
 	Run(ctx, "bash", "import.sh")
 ```
 
-When you run a program you don't fully trust, keep secrets like `APP_KEY` away from the program. `WithoutInheritingEnv` gives the process only the variables you set. Most programs need a `PATH` to find the programs they call, so set `PATH` too:
+完全に信頼できないプログラムを実行するときは、`APP_KEY`などのシークレットをそのプログラムに渡さないようにします。`WithoutInheritingEnv`は設定した変数だけをプロセスに与えます。ほとんどのプログラムは呼び出すプログラムを見つけるために`PATH`を必要とするので、`PATH`も設定します。
 
 ```go
 res, err := process.WithoutInheritingEnv().
@@ -173,18 +173,18 @@ res, err := process.WithoutInheritingEnv().
 ```
 
 <a name="input"></a>
-### Input
+### 入力
 
-Some programs read their input from standard input, like `wc` counting lines. `Input` writes your text to the process's standard input, then closes it. Without `Input`, standard input is empty, so a program that reads it gets no input rather than waiting for some:
+一部のプログラムは標準入力から入力を読み取ります（`wc`が行数を数えるなど）。`Input`はテキストをプロセスの標準入力に書き込み、その後閉じます。`Input`がなければ標準入力は空なので、標準入力を読むプログラムは入力を待たずに何も受け取りません。
 
 ```go
 res, err := process.Input("Taylor\nAbigail\n").Run(r, "wc", "-l")
 ```
 
 <a name="process-output"></a>
-## Reading output while a process runs
+## プロセスの実行中に出力を読む
 
-A long build or import may take minutes, and you may want to show its progress as it goes, for example in a [console command](console.md). Give `Stdout` and `Stderr` a writer, and the runner copies the process's output to the writer as the process writes it. For example, this command shows a build's output in the terminal:
+長時間のビルドやインポートは数分かかることがあり、進捗を随時表示したい場合があります（[コンソールコマンド](console.md)など）。`Stdout`と`Stderr`にライタを渡すと、ランナはプロセスが書き込むたびにその出力をライタにコピーします。例えば、このコマンドはビルドの出力をターミナルに表示します。
 
 ```go
 func (*Build) Run(ctx context.Context, c *console.Console) error {
@@ -198,9 +198,9 @@ func (*Build) Run(ctx context.Context, c *console.Console) error {
 }
 ```
 
-The writer may be any `io.Writer`, like a file. A write that fails doesn't stop the process, and `Run` returns the write's error once the process finishes.
+ライタにはファイルなどの任意の`io.Writer`を使用できます。書き込みが失敗してもプロセスは停止せず、`Run`はプロセスの終了後にその書き込みのエラーを返します。
 
-When a process writes more output than you want to keep in memory, such as a database dump that you write to a file, `Quietly` leaves the output out of the `*process.Result`. The writers still receive all of the output:
+ファイルに書き込むデータベースダンプなど、メモリに保持したい以上にプロセスが出力を書く場合、`Quietly`は出力を`*process.Result`に残しません。ライタは依然としてすべての出力を受け取ります。
 
 ```go
 dump, err := os.Create(config.From(ctx).App.StoragePath("backups", "database.sql"))
@@ -217,9 +217,9 @@ _, err = process.Stdout(dump).
 ```
 
 <a name="starting-processes"></a>
-## Starting processes
+## プロセスの開始
 
-`Run` waits for the process to finish. When your code has other work to do in the meantime, `Start` starts the process and returns a `*process.Running` right away. When you need the process's `*process.Result`, call `Wait`:
+`Run`はプロセスの終了を待ちます。その間にコードが他の作業をする場合は、`Start`がプロセスを開始して直ちに`*process.Running`を返します。プロセスの`*process.Result`が必要になったら、`Wait`を呼びます。
 
 ```go
 importing, err := process.Timeout(0).Start(ctx, "bash", "import.sh")
@@ -227,17 +227,17 @@ if err != nil {
 	return err
 }
 
-// Do other work while the import runs...
+// インポートの実行中に他の作業を行う
 
 res, err := importing.Wait()
 ```
 
-The process stops when the context you give `Start` ends, so a process that a handler starts stops when the request ends. `PID` returns the operating system's process ID. `Done` returns a channel that Laravel closes once the process has finished, so you may wait for the process in a `select`. To start a [shell command](#shell-commands) instead, use `StartShell`.
+プロセスは`Start`に渡したコンテキストが終了すると停止するので、ハンドラが開始したプロセスはリクエストが終了すると停止します。`PID`はオペレーティングシステムのプロセスIDを返します。`Done`はLaravelがプロセスの終了後に閉じるチャネルを返すので、`select`でプロセスを待つことができます。代わりに[シェルコマンド](#shell-commands)を開始するには、`StartShell`を使います。
 
 <a name="reading-output-as-it-arrives"></a>
-### Reading output as it arrives
+### 出力が届くたびに読む
 
-Sometimes you want to act on each piece of a started process's output while your code keeps control, for example to record an import's progress in your database as each line arrives. `Chunks` returns an iterator over the output, which you range over. The loop ends when the process closes its output, or when the context you give `Chunks` ends:
+開始したプロセスの出力を1つずつ処理しながら、コードの制御を維持したい場合があります（各行が届くたびにインポートの進捗をデータベースに記録するなど）。`Chunks`は出力に対するイテレータを返し、それをrangeで回します。ループはプロセスが出力を閉じたとき、または`Chunks`に渡したコンテキストが終了したときに終わります。
 
 ```go
 importing, err := process.Timeout(0).Start(ctx, "bash", "import.sh")
@@ -246,18 +246,18 @@ if err != nil {
 }
 
 for chunk := range importing.Chunks(ctx) {
-	// Record the progress in chunk...
+	// chunkに進捗を記録する
 }
 
 res, err := importing.Wait()
 ```
 
-`Chunks` yields what the process wrote to standard output and standard error since it started, and a second loop picks up where the first one stopped. A chunk is whatever the process wrote at once, and may hold part of a line or several lines, so split the text on line breaks yourself when you need whole lines.
+`Chunks`はプロセスが開始以来標準出力と標準エラー出力に書き込んだ内容を返し、2番目のループは最初のループが止まった位置から続きを取得します。チャンクはプロセスが一度に書いた内容であり、1行の一部や複数行を含む場合があるので、完全な行が必要なときはテキストを自分で改行で分割します。
 
 <a name="waiting-for-output"></a>
-### Waiting for output
+### 出力を待つ
 
-Some programs keep running once they're ready (like a server), and you need to know when the server is ready before you use it. `WaitUntil` passes each chunk of output to your function until the function returns `true`, for example when the server prints its listening address. `WaitUntil` returns `true` when a chunk matches, and `false` when the context ends first or the program exits before it's ready:
+一部のプログラム（サーバなど）は準備ができても実行を続け、使い始める前にサーバが準備完了したことを知る必要があります。`WaitUntil`は出力の各チャンクを、関数が`true`を返すまでその関数に渡します（例えばサーバがリッスンアドレスを出力したときなど）。`WaitUntil`はチャンクが一致すると`true`を返し、コンテキストが先に終了した場合や、準備完了前にプログラムが終了した場合は`false`を返します。
 
 ```go
 server, err := process.Timeout(0).Start(ctx, "node", "bootstrap/ssr/app.js")
@@ -279,29 +279,29 @@ if !server.WaitUntil(ready, listening) {
 }
 ```
 
-`WaitUntil` reads the same chunks as [`Chunks`](#reading-output-as-it-arrives), from the moment the process started, so a server that says it's listening before you call `WaitUntil` still matches. Keep the text you match short, since longer text may be split across two chunks.
+`WaitUntil`は[`Chunks`](#reading-output-as-it-arrives)と同じチャンクをプロセスの開始時点から読み取るので、`WaitUntil`を呼ぶ前にサーバがリッスンしていると出力した場合も一致します。長いテキストは2つのチャンクに分割される可能性があるため、一致させるテキストは短く保ちます。
 
 <a name="signals-and-stopping"></a>
-### Signals and stopping
+### シグナルと停止
 
-When you're done with a process that keeps running, like the server above, stop it with `Stop` and a grace period. On Unix, `Stop` sends the process `SIGTERM` so it can clean up, and kills the process if it's still running when the grace period ends. On Windows, `Stop` kills the process at once. Like `Wait`, `Stop` returns the process's `*process.Result`:
+上記のサーバのように実行し続けるプロセスが不要になったら、`Stop`と猶予期間で停止します。Unixでは、`Stop`はプロセスに`SIGTERM`を送ってクリーンアップさせ、猶予期間が終わっても実行中ならプロセスを強制終了します。Windowsでは、`Stop`はプロセスを即座に強制終了します。`Wait`と同様に、`Stop`はプロセスの`*process.Result`を返します。
 
 ```go
 res, err := server.Stop(10 * time.Second)
 ```
 
-Some programs react to other signals, such as a server that reloads its configuration on `SIGUSR2`. On Unix, `Signal` sends any signal to the process:
+一部のプログラムは他のシグナルに反応します（`SIGUSR2`で設定を再読み込みするサーバなど）。Unixでは、`Signal`が任意のシグナルをプロセスに送ります。
 
 ```go
 err := server.Signal(syscall.SIGUSR2)
 ```
 
-On Unix, signals, `Stop`, timeouts, and the end of the context also reach the child programs that the process started, including those spawned by a shell command.
+Unixでは、シグナル、`Stop`、タイムアウト、コンテキストの終了は、シェルコマンドから起動されたものも含め、プロセスが起動した子プログラムにも届きます。
 
 <a name="concurrent-processes"></a>
-## Concurrent processes
+## 並行プロセス
 
-Sometimes you have several processes that don't depend on each other, like two import scripts. Running them one after another takes as long as both together. Instead, pass a function for each process to [`task.Run`](tasks.md#running-work-concurrently), which runs the functions at once and returns when they've all returned. Each function runs its process with the `ctx` it receives:
+互いに依存しない複数のプロセス（2つのインポートスクリプトなど）がある場合があります。順番に実行すると両方の合計時間がかかります。代わりに、各プロセスの関数を[`task.Run`](tasks.md#running-work-concurrently)に渡します。これは関数を同時に実行し、すべてが返ったときに返ります。各関数は受け取った`ctx`でプロセスを実行します。
 
 ```go
 var users, posts *process.Result
@@ -320,12 +320,12 @@ if err != nil {
 }
 ```
 
-When one process fails, `task.Run` ends the other function's context, so Laravel kills the other process rather than letting it run for nothing. `task.Run` then returns the failed process's error.
+1つのプロセスが失敗すると、`task.Run`は他の関数のコンテキストを終了するので、Laravelは無駄に実行させ続けるのではなく他のプロセスを強制終了します。その後`task.Run`は失敗したプロセスのエラーを返します。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-A test shouldn't depend on `ffmpeg` being installed or change your Git checkout. `processtest.New` installs a fake in your test's application, which records the application's processes instead of running them. By default, every process gets an empty, successful result:
+テストは`ffmpeg`がインストールされていることに依存したり、Gitチェックアウトを変更したりすべきではありません。`processtest.New`はテストのアプリケーションにフェイクをインストールし、実際に実行する代わりにアプリケーションのプロセスを記録します。デフォルトでは、すべてのプロセスは空の成功結果を受け取ります。
 
 ```go
 package feature_test
@@ -348,21 +348,21 @@ func TestImportingRunsTheScript(t *testing.T) {
 }
 ```
 
-Each test's application gets its own fake, so tests that run in parallel never share one. The fake also answers processes that your test runs with `client.Context()`, for example when it calls a job's `Handle` directly.
+各テストのアプリケーションは独自のフェイクを持つので、並行して実行されるテストが同じフェイクを共有することはありません。フェイクは、テストが`client.Context()`で実行するプロセスにも応答します。例えばジョブの`Handle`を直接呼ぶ場合です。
 
 > [!NOTE]
-> The [scheduler](scheduling.md) runs its `Exec` and `Shell` tasks without the `process` package, so a process fake doesn't cover them.
+> [スケジューラ](scheduling.md)はその`Exec`と`Shell`タスクを`process`パッケージなしで実行するので、プロセスのフェイクはそれらをカバーしません。
 
 <a name="faking-results"></a>
-### Faking results
+### 結果のフェイク
 
-To fake the commands that match a pattern, pass the pattern to `Respond`, where `*` matches anything. A pattern matches the whole command line (for example, `git status` for `Run(ctx, "git", "status")`), and the first pattern that matches answers the command. Each pattern takes one of three answers:
+パターンに一致するコマンドをフェイクするには、パターンを`Respond`に渡します。ここで`*`は任意の文字列に一致します。パターンはコマンドライン全体に一致し（例えば`Run(ctx, "git", "status")`に対して`git status`）、最初に一致したパターンがそのコマンドに応答します。各パターンは3つの応答のうち1つを受け取ります。
 
-- A `processtest.Result` gives the command that output and exit code.
-- `processtest.NewSequence` gives a different result each time the command runs, in turn.
-- `processtest.AnswerFunc` calls your function with the command, and the function returns the answer.
+- `processtest.Result`はコマンドにその出力と終了コードを与えます。
+- `processtest.NewSequence`はコマンドが実行されるたびに異なる結果を順番に与えます。
+- `processtest.AnswerFunc`はコマンドで関数を呼び、関数が応答を返します。
 
-This fake uses all three:
+このフェイクは3つすべてを使っています。
 
 ```go
 processes := processtest.New(client).
@@ -383,12 +383,12 @@ processes := processtest.New(client).
 	}))
 ```
 
-A faked failure behaves like a real one, so `EnsureSuccessful` returns a `*process.ExitError` for the `bash import.sh` result above. Once a sequence runs out, the next run fails with `process.ErrNotFaked`, unless you give the sequence a final answer with `WhenEmpty`. When your code reads output with the `Stdout` and `Stderr` writers, `Chunks`, or `WaitUntil`, Laravel delivers faked output one line at a time.
+フェイクされた失敗は実際の失敗と同じように動作するので、上記の`bash import.sh`の結果に対して`EnsureSuccessful`は`*process.ExitError`を返します。シーケンスを使い切ると、`WhenEmpty`で最後の応答を指定しない限り、次の実行は`process.ErrNotFaked`で失敗します。コードが`Stdout`と`Stderr`ライタ、`Chunks`、または`WaitUntil`で出力を読む場合、Laravelはフェイクされた出力を1行ずつ届けます。
 
 <a name="faking-failures"></a>
-### Faking failures
+### 失敗のフェイク
 
-Your code should also handle a process that never finishes or never starts. `processtest.TimedOut` makes the run fail with a `*process.TimeoutError`, whose `Result` holds the output you give `TimedOut`. `processtest.FailedToStart` makes the run fail with a `*process.StartError` that wraps the error you give it, such as `exec.ErrNotFound` for a program that isn't installed:
+コードは、終わらないプロセスや起動しないプロセスにも対応すべきです。`processtest.TimedOut`は実行を`*process.TimeoutError`で失敗させ、その`Result`は`TimedOut`に渡した出力を保持します。`processtest.FailedToStart`は実行を、渡したエラー（インストールされていないプログラムの`exec.ErrNotFound`など）をラップする`*process.StartError`で失敗させます。
 
 ```go
 processes := processtest.New(client).
@@ -400,12 +400,12 @@ processes := processtest.New(client).
 	))
 ```
 
-Putting a failure before a success in a sequence, as the `rsync` pattern does, lets you test code that retries.
+`rsync`パターンのように、シーケンスで成功の前に失敗を置くと、リトライするコードをテストできます。
 
 <a name="preventing-stray-processes"></a>
-### Preventing stray processes
+### 予期しないプロセスの防止
 
-A process that no pattern matches gets an empty, successful result. To make sure your test fakes every process it expects, call `PreventStrayProcesses`. A process that no pattern matches then fails with `process.ErrNotFaked`, and the error names the command:
+どのパターンにも一致しないプロセスは、空の成功結果を受け取ります。テストが想定するすべてのプロセスをフェイクすることを保証するには、`PreventStrayProcesses`を呼びます。どのパターンにも一致しないプロセスは`process.ErrNotFaked`で失敗し、そのエラーはコマンド名を示します。
 
 ```go
 processes := processtest.New(client).
@@ -414,9 +414,9 @@ processes := processtest.New(client).
 ```
 
 <a name="available-assertions"></a>
-### Available assertions
+### 利用可能なアサート
 
-Once your test has run your code, check which processes it ran. These assertions match exact command lines:
+テストがコードを実行したら、実行されたプロセスを確認します。次のアサートは正確なコマンドラインに一致します。
 
 ```go
 processes.AssertRan("git pull")
@@ -426,7 +426,7 @@ processes.AssertRanInOrder("git pull", "bash import.sh")
 processes.AssertNothingRan()
 ```
 
-To check more than the command line (like the timeout a process ran with), use `AssertRanWhere`. Its function receives each `*process.Command`, and the assertion passes when the function returns `true` for at least one command. A `*process.Command` holds the process's `Program`, `Args`, `Script` for a shell command, `Dir`, `Timeout`, `IdleTimeout`, the `Env` variables you set, and `Input`. Its `String` method returns the command line:
+タイムアウトなど、コマンドライン以外も確認するには、`AssertRanWhere`を使います。その関数は各`*process.Command`を受け取り、少なくとも1つのコマンドで関数が`true`を返すとアサートが通過します。`*process.Command`はプロセスの`Program`、`Args`、シェルコマンドの`Script`、`Dir`、`Timeout`、`IdleTimeout`、設定した`Env`変数、`Input`を保持します。その`String`メソッドはコマンドラインを返します。
 
 ```go
 processes.AssertRanWhere(func(cmd *process.Command) bool {
@@ -434,7 +434,7 @@ processes.AssertRanWhere(func(cmd *process.Command) bool {
 })
 ```
 
-A command line quotes an argument that contains spaces, like `convert 'my photo.png' thumbnail.png`. To check arguments exactly as your code passed them, compare `Program` and `Args`:
+コマンドラインは、`convert 'my photo.png' thumbnail.png`のように空白を含む引数を引用符で囲みます。コードが渡した通りの引数を正確に確認するには、`Program`と`Args`を比較します。
 
 ```go
 processes.AssertRanWhere(func(cmd *process.Command) bool {
@@ -443,4 +443,4 @@ processes.AssertRanWhere(func(cmd *process.Command) bool {
 })
 ```
 
-For other checks, `Ran()` returns every command that ran, in the order they ran.
+その他の確認には、`Ran()`が実行されたすべてのコマンドを実行順に返します。

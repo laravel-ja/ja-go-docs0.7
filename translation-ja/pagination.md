@@ -1,33 +1,33 @@
-# Database: Pagination
+# データベース：ペジネーション
 
-- [Introduction](#introduction)
-- [Basic usage](#basic-usage)
-    - [Paginating query results](#paginating-query-results)
-    - [Paginating models](#paginating-models)
-    - [Cursor pagination](#cursor-pagination)
-    - [Paginator methods](#paginator-methods)
-    - [Customizing pagination URLs](#customizing-pagination-urls)
-    - [Multiple paginators per page](#multiple-paginators-per-page)
-    - [Fetching a specific page](#fetching-a-specific-page)
-    - [Manually creating a paginator](#manually-creating-a-paginator)
-- [Displaying pagination results](#displaying-pagination-results)
-    - [Converting results to JSON](#converting-results-to-json)
-    - [Rendering links in views](#rendering-links-in-views)
-    - [Rendering links with Inertia](#rendering-links-with-inertia)
-    - [Infinite scroll](#infinite-scroll)
+- [イントロダクション](#introduction)
+- [基本的な使い方](#basic-usage)
+    - [クエリ結果のペジネーション](#paginating-query-results)
+    - [モデルのペジネーション](#paginating-models)
+    - [カーソルペジネーション](#cursor-pagination)
+    - [ペジネータのメソッド](#paginator-methods)
+    - [ペジネーションURLのカスタマイズ](#customizing-pagination-urls)
+    - [同じページでの複数ペジネータ](#multiple-paginators-per-page)
+    - [特定ページの取得](#fetching-a-specific-page)
+    - [ペジネータを手作業で作成](#manually-creating-a-paginator)
+- [ペジネーション結果の表示](#displaying-pagination-results)
+    - [結果のJSONへの変換](#converting-results-to-json)
+    - [ビューでのリンクのレンダ](#rendering-links-in-views)
+    - [Inertiaでのリンクのレンダ](#rendering-links-with-inertia)
+    - [無限スクロール](#infinite-scroll)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Returning an entire database table in a single response quickly becomes impractical as your application grows. Laravel's paginator works with the [query builder](queries.md) and [models](models.md) with no extra setup. In a handler, `r.Page` reads the current page from the request's `page` query parameter, and the query's `Paginate` method fetches only the rows for that page and builds the links to the surrounding pages. You may return a paginator from an API handler as JSON, pass it to an [Inertia](inertia.md) page, or render its links in a [view](views.md).
+アプリケーションが大きくなるにつれて、データベーステーブル全体を1回のレスポンスで返すことはすぐに非現実的になります。Laravelのペジネータは追加の設定なしで[クエリビルダ](queries.md)と[モデル](models.md)と連携します。ハンドラでは、`r.Page`がリクエストの`page`クエリパラメータから現在のページを読み取り、クエリの`Paginate`メソッドがそのページの行だけを取得して、前後のページへのリンクを組み立てます。ペジネータはAPIハンドラからJSONとして返したり、[Inertia](inertia.md)ページに渡したり、[ビュー](views.md)でそのリンクをレンダしたりできます。
 
 <a name="basic-usage"></a>
-## Basic usage
+## 基本的な使い方
 
 <a name="paginating-query-results"></a>
-### Paginating query results
+### クエリ結果のペジネーション
 
-To paginate a query, call `Paginate` with the request and the page you want, and give the type of each row in brackets. `r.Page(15)` reads the page number from the request's `page` query parameter and puts 15 rows on each page. Always order the query, so each row lands on the same page from one request to the next. For example, this handler returns 15 subscribers per page as JSON:
+クエリをペジネーションするには、リクエストと希望するページを指定して`Paginate`を呼び出し、角括弧内に行の型を指定します。`r.Page(15)`はリクエストの`page`クエリパラメータからページ番号を読み取り、各ページに15行を配置します。リクエストから次のリクエストにかけて各行が同じページに配置されるよう、必ずクエリを並び替えてください。たとえば、このハンドラは1ページあたり15件の購読者をJSONとして返します。
 
 ```go
 package subscribers
@@ -52,7 +52,7 @@ func Index(r *web.Request) *web.Response {
 }
 ```
 
-`Paginate` returns a `*pagination.Paginator[Subscriber]`. In addition to returning the paginator as JSON or passing it to a view, you may call its methods in your handler to read the current page's rows, the totals, and the navigation URLs (check out [Paginator methods](#paginator-methods) for the full list):
+`Paginate`は`*pagination.Paginator[Subscriber]`を返します。ペジネータをJSONとして返したりビューに渡したりするほか、ハンドラ内でそのメソッドを呼び出して、現在のページの行、合計、ナビゲーションURLを読み取れます（完全な一覧は[ペジネータのメソッド](#paginator-methods)を参照してください）。
 
 ```go
 for _, subscriber := range subscribers.Items() {
@@ -64,16 +64,16 @@ total := subscribers.Total()
 nextURL := subscribers.NextPageURL()
 ```
 
-Because `Paginate` reports how many pages there are, it runs a second query that counts every matching row. If your page only shows "Previous" and "Next" links, use `SimplePaginate` instead. It skips the count query on large tables and returns a `SimplePaginator`:
+`Paginate`は総ページ数を報告するため、一致するすべての行をカウントする2番目のクエリを実行します。ページに「前へ」と「次へ」のリンクだけを表示する場合は、代わりに`SimplePaginate`を使ってください。これは大きなテーブルでカウントクエリをスキップし、`SimplePaginator`を返します。
 
 ```go
 subscribers, err := db.Table("subscribers").OrderBy("id").SimplePaginate[Subscriber](r, r.Page(15))
 ```
 
 <a name="paginating-models"></a>
-### Paginating models
+### モデルのペジネーション
 
-You may also paginate a model query. Each row of a model query is already a model, so `Paginate` needs no brackets. For example, this handler lists published posts, newest first, using the `Post` model from the [models guide](models.md):
+モデルクエリをペジネーションすることもできます。モデルクエリの各行はすでにモデルなので、`Paginate`に角括弧は不要です。たとえば、このハンドラは[モデルガイド](models.md)の`Post`モデルを使って、公開済みの投稿を新しい順に一覧表示します。
 
 ```go
 package posts
@@ -98,7 +98,7 @@ func Index(r *web.Request) *web.Response {
 }
 ```
 
-Paginated model queries eager-load any relationships passed to [`With`](model-relationships.md#eager-loading), as `Get` does. If you want to transform each model before returning the paginator, such as into a smaller response struct, call `Map`. It returns a new paginator with each item replaced by what your function returns, and keeps the page numbers and links:
+ペジネーションされたモデルクエリは、`Get`と同様に、[`With`](model-relationships.md#eager-loading)に渡されたリレーションをイーガーロードします。ペジネータを返す前に各モデルを変換したい場合（たとえばより小さなレスポンス構造体にする場合）は、`Map`を呼び出します。関数が返すもので各項目が置き換えられた新しいペジネータを返し、ページ番号とリンクを保持します。
 
 ```go
 type PostSummary struct {
@@ -112,11 +112,11 @@ summaries := posts.Map(func(post models.Post) PostSummary {
 ```
 
 <a name="cursor-pagination"></a>
-### Cursor pagination
+### カーソルペジネーション
 
-`Paginate` and `SimplePaginate` skip rows with an SQL `offset` clause. On deep pages, the database still has to read and discard every skipped row, and if new records are inserted while a user is paging through results, rows shift down and may appear twice across adjacent pages.
+`Paginate`と`SimplePaginate`はSQLの`offset`句で行をスキップします。深いページでは、データベースはスキップされたすべての行を読み取って破棄しなければならず、ユーザーが結果をページ送りしている間に新しいレコードが挿入されると、行が下にずれて隣接するページに二重に現れることがあります。
 
-`CursorPaginate` avoids both problems by encoding the ordered column values of the page's last row into an opaque `cursor` query parameter, so the next request resumes directly after that row. In a handler, `r.Page` reads that cursor from the request. `CursorPaginate` returns a `CursorPaginator`:
+`CursorPaginate`は、そのページの最終行の並び替え対象カラムの値を不透明な`cursor`クエリパラメータにエンコードし、次のリクエストがその行の直後から再開できるようにすることで、両方の問題を回避します。ハンドラでは、`r.Page`がリクエストからそのカーソルを読み取ります。`CursorPaginate`は`CursorPaginator`を返します。
 
 ```go
 posts, err := model.Query[models.Post]().
@@ -125,13 +125,13 @@ posts, err := model.Query[models.Post]().
 	CursorPaginate(r, r.Page(15))
 ```
 
-For example, on page 500, `Paginate` asks the database to read and discard 7,485 rows:
+たとえば500ページ目では、`Paginate`はデータベースに7,485行を読み取って破棄するよう要求します。
 
 ```sql
 select * from posts order by created_at desc, id desc limit 15 offset 7485
 ```
 
-By contrast, `CursorPaginate` asks for the rows after the previous page's cursor, which an index on the ordered columns finds directly. It reads one extra row to learn whether another page exists:
+対照的に、`CursorPaginate`は前のページのカーソルの後にある行を要求し、並び替え対象カラムのインデックスがそれを直接見つけます。別のページが存在するかを判断するために余分な行を1行読み取ります。
 
 ```sql
 select * from posts
@@ -140,51 +140,51 @@ order by created_at desc, id desc
 limit 16
 ```
 
-We recommend cursor pagination for feeds, infinite scroll, and large tables. Because a cursor paginator only links to the previous and next pages, use `Paginate` when your page shows numbered page links.
+フィード、無限スクロール、大きなテーブルにはカーソルペジネーションを推奨します。カーソルペジネータは前と次のページへのリンクしか持たないため、ページに番号付きのページリンクを表示する場合は`Paginate`を使ってください。
 
-Order by a combination of columns that uniquely identifies every row, such as a timestamp followed by the ID. A query without an order pages by `id`. Ordered columns can't hold `NULL`.
+タイムスタンプの後にIDを続けるなど、すべての行を一意に識別するカラムの組み合わせで並び替えてください。並び替えのないクエリは`id`でページ送りされます。並び替え対象のカラムは`NULL`を保持できません。
 
 <a name="paginator-methods"></a>
-### Paginator methods
+### ペジネータのメソッド
 
-Every paginator (`Paginator`, `SimplePaginator`, and `CursorPaginator`) provides these methods:
+すべてのペジネータ（`Paginator`、`SimplePaginator`、`CursorPaginator`）は次のメソッドを提供します。
 
-| Method | Description |
+| メソッド | 説明 |
 | --- | --- |
-| `Items()` | Returns the items on the current page. |
-| `PerPage()` | Returns the number of items per page. |
-| `HasMorePages()` | Returns whether another page follows the current page. |
-| `PreviousPageURL()`, `NextPageURL()` | Returns the URL for the previous or next page, or `""` at either end. |
-| `Map(fn)` | Returns a new paginator with each item on the current page replaced by what `fn` returns. |
-| `WithQueryString()`, `Appends(values)`, `WithPath(path)` | Returns a new paginator with customized pagination URLs. |
+| `Items()` | 現在のページの項目を返します。 |
+| `PerPage()` | 1ページあたりの項目数を返します。 |
+| `HasMorePages()` | 現在のページの後に別のページがあるかどうかを返します。 |
+| `PreviousPageURL()`, `NextPageURL()` | 前のページまたは次のページのURLを返します。両端では`""`です。 |
+| `Map(fn)` | 現在のページの各項目が`fn`の戻り値に置き換えられた新しいペジネータを返します。 |
+| `WithQueryString()`, `Appends(values)`, `WithPath(path)` | ペジネーションURLをカスタマイズした新しいペジネータを返します。 |
 
-Offset-based paginators (`Paginator` and `SimplePaginator`) also provide:
+オフセットベースのペジネータ（`Paginator`と`SimplePaginator`）は次のメソッドも提供します。
 
-| Method | Description |
+| メソッド | 説明 |
 | --- | --- |
-| `CurrentPage()` | Returns the current page number, starting at 1. |
-| `URL(page)` | Returns the URL for a given page number. |
+| `CurrentPage()` | 1から始まる現在のページ番号を返します。 |
+| `URL(page)` | 指定したページ番号のURLを返します。 |
 
-`Paginator` (returned by `Paginate`) adds methods based on the total row count:
+`Paginator`（`Paginate`が返す）は総行数に基づくメソッドを追加します。
 
-| Method | Description |
+| メソッド | 説明 |
 | --- | --- |
-| `Total()` | Returns the total number of matching rows across all pages. |
-| `LastPage()` | Returns the page number of the final page. |
-| `Links()` | Returns the page links to render, as the JSON `links` array holds them. |
-| `OnEachSide(count)` | Returns a new paginator with `count` page links on each side of the current page in `Links`. |
+| `Total()` | 全ページにわたる一致行の総数を返します。 |
+| `LastPage()` | 最後のページのページ番号を返します。 |
+| `Links()` | JSONの`links`配列が保持する形式で、レンダするページリンクを返します。 |
+| `OnEachSide(count)` | `Links`内で現在のページの両側に`count`個のページリンクを持つ新しいペジネータを返します。 |
 
-`CursorPaginator` (returned by `CursorPaginate`) adds cursor helpers:
+`CursorPaginator`（`CursorPaginate`が返す）はカーソル用のヘルパメソッドを追加します。
 
-| Method | Description |
+| メソッド | 説明 |
 | --- | --- |
-| `PreviousCursor()`, `NextCursor()` | Returns the cursor for the previous or next page, or the zero cursor at either end. |
-| `OnFirstPage()` | Returns whether the current page is the first page. |
+| `PreviousCursor()`, `NextCursor()` | 前のページまたは次のページのカーソルを返します。両端ではゼロカーソルです。 |
+| `OnFirstPage()` | 現在のページが最初のページかどうかを返します。 |
 
 <a name="customizing-pagination-urls"></a>
-### Customizing pagination URLs
+### ペジネーションURLのカスタマイズ
 
-By default, pagination URLs start from the current request's URL and add only the `page` parameter, such as `https://example.com/users?page=2`. The request's other query parameters are left out, so navigating to page 2 drops an active search or sort order. Call `WithQueryString` to keep the entire query string:
+デフォルトでは、ペジネーションURLは現在のリクエストのURLから始まり、`page`パラメータだけを追加します。たとえば`https://example.com/users?page=2`です。リクエストの他のクエリパラメータは除外されるため、2ページ目へ移動すると有効な検索や並び替え順が失われます。クエリ文字列全体を保持するには、`WithQueryString`を呼び出します。
 
 ```go
 users, err := model.Query[models.User]().OrderBy("name").Paginate(r, r.Page(15))
@@ -195,7 +195,7 @@ if err != nil {
 return web.JSON(users.WithQueryString())
 ```
 
-`WithQueryString` keeps every parameter in the request, including ones your handler never reads. If you'd rather keep only the parameters your handler uses, pass them to `Appends` as `url.Values`, from the standard `net/url` package. `Appends` leaves out empty values, so when the request has no search, the page URLs have no `search=` parameter either. For example, this handler searches users by name and keeps the search in every page link:
+`WithQueryString`は、ハンドラが読まないものも含め、リクエスト内のすべてのパラメータを保持します。ハンドラが使うパラメータだけを保持したい場合は、標準の`net/url`パッケージの`url.Values`として`Appends`に渡します。`Appends`は空の値を省略するため、リクエストに検索がない場合、ページURLにも`search=`パラメータは付きません。たとえば、このハンドラは名前でユーザーを検索し、すべてのページリンクに検索条件を保持します。
 
 ```go
 var filters struct {
@@ -218,18 +218,18 @@ if err != nil {
 return web.JSON(users.Appends(url.Values{"search": {filters.Search}}))
 ```
 
-To build page URLs from another path, such as `https://example.com/admin/users?page=2`, call `WithPath`:
+`https://example.com/admin/users?page=2`のように別のパスからページURLを構築するには、`WithPath`を呼び出します。
 
 ```go
 return web.JSON(users.WithPath("/admin/users"))
 ```
 
-`WithQueryString`, `Appends`, and `WithPath` each return a new paginator and leave the paginator you called them on unchanged, so return or pass on the paginator they give back.
+`WithQueryString`、`Appends`、`WithPath`はそれぞれ新しいペジネータを返し、呼び出したペジネータを変更しないので、返されたペジネータを返すか引き渡してください。
 
 <a name="multiple-paginators-per-page"></a>
-### Multiple paginators per page
+### 同じページでの複数ペジネータ
 
-When rendering multiple paginated lists on the same page, such as a dashboard with users beside posts, give each list its own query parameter with `r.PageNamed`. It reads the page number, or the cursor for `CursorPaginate`, from the parameter you name, and writes the page to that parameter in page URLs. Call `WithQueryString` on both paginators so paginating one list preserves the other's position:
+同じページに複数のペジネーションされたリスト（たとえばユーザーの隣に投稿を並べたダッシュボード）をレンダする場合は、`r.PageNamed`で各リストに専用のクエリパラメータを割り当てます。指定したパラメータからページ番号、または`CursorPaginate`の場合はカーソルを読み取り、ページURL内ではページをそのパラメータに書き込みます。一方のリストをページ送りしても他方の位置が保持されるよう、両方のペジネータで`WithQueryString`を呼び出してください。
 
 ```go
 users, err := model.Query[models.User]().OrderBy("name").Paginate(r, r.PageNamed("users", 15))
@@ -249,9 +249,9 @@ return inertia.Render("Dashboard", inertia.Props{
 ```
 
 <a name="fetching-a-specific-page"></a>
-### Fetching a specific page
+### 特定ページの取得
 
-By default, `r.Page` reads the page number or cursor from the request's query string. When the page comes from somewhere else, such as a JSON request body, set the `Number` field of the `pagination.Page` that `r.Page` returns. For a cursor, parse the text with `pagination.ParseCursor` and set the `Cursor` field instead:
+デフォルトでは、`r.Page`はリクエストのクエリ文字列からページ番号またはカーソルを読み取ります。ページがJSONリクエストボディなど別の場所から来る場合は、`r.Page`が返す`pagination.Page`の`Number`フィールドを設定してください。カーソルの場合は、`pagination.ParseCursor`でテキストを解析し、代わりに`Cursor`フィールドを設定します。
 
 ```go
 type UserSearch struct {
@@ -276,7 +276,7 @@ func Search(r *web.Request) *web.Response {
 }
 ```
 
-A [console command](console.md) or a test has no request to read, so build the `pagination.Page` yourself and pass the command's context. Without a `URL`, page URLs start from `/`:
+[コンソールコマンド](console.md)やテストには読み取るリクエストがないので、`pagination.Page`を自分で構築し、コマンドのコンテキストを渡します。`URL`がない場合、ページURLは`/`から始まります。
 
 ```go
 posts, err := model.Query[models.Post]().
@@ -285,9 +285,9 @@ posts, err := model.Query[models.Post]().
 ```
 
 <a name="manually-creating-a-paginator"></a>
-### Manually creating a paginator
+### ペジネータを手作業で作成
 
-Sometimes items come from a source outside the query builder, such as raw SQL or an external API. Fetch one page of items yourself, then pass the page's items, the total count, and the page to `pagination.New`. `page.Offset()` returns the number of rows that come before the page, for your query's `offset`:
+項目がクエリビルダ外のソース（生のSQLや外部APIなど）から来ることもあります。自分で1ページ分の項目を取得し、そのページの項目、総数、ページを`pagination.New`に渡します。`page.Offset()`はクエリの`offset`に使う、ページより前にある行数を返します。
 
 ```go
 package subscribers
@@ -317,12 +317,12 @@ func Index(r *web.Request) *web.Response {
 ```
 
 <a name="displaying-pagination-results"></a>
-## Displaying pagination results
+## ペジネーション結果の表示
 
 <a name="converting-results-to-json"></a>
-### Converting results to JSON
+### 結果のJSONへの変換
 
-Paginators implement `json.Marshaler`, encoding their items under `data` alongside pagination metadata and URLs. Return a paginator directly with `web.JSON`; page 2 of `r.Page(15)` encodes as follows:
+ペジネータは`json.Marshaler`を実装し、項目を`data`の下に、ペジネーションのメタデータやURLとともにエンコードします。ペジネータを`web.JSON`で直接返します。`r.Page(15)`の2ページ目は次のようにエンコードされます。
 
 ```json
 {
@@ -348,13 +348,13 @@ Paginators implement `json.Marshaler`, encoding their items under `data` alongsi
 }
 ```
 
-When there are many pages, `links` includes the first two pages, three pages on each side of the current page, and the last two pages, inserting `{ "url": null, "label": "...", "active": false }` entries for any omitted gaps. Call `OnEachSide` on the paginator to adjust how many pages appear on each side of the current page:
+ページ数が多い場合、`links`には最初の2ページ、現在のページの両側に3ページずつ、最後の2ページが含まれ、省略された間隔には`{ "url": null, "label": "...", "active": false }`のエントリが挿入されます。現在のページの両側に表示されるページ数を調整するには、ペジネータで`OnEachSide`を呼び出します。
 
 ```go
 return web.JSON(users.OnEachSide(1))
 ```
 
-For example, on page 10 of 20 with `OnEachSide(1)`, the `links` array holds entries for `1`, `2`, `...`, `9`, `10`, `11`, `...`, `19`, and `20`:
+たとえば全20ページの10ページ目で`OnEachSide(1)`を使うと、`links`配列は`1`、`2`、`...`、`9`、`10`、`11`、`...`、`19`、`20`のエントリを持ちます。
 
 ```json
 [
@@ -372,12 +372,12 @@ For example, on page 10 of 20 with `OnEachSide(1)`, the `links` array holds entr
 ]
 ```
 
-`SimplePaginator` omits `last_page`, `last_page_url`, `links`, and `total` from its JSON output, and adds `current_page_url`. `CursorPaginator` encodes `data`, `path`, `per_page`, `next_cursor`, `next_page_url`, `prev_cursor`, and `prev_page_url`.
+`SimplePaginator`はJSON出力から`last_page`、`last_page_url`、`links`、`total`を省略し、`current_page_url`を追加します。`CursorPaginator`は`data`、`path`、`per_page`、`next_cursor`、`next_page_url`、`prev_cursor`、`prev_page_url`をエンコードします。
 
 <a name="rendering-links-in-views"></a>
-### Rendering links in views
+### ビューでのリンクのレンダ
 
-In a [view](views.md), Laravel includes a `pagination::links` view that renders a paginator's links for you. Pass the paginator as the view's data, then include `pagination::links` where the links belong. It renders numbered links styled with Tailwind CSS, with **Previous** and **Next** at either end, and renders nothing when every item fits on one page:
+[ビュー](views.md)では、Laravelはペジネータのリンクをレンダする`pagination::links`ビューを含んでいます。ペジネータをビューのデータとして渡し、リンクを表示したい場所で`pagination::links`をインクルードします。Tailwind CSSでスタイルされた番号付きリンクを、両端に**Previous**と**Next**を付けてレンダし、すべての項目が1ページに収まる場合は何もレンダしません。
 
 ```go
 return web.View("posts.index", posts)
@@ -393,19 +393,19 @@ return web.View("posts.index", posts)
 {{template "pagination::links" .}}
 ```
 
-A paginator from [`SimplePaginate`](#paginating-query-results) or [`CursorPaginate`](#cursor-pagination) doesn't count its pages, so it can't render numbered links. Include `pagination::simple` instead, which renders only **Previous** and **Next** and works with every kind of paginator:
+[`SimplePaginate`](#paginating-query-results)や[`CursorPaginate`](#cursor-pagination)によるペジネータはページ数を数えないため、番号付きリンクをレンダできません。代わりに`pagination::simple`をインクルードしてください。これは**Previous**と**Next**だけをレンダし、あらゆる種類のペジネータで動作します。
 
 ```html
 {{template "pagination::simple" .}}
 ```
 
-Tailwind CSS generates only the classes it finds in your own files, so `resources/css/app.css` in new applications names the classes that these links use. If your application's stylesheet doesn't have this line, add it, or the links render unstyled:
+Tailwind CSSは自分のファイル内で見つけたクラスだけを生成するため、新しいアプリケーションの`resources/css/app.css`にはこれらのリンクが使うクラスが列挙されています。アプリケーションのスタイルシートにこの行がない場合は追加してください。ないとリンクはスタイルなしでレンダされます。
 
 ```css
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 ```
 
-If you'd rather write the markup yourself, loop over the paginator's `.Links`. Each link has a `URL`, a `Label`, a `Page` number, and an `Active` flag that marks the current page. The labels are plain text, such as `« Previous`, `2`, and `Next »`, and a gap's label is `...`:
+マークアップを自分で書きたい場合は、ペジネータの`.Links`をループします。各リンクには`URL`、`Label`、`Page`番号、そして現在のページを示す`Active`フラグがあります。ラベルは`« Previous`、`2`、`Next »`のようなプレーンテキストで、間隔のラベルは`...`です。
 
 ```html
 <nav>
@@ -419,16 +419,16 @@ If you'd rather write the markup yourself, loop over the paginator's `.Links`. E
 </nav>
 ```
 
-To restyle the links that `pagination::links` and `pagination::simple` render across your application, copy Laravel's pagination views into your application with `vendor:publish`, then edit `resources/views/vendor/pagination/link.html`:
+アプリケーション全体で`pagination::links`と`pagination::simple`がレンダするリンクを再スタイルするには、`vendor:publish`でLaravelのペジネーションビューをアプリケーションにコピーし、`resources/views/vendor/pagination/link.html`を編集します。
 
 ```shell
 laravel vendor:publish pagination
 ```
 
 <a name="rendering-links-with-inertia"></a>
-### Rendering links with Inertia
+### Inertiaでのリンクのレンダ
 
-Pass the paginator as a prop, such as `inertia.Props{"users": users}`, and render its `links` with Inertia's `Link` component. The "Previous" and "Next" labels contain HTML entities, so render labels as HTML:
+ペジネータを`inertia.Props{"users": users}`のようにプロパティとして渡し、その`links`をInertiaの`Link`コンポーネントでレンダします。「Previous」と「Next」のラベルにはHTMLエンティティが含まれるため、ラベルはHTMLとしてレンダしてください。
 
 ```tsx
 import { Link } from '@inertiajs/react';
@@ -453,12 +453,12 @@ export default function Index({ users }) {
 }
 ```
 
-If you render pagination links on multiple pages, extract this into a reusable component (such as `<Pagination links={users.links} />`) so your pagination markup and styling stay in one place.
+複数のページでペジネーションリンクをレンダする場合は、これ（たとえば`<Pagination links={users.links} />`）を再利用可能なコンポーネントに抽出し、ペジネーションのマークアップとスタイリングを1か所にまとめてください。
 
 <a name="infinite-scroll"></a>
-### Infinite scroll
+### 無限スクロール
 
-A feed often reads better as one long list that grows as the user scrolls than as numbered pages. Inertia's `<InfiniteScroll>` component loads the next page when the user nears the end of the list. Pass `inertia.Scroll` a function that fetches the page:
+フィードは、番号付きのページとして読むよりも、ユーザーがスクロールすると伸びていく1つの長いリストとして読むほうが自然なことがよくあります。Inertiaの`<InfiniteScroll>`コンポーネントは、ユーザーがリストの終わりに近づくと次のページをロードします。ページを取得する関数を`inertia.Scroll`に渡します。
 
 ```go
 package posts
@@ -483,11 +483,11 @@ func Index(r *web.Request) *web.Response {
 }
 ```
 
-To load the next page, the component requests only the `posts` prop. Because Inertia runs a prop's function only when the response includes that prop, scroll requests run the posts query while skipping the authors query.
+次のページをロードするとき、コンポーネントは`posts`プロパティだけをリクエストします。Inertiaはレスポンスにそのプロパティが含まれる場合にのみプロパティの関数を実行するため、スクロールリクエストはauthorsクエリをスキップしつつpostsクエリを実行します。
 
-`inertia.Scroll(posts)` also takes a paginator you already fetched. Because the handler then runs every query before Inertia sees which props the request asked for, prefer passing a function whenever the page includes other props.
+`inertia.Scroll(posts)`はすでに取得したペジネータも受け取ります。その場合ハンドラは、Inertiaがリクエストでどのプロパティが求められているかを知る前にすべてのクエリを実行するので、ページに他のプロパティが含まれる場合は常に関数を渡すことを優先してください。
 
-On the page, wrap the items in `<InfiniteScroll>` with `data` set to the prop's name, and optionally pass a `loading` prop to render an indicator while the next page is being fetched:
+ページでは、`data`にプロパティ名を設定した`<InfiniteScroll>`で項目をラップし、必要に応じて`loading`プロパティを渡して次のページの取得中にインジケータをレンダします。
 
 ```tsx
 import { InfiniteScroll } from '@inertiajs/react';
@@ -503,7 +503,7 @@ export default function Index({ posts }) {
 }
 ```
 
-If you prefer a "Load more" button instead of automatic scrolling, add the `manual` prop and pass a `next` render prop receiving `loading`, `fetch`, and `hasMore`:
+自動スクロールの代わりに「Load more」ボタンを好む場合は、`manual`プロパティを追加し、`loading`、`fetch`、`hasMore`を受け取る`next`レンダプロップを渡します。
 
 ```tsx
 import { InfiniteScroll } from '@inertiajs/react';
@@ -529,4 +529,4 @@ export default function Index({ posts }) {
 }
 ```
 
-For additional options such as reverse scrolling, scroll buffers, and table layouts, check out [Inertia's infinite scroll documentation](https://laravel.com/inertia/docs/infinite-scroll).
+逆スクロール、スクロールバッファ、テーブルレイアウトなどの追加オプションについては、[Inertiaの無限スクロールドキュメント](https://laravel.com/inertia/docs/infinite-scroll)を参照してください。

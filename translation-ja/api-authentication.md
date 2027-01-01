@@ -1,36 +1,36 @@
-# API Authentication
+# API認証
 
-- [Introduction](#introduction)
-- [Getting started](#getting-started)
-    - [The tokens table](#the-tokens-table)
-- [Issuing tokens](#issuing-tokens)
-    - [Token scopes](#token-scopes)
-    - [Token expiration](#token-expiration)
-- [Protecting routes](#protecting-routes)
-    - [Checking scopes](#checking-scopes)
-- [Revoking tokens](#revoking-tokens)
-    - [Pruning expired tokens](#pruning-expired-tokens)
-- [Authenticating mobile apps](#mobile-apps)
-    - [Logging out](#logging-out)
-- [Authenticating single-page apps](#single-page-apps)
-    - [Logging in and CSRF protection](#spa-logging-in)
-    - [Sharing a session across subdomains](#sharing-the-session)
-- [Testing](#testing)
+- [イントロダクション](#introduction)
+- [はじめに](#getting-started)
+    - [トークンテーブル](#the-tokens-table)
+- [トークンの発行](#issuing-tokens)
+    - [トークンのスコープ](#token-scopes)
+    - [トークンの有効期限](#token-expiration)
+- [ルートの保護](#protecting-routes)
+    - [スコープのチェック](#checking-scopes)
+- [トークンの取り消し](#revoking-tokens)
+    - [期限切れトークンのプルーニング](#pruning-expired-tokens)
+- [モバイルアプリの認証](#mobile-apps)
+    - [ログアウト](#logging-out)
+- [シングルページアプリの認証](#single-page-apps)
+    - [ログインとCSRF保護](#spa-logging-in)
+    - [サブドメイン間でのセッション共有](#sharing-the-session)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Laravel provides built-in personal access tokens and cookie-based session authentication for authenticating routes in `routes/api.go`, whether they are called by mobile applications, scripts, third-party integrations, or your own single-page app, all using your existing user provider and `auth.Authenticate` middleware.
+Laravelは、`routes/api.go`のルートを認証するための、組み込みの個人アクセストークンとクッキーに基づくセッション認証を提供します。モバイルアプリケーション、スクリプト、サードパーティのインテグレーション、独自のシングルページアプリのいずれから呼び出される場合でも、既存のユーザープロバイダと`auth.Authenticate`ミドルウェアを使用します。
 
-Inspired by GitHub's personal access tokens, Laravel lets each user generate multiple API tokens for their account from an account settings screen without the complexity of OAuth. You may grant each token specific scopes that restrict what it can do, and revoke individual tokens at any time. Tokens are stored hashed in a single database table and authenticate incoming requests through the `Authorization: Bearer` header.
+GitHubの個人アクセストークンに着想を得たLaravelでは、OAuthの複雑さなしに、各ユーザーがアカウント設定画面から自分のアカウント用のAPIトークンを複数生成できます。トークンごとに実行できることを制限するスコープを付与でき、個々のトークンはいつでも取り消せます。トークンは単一のデータベーステーブルにハッシュとして保存され、受信リクエストは`Authorization: Bearer`ヘッダを通じて認証されます。
 
 > [!NOTE]
-> You are not required to use Laravel's built-in personal access tokens. If you prefer your own API token format, key header, or signed credential scheme, you may register a custom [request guard](authentication.md#stateless-authentication) to authenticate incoming API requests however your application requires.
+> Laravelの組み込みの個人アクセストークンを使用する必要はありません。独自のAPIトークン形式、キーヘッダ、または署名付き認証情報のスキームを好む場合は、カスタムの[リクエストガード](authentication.md#stateless-authentication)を登録し、アプリケーションの要件に応じて受信APIリクエストを認証できます。
 
 <a name="getting-started"></a>
-## Getting started
+## はじめに
 
-To enable personal access tokens, set `m.Tokens` to `true` inside the `Middleware` function in `bootstrap/app.go` alongside your [session middleware](authentication.md#the-session-middleware). Tokens automatically reuse your existing [database connection](database.md#configuration) and user provider:
+個人アクセストークンを有効にするには、`bootstrap/app.go`の`Middleware`関数内で、`m.Tokens`を[セッションミドルウェア](authentication.md#the-session-middleware)と併せて`true`に設定します。トークンは既存の[データベース接続](database.md#configuration)とユーザープロバイダを自動的に再利用します。
 
 ```go
 Middleware: func(m *laravel.Middleware, cfg *config.Config) {
@@ -40,18 +40,18 @@ Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 },
 ```
 
-The `TokenPrefix` field is optional. A distinctive prefix lets you configure a secret scanner to recognize tokens that someone accidentally commits to a repository. Changing the prefix only affects new tokens.
+`TokenPrefix`フィールドは省略可能です。特徴的なプレフィックスを付けておくと、誰かが誤ってリポジトリにコミットしたトークンをシークレットスキャナに認識させられます。プレフィックスを変更しても、影響するのは新しいトークンだけです。
 
 <a name="the-tokens-table"></a>
-### The tokens table
+### トークンテーブル
 
-Next, create a [migration](migrations.md) for the `personal_access_tokens` table:
+次に、`personal_access_tokens`テーブルの[マイグレーション](migrations.md)を作成します。
 
 ```shell
 laravel make:migration create_personal_access_tokens_table
 ```
 
-Replace the contents of the generated file in `database/migrations` with the following code, then run `laravel migrate`:
+`database/migrations`内の生成されたファイルの内容を次のコードに置き換えてから、`laravel migrate`を実行します。
 
 ```go
 package migrations
@@ -67,7 +67,7 @@ func createPersonalAccessTokensTable(ctx context.Context) error {
 }
 ```
 
-The migration assumes your users have integer IDs. If you use UUIDs or a different table name, you may write out the migration instead and adjust the `user_id` column and its foreign key to match your users:
+このマイグレーションは、ユーザーが整数型のIDを持っていることを前提としています。UUIDや別のテーブル名を使用する場合は、代わりにマイグレーションを自分で書き、`user_id`カラムとその外部キーをユーザーに合わせて調整できます。
 
 ```go
 package migrations
@@ -95,9 +95,9 @@ func createPersonalAccessTokensTable(ctx context.Context) error {
 ```
 
 <a name="issuing-tokens"></a>
-## Issuing tokens
+## トークンの発行
 
-To let users create API tokens from their account settings page, register a `POST` route in `routes/web.go` so creating a token requires a browser session. In your handler, pass the logged-in user and a name for the token to `auth.CreateToken`:
+ユーザーがアカウント設定ページからAPIトークンを作成できるようにするには、`POST`ルートを`routes/web.go`に登録し、トークンの作成にブラウザセッションを必須にします。ハンドラでは、ログイン中のユーザーとトークンの名前を`auth.CreateToken`に渡します。
 
 ```go
 type CreateToken struct {
@@ -131,14 +131,14 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-Calling `auth.CreateToken` gives you a pointer to an `auth.NewAccessToken`, whose `PlainText()` method returns the token string and whose `Token` field holds the stored `auth.PersonalAccessToken`. Flashing the plain-text token with [`inertia.Flash`](inertia.md#flash-data) lets your settings page display it once in a modal or banner without storing it in browser history.
+`auth.CreateToken`を呼び出すと、`auth.NewAccessToken`へのポインタが返ります。その`PlainText()`メソッドはトークン文字列を返し、`Token`フィールドは保存された`auth.PersonalAccessToken`を保持します。平文トークンを[`inertia.Flash`](inertia.md#flash-data)でフラッシュすると、設定ページでモーダルやバナーに一度だけ表示でき、ブラウザ履歴には保存されません。
 
-Laravel stores a SHA-256 hash of the credential. Only `auth.NewAccessToken` gives you the plain text, so ask the user to copy it somewhere safe before leaving the page.
+Laravelは認証情報のSHA-256ハッシュを保存します。平文を取得できるのは`auth.NewAccessToken`だけなので、ページを離れる前に安全な場所へコピーするようユーザーに伝えてください。
 
 <a name="token-scopes"></a>
-### Token scopes
+### トークンのスコープ
 
-By default, a personal access token is granted every scope. If you want to restrict what a token is allowed to do, pass `auth.WithScopes(...)` when creating it:
+デフォルトでは、個人アクセストークンにすべてのスコープが付与されます。トークンに許可することを制限したい場合は、作成時に`auth.WithScopes(...)`を渡します。
 
 ```go
 token, err := auth.CreateToken(r, models.CurrentUser(r), form.Name,
@@ -149,9 +149,9 @@ if err != nil {
 }
 ```
 
-You choose the names of your scopes and [check them](#checking-scopes) on the routes or inside the handlers and policies that require them.
+スコープの名前は自分で決め、それを必要とするルート上や、ハンドラやポリシーの中で[チェック](#checking-scopes)します。
 
-In an account settings UI, you'll typically display the available scopes as checkboxes and let the user choose which permissions to grant the new token. Validate the submitted list against your application's allowed scopes before passing it to `auth.WithScopes`:
+アカウント設定のUIでは、通常、利用可能なスコープをチェックボックスとして表示し、新しいトークンに付与する権限をユーザーに選ばせます。送信されたリストは、`auth.WithScopes`に渡す前にアプリケーションで許可しているスコープと照合してバリデーションしてください。
 
 ```go
 type CreateToken struct {
@@ -192,9 +192,9 @@ func Store(r *web.Request) *web.Response {
 ```
 
 <a name="token-expiration"></a>
-### Token expiration
+### トークンの有効期限
 
-Tokens work until you revoke them, even if the user changes or resets their password. For a temporary integration, you may give its token a lifetime when you create it. For example, the following token lets a user import orders for 30 days:
+トークンは、ユーザーがパスワードを変更したりリセットしたりしても、取り消すまで機能し続けます。一時的なインテグレーションには、作成時にトークンの有効期間を設定できます。たとえば、次のトークンはユーザーが30日間にわたり注文をインポートできるようにします。
 
 ```go
 token, err := auth.CreateToken(r, models.CurrentUser(r), "Trial import",
@@ -207,9 +207,9 @@ if err != nil {
 ```
 
 <a name="protecting-routes"></a>
-## Protecting routes
+## ルートの保護
 
-To protect a route in `routes/api.go`, use the same `auth.Authenticate` middleware you use for your web routes:
+`routes/api.go`のルートを保護するには、Webルートで使用しているのと同じ`auth.Authenticate`ミドルウェアを使用します。
 
 ```go
 func API(route *routing.Router, cfg *config.Config) {
@@ -221,20 +221,20 @@ func me(r *web.Request) *web.Response {
 }
 ```
 
-The client sends its token in the `Authorization` header with each request over HTTPS:
+クライアントは、各リクエストでHTTPS経由で`Authorization`ヘッダにトークンを送信します。
 
 ```shell
 curl https://example.com/api/user -H "Authorization: Bearer $TOKEN"
 ```
 
-Laravel looks up the token and asks the user provider for its owner. A valid token makes the user available through `models.CurrentUser(r)`, `auth.User[models.User](ctx)`, and `r.User[models.User]()` without starting a session. A bearer token doesn't log the user in to your `web` routes.
+Laravelはトークンを検索し、その所有者をユーザープロバイダに問い合わせます。有効なトークンがあれば、セッションを開始しなくても`models.CurrentUser(r)`、`auth.User[models.User](ctx)`、`r.User[models.User]()`を通じてユーザーを利用できます。ベアラートークンでユーザーが`web`ルートにログインすることはありません。
 
-When Laravel returns a `401` response, your client can check the `WWW-Authenticate` header to decide what to do next. A value of `Bearer` asks the client to send a token. If the client sent an invalid, expired, or revoked token, the header reads `Bearer error="invalid_token"`. Ask the user for a new token before retrying the request.
+Laravelが`401`レスポンスを返した場合、クライアントは`WWW-Authenticate`ヘッダを確認して次に何をするか決められます。値が`Bearer`であれば、クライアントにトークンの送信が求められています。クライアントが無効、期限切れ、または取り消し済みのトークンを送信した場合、ヘッダは`Bearer error="invalid_token"`になります。リクエストを再試行する前に、新しいトークンをユーザーに求めてください。
 
 <a name="checking-scopes"></a>
-### Checking scopes
+### スコープのチェック
 
-When you assign [scopes](#token-scopes) to a token, you can enforce them directly on your routes using the `auth.RequireScopes` middleware. For example, you might allow a read-only integration to list orders while preventing it from creating new ones. Use `auth.RequireScopes` to require every scope in a list, or `auth.RequireAnyScope` to require at least one of them:
+トークンに[スコープ](#token-scopes)を割り当てたら、`auth.RequireScopes`ミドルウェアを使ってルート上で直接それを強制できます。たとえば、読み取り専用のインテグレーションに注文の一覧表示を許可しつつ、新しい注文の作成は防ぎたいとします。リスト内のすべてのスコープを必須にするには`auth.RequireScopes`を、少なくとも1つを必須にするには`auth.RequireAnyScope`を使用します。
 
 ```go
 route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
@@ -246,17 +246,17 @@ route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 })
 ```
 
-If the token lacks a required scope, Laravel returns a `403` response whose `WWW-Authenticate` header tells the client which scopes the route needs, such as `Bearer error="insufficient_scope", scope="orders:read"`. Guests hitting a scoped route receive a `401` response whose `WWW-Authenticate` header names those same scopes.
+トークンに必要なスコープがない場合、Laravelは`403`レスポンスを返し、その`WWW-Authenticate`ヘッダでルートが要求するスコープをクライアントに伝えます。たとえば`Bearer error="insufficient_scope", scope="orders:read"`のようになります。スコープ付きルートにアクセスしたゲストには`401`レスポンスが返り、その`WWW-Authenticate`ヘッダも同じスコープを示します。
 
-You may also check an individual scope for the authenticated user with `auth.TokenCan(r, ...)` (or for a specific user with `auth.TokenCanFor(ctx, user, ...)`), and inspect the current token with `auth.CurrentToken(r)`:
+また、`auth.TokenCan(r, ...)`で認証済みユーザーの個々のスコープをチェックしたり（特定のユーザーには`auth.TokenCanFor(ctx, user, ...)`）、`auth.CurrentToken(r)`で現在のトークンを調べたりできます。
 
 ```go
 if auth.TokenCan(r, "orders:create") {
-	// ...
+	// …
 }
 ```
 
-Scopes limit what a token can do on behalf of its owner, so you should still use a [policy](authorization.md) to verify the user's own permissions. For requests authenticated by a browser session, `auth.TokenCanFor(ctx, user, ...)` always returns `true`, allowing the same policy to protect both your web UI and your API routes:
+スコープはトークンが所有者の代理として実行できることを制限するものなので、ユーザー自身の権限を検証するには引き続き[ポリシー](authorization.md)を使用してください。ブラウザセッションで認証されたリクエストでは、`auth.TokenCanFor(ctx, user, ...)`が常に`true`を返すため、同じポリシーでWeb UIとAPIルートの両方を保護できます。
 
 ```go
 func UpdateOrder(order *models.Order) auth.Ability[models.User] {
@@ -267,9 +267,9 @@ func UpdateOrder(order *models.Order) auth.Ability[models.User] {
 ```
 
 <a name="revoking-tokens"></a>
-## Revoking tokens
+## トークンの取り消し
 
-You may list a user's tokens on their settings page with `auth.Tokens`:
+ユーザーの設定ページでは、`auth.Tokens`でそのユーザーのトークンを一覧表示できます。
 
 ```go
 tokens, err := auth.Tokens(r, models.CurrentUser(r))
@@ -278,9 +278,9 @@ if err != nil {
 }
 ```
 
-You can pass these records to an Inertia page or JSON response without exposing the credentials or their hashes. Each record includes the token's ID, name, scopes, and `created_at`, `last_used_at`, and `expires_at` timestamps. Laravel updates `last_used_at` at most once a minute so a user can see which devices are still active.
+これらのレコードは、認証情報やそのハッシュを公開することなく、InertiaページやJSONレスポンスへ渡せます。各レコードにはトークンのID、名前、スコープ、および`created_at`、`last_used_at`、`expires_at`のタイムスタンプが含まれます。Laravelは`last_used_at`を最大でも1分に1回しか更新しないため、ユーザーはどのデバイスがまだアクティブかを確認できます。
 
-To revoke a single token, look it up through the logged-in user. For example, the handler for `DELETE /tokens/{id}` on your `web` routes might look like this:
+単一のトークンを取り消すには、ログイン中のユーザーを通じてそれを検索します。たとえば、`web`ルートの`DELETE /tokens/{id}`のハンドラは次のようになります。
 
 ```go
 func Destroy(r *web.Request) *web.Response {
@@ -309,7 +309,7 @@ func Destroy(r *web.Request) *web.Response {
 }
 ```
 
-If the ID was issued to another user, `auth.FindToken` returns `nil, nil` and the handler responds with a `404`. To revoke every token belonging to a user at once, call `auth.RevokeAllTokens`:
+IDが別のユーザーに発行されたものであれば、`auth.FindToken`は`nil, nil`を返し、ハンドラは`404`で応答します。ユーザーに属するすべてのトークンを一度に取り消すには、`auth.RevokeAllTokens`を呼び出します。
 
 ```go
 if _, err := auth.RevokeAllTokens(r, models.CurrentUser(r)); err != nil {
@@ -318,9 +318,9 @@ if _, err := auth.RevokeAllTokens(r, models.CurrentUser(r)); err != nil {
 ```
 
 <a name="pruning-expired-tokens"></a>
-### Pruning expired tokens
+### 期限切れトークンのプルーニング
 
-An expired token stops working immediately, but stays in the database until you delete it. The `auth:prune-tokens` command deletes tokens that expired more than 24 hours ago. You may change the retention period with `--hours`, or [schedule](scheduling.md) the command to run daily in `commands/schedule.go`:
+期限切れのトークンは即座に機能しなくなりますが、削除するまでデータベースに残ります。`auth:prune-tokens`コマンドは、期限切れから24時間以上経過したトークンを削除します。保持期間は`--hours`で変更できますし、`commands/schedule.go`でコマンドを毎日実行するよう[スケジュール](scheduling.md)することもできます。
 
 ```go
 func Schedule(ctx context.Context, s *schedule.Schedule) {
@@ -329,17 +329,17 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 ```
 
 <a name="mobile-apps"></a>
-## Authenticating mobile apps
+## モバイルアプリの認証
 
-Instead of asking users to copy a token to their phone, you may let them sign in with their email address and password. Register a login route in `routes/api.go`, outside the routes protected by `auth.Authenticate`; Laravel [limits password attempts](authentication.md#throttling-login-attempts) for you:
+ユーザーにトークンを携帯電話へコピーしてもらう代わりに、メールアドレスとパスワードでサインインできるようにできます。`routes/api.go`にログインルートを、`auth.Authenticate`で保護されたルートの外側に登録します。Laravelは[パスワードの試行回数を制限](authentication.md#throttling-login-attempts)してくれます。
 
 ```go
 route.Post("/tokens", tokens.Store)
 ```
 
-The app should also send a name the user will recognize on their settings page, such as "Taylor's iPhone".
+アプリは、ユーザーが設定ページで見覚えのある名前（たとえば「Taylor's iPhone」）も送信する必要があります。
 
-Because `auth.Validate` only checks the email address and password, include an optional `Code` field when your application supports [two-factor authentication](two-factor-authentication.md). If the user has enabled two-factor authentication and the request didn't include a code, respond with `{"two_factor": true}` so the app can prompt for an authenticator or recovery code and re-submit the request with `code`, which you verify using `auth.VerifyTwoFactor(r, user, form.Code)`:
+`auth.Validate`はメールアドレスとパスワードだけをチェックするため、アプリケーションが[二要素認証](two-factor-authentication.md)に対応している場合はオプションの`Code`フィールドを含めます。ユーザーが二要素認証を有効にしていて、リクエストにコードが含まれていなかった場合は、`{"two_factor": true}`で応答して、アプリが認証アプリまたはリカバリコードの入力を促し、`code`を付けてリクエストを再送信できるようにします。そのコードは`auth.VerifyTwoFactor(r, user, form.Code)`で検証します。
 
 ```go
 type Login struct {
@@ -387,12 +387,12 @@ func Store(r *web.Request) *web.Response {
 }
 ```
 
-`auth.VerifyTwoFactor` checks both authenticator and recovery codes, marks the code as used, and enforces the same five-attempts-per-minute limit as web challenges. Invalid credentials or codes return a `422` validation error, and too many attempts return a `429`. Once the app receives a token, save it in the device's secure storage and send it as a [bearer token](#protecting-routes) on subsequent requests.
+`auth.VerifyTwoFactor`は認証アプリのコードとリカバリコードの両方をチェックし、コードを使用済みとして記録し、Webのチャレンジと同じ1分あたり5回の試行制限を適用します。認証情報やコードが無効な場合は`422`バリデーションエラーを返し、試行回数が多すぎる場合は`429`を返します。アプリがトークンを受け取ったら、デバイスの安全なストレージに保存し、以降のリクエストでは[ベアラートークン](#protecting-routes)として送信します。
 
 <a name="logging-out"></a>
-### Logging out
+### ログアウト
 
-When a user logs out on their phone, revoke only the token the phone sent. In the handler for a protected `DELETE /tokens/current` API route, retrieve the current token with `auth.CurrentToken(r)`:
+ユーザーが携帯電話でログアウトするときは、その携帯電話が送信したトークンだけを取り消します。保護された`DELETE /tokens/current` APIルートのハンドラでは、`auth.CurrentToken(r)`で現在のトークンを取得します。
 
 ```go
 func Destroy(r *web.Request) *web.Response {
@@ -409,14 +409,14 @@ func Destroy(r *web.Request) *web.Response {
 }
 ```
 
-The app may now discard its copy of the token. Calling `auth.Logout(r)` ends a browser session and requires a session, so reserve it for your web logout route.
+これでアプリはトークンのコピーを破棄できます。`auth.Logout(r)`を呼び出すとブラウザセッションが終了し、セッションを必要とするため、Webのログアウトルート用に取っておいてください。
 
 <a name="single-page-apps"></a>
-## Authenticating single-page apps
+## シングルページアプリの認証
 
-If you are building a single-page app, such as a Next.js, Nuxt.js, React, or Vue frontend, that communicates with a Laravel API, you don't need personal access tokens. Instead, you may authenticate your frontend using Laravel's built-in cookie-based session authentication, which provides [CSRF protection](csrf.md) and keeps authentication credentials out of browser storage.
+Laravel APIと通信する、Next.js、Nuxt.js、React、Vueなどのフロントエンドでシングルページアプリを構築している場合、個人アクセストークンは必要ありません。代わりに、Laravel組み込みのクッキーに基づくセッション認証でフロントエンドを認証できます。これは[CSRF保護](csrf.md)を提供し、認証情報をブラウザストレージへ保存しないようにします。
 
-To allow your frontend's session cookies to authenticate requests to `routes/api.go`, set `m.StatefulAPI` to `true` in the `Middleware` function in `bootstrap/app.go`. If only your own frontend calls the API, you don't need to set `m.Tokens` or create the `personal_access_tokens` table:
+`routes/api.go`へのリクエストをフロントエンドのセッションクッキーで認証できるようにするには、`bootstrap/app.go`の`Middleware`関数で`m.StatefulAPI`を`true`に設定します。APIを呼び出すのが独自のフロントエンドだけである場合、`m.Tokens`を設定したり`personal_access_tokens`テーブルを作成したりする必要はありません。
 
 ```go
 Middleware: func(m *laravel.Middleware, cfg *config.Config) {
@@ -425,12 +425,12 @@ Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 },
 ```
 
-Sign users in through your usual [login route](authentication.md#attempting-a-login) and protect your API routes with `auth.Authenticate`. If a user's session expires, protected API routes return a `401` response so your frontend can redirect them to your login page.
+通常の[ログインルート](authentication.md#attempting-a-login)からユーザーをサインインさせ、APIルートを`auth.Authenticate`で保護します。ユーザーのセッションが期限切れになると、保護されたAPIルートは`401`レスポンスを返すため、フロントエンドはユーザーをログインページへリダイレクトできます。
 
 <a name="spa-logging-in"></a>
-### Logging in and CSRF protection
+### ログインとCSRF保護
 
-If your frontend is served separately from Laravel rather than rendered by a Laravel `web` route, the browser won't have a CSRF cookie yet when it posts to your login route. Add a `GET` route in `routes/web.go` that your frontend can call first to receive the `XSRF-TOKEN` cookie:
+フロントエンドがLaravelの`web`ルートでレンダリングされるのではなくLaravelとは別に配信される場合、ログインルートへPOSTする時点でブラウザにはまだCSRFクッキーがありません。`routes/web.go`に`GET`ルートを追加し、フロントエンドが最初にそれを呼び出して`XSRF-TOKEN`クッキーを受け取れるようにします。
 
 ```go
 route.Get("/csrf-cookie", func(*web.Request) *web.Response {
@@ -438,7 +438,7 @@ route.Get("/csrf-cookie", func(*web.Request) *web.Response {
 })
 ```
 
-Configure your HTTP client to include cookies and send the URL-decoded `XSRF-TOKEN` cookie value in the `X-XSRF-TOKEN` header on state-changing requests. Using `fetch`, request the CSRF cookie before posting your login credentials, then include `credentials: 'include'` on your API requests:
+HTTPクライアントを設定してクッキーを含め、状態を変更するリクエストでは、URLデコードした`XSRF-TOKEN`クッキーの値を`X-XSRF-TOKEN`ヘッダで送信します。`fetch`を使う場合は、ログイン認証情報をPOSTする前にCSRFクッキーをリクエストし、APIリクエストには`credentials: 'include'`を含めます。
 
 ```js
 await fetch('https://api.example.com/csrf-cookie', {
@@ -468,11 +468,11 @@ const orders = await fetch('https://api.example.com/api/orders', {
 ```
 
 <a name="sharing-the-session"></a>
-### Sharing a session across subdomains
+### サブドメイン間でのセッション共有
 
-If your frontend and API share an origin, you can leave the session cookie's domain unset. For a frontend on a separate subdomain, such as `app.example.com` calling `api.example.com`, share cookies across subdomains by setting `SESSION_DOMAIN=.example.com` in `.env`.
+フロントエンドとAPIが同じオリジンを共有する場合は、セッションクッキーのドメインを未設定のままにできます。`app.example.com`が`api.example.com`を呼び出すといった別のサブドメインのフロントエンドでは、`SESSION_DOMAIN=.example.com`を`.env`で設定してサブドメイン間でクッキーを共有します。
 
-In `bootstrap/app.go`, allow the exact frontend origin, set `AllowCredentials` to `true`, and include your login, logout, and `/csrf-cookie` routes in your [CORS paths](routing.md#cors) along with `api/*`:
+`bootstrap/app.go`で、フロントエンドのオリジンを完全一致で許可し、`AllowCredentials`を`true`に設定し、ログイン、ログアウト、`/csrf-cookie`の各ルートを`api/*`と共に[CORSパス](routing.md#cors)に含めます。
 
 ```go
 m.Replace(middleware.HandleCORS{
@@ -483,12 +483,12 @@ m.Replace(middleware.HandleCORS{
 ```
 
 > [!WARNING]
-> Only share cookies across subdomains you control. Every matching subdomain receives the session cookie. On shared hosting, use a domain you own or serve both the app and the API from the same host.
+> クッキーを共有するのは、自分が管理しているサブドメインだけにしてください。一致するすべてのサブドメインがセッションクッキーを受け取ります。共用ホスティングでは、自分が所有するドメインを使用するか、アプリケーションとAPIの両方を同じホストから配信してください。
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-To test which routes a token with specific scopes may call, use `ActingAs` with `WithScopes` in a [feature test](testing.md). The test doesn't need to create a token:
+特定のスコープを持つトークンが呼び出せるルートをテストするには、[機能テスト](testing.md)で`ActingAs`と`WithScopes`を使用します。テストでトークンを作成する必要はありません。
 
 ```go
 func TestTheExportCannotCreateOrders(t *testing.T) {
@@ -502,4 +502,4 @@ func TestTheExportCannotCreateOrders(t *testing.T) {
 }
 ```
 
-Without `WithScopes`, the user is granted every scope.
+`WithScopes`を指定しない場合、ユーザーにはすべてのスコープが付与されます。

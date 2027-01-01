@@ -1,64 +1,64 @@
-# Mail
+# メール
 
-- [Introduction](#introduction)
-- [Configuration](#configuration)
-    - [Mailers](#mailers)
+- [イントロダクション](#introduction)
+- [設定](#configuration)
+    - [メーラ](#mailers)
     - [Resend](#resend)
-        - [Templates and topics](#transport-options)
+        - [テンプレートとトピック](#transport-options)
     - [Amazon SES](#amazon-ses)
-    - [Failing over](#failing-over)
-    - [Defining your own mailers](#defining-your-own-mailers)
-- [Writing mailables](#writing-mailables)
-    - [The message](#the-message)
-- [Mail views](#mail-views)
-    - [Mail components](#mail-components)
-    - [Plain text versions](#plain-text-versions)
-    - [Customizing the layout](#customizing-the-layout)
-    - [Customizing the components](#customizing-the-components)
-    - [Previewing mail](#previewing-mail)
-- [Sending mail](#sending-mail)
-    - [Recipients](#recipients)
-    - [Queueing mail](#queueing-mail)
-    - [Sending in the background](#sending-in-the-background)
-- [Attachments](#attachments)
-    - [Inline images](#inline-images)
-- [Tracing and logging](#tracing-and-logging)
-- [Writing a transport](#writing-a-transport)
-- [Testing](#testing)
+    - [フェイルオーバ](#failing-over)
+    - [独自のメーラの定義](#defining-your-own-mailers)
+- [Mailableの記述](#writing-mailables)
+    - [メッセージ](#the-message)
+- [メールビュー](#mail-views)
+    - [メールコンポーネント](#mail-components)
+    - [プレーンテキスト版](#plain-text-versions)
+    - [レイアウトのカスタマイズ](#customizing-the-layout)
+    - [コンポーネントのカスタマイズ](#customizing-the-components)
+    - [メールのプレビュー](#previewing-mail)
+- [メール送信](#sending-mail)
+    - [受信者](#recipients)
+    - [メールのキュー投入](#queueing-mail)
+    - [バックグラウンドで送信する](#sending-in-the-background)
+- [添付ファイル](#attachments)
+    - [インライン画像](#inline-images)
+- [トレースとログ](#tracing-and-logging)
+- [トランスポートの作成](#writing-a-transport)
+- [テスト](#testing)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Most applications email their users: order shipping confirmations, password reset links, and similar notifications. With the `mail` package, you represent each kind of email as a mailable, a type whose `Build` method returns the message to send with an email [view](views.md) as its body. You then deliver it through Resend, Amazon SES, or a [transport you write yourself](#writing-a-transport).
+ほとんどのアプリケーションはユーザーにメールを送ります。注文の配送確認、パスワードリセットのリンク、その他の通知です。`mail`パッケージでは、メールの種類ごとにMailableとして表します。Mailableは、`Build`メソッドが送信用のメッセージを返す型で、そのメッセージの本文にはメール[ビュー](views.md)を使います。あとはResend、Amazon SES、または[自分で作成するトランスポート](#writing-a-transport)を通じて配送します。
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-The mail configuration names the default mailer, the sender, and the mailers themselves. To get started, set these variables in `.env`:
+メール設定では、デフォルトのメーラ、送信者、メーラ自体を指定します。まずは`.env`に次の変数を設定してください。
 
-| Variable | Sets | Default |
+| 変数 | 設定内容 | デフォルト |
 | --- | --- | --- |
-| `MAIL_MAILER` | The default mailer | `log` |
-| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | The sender of every email that doesn't name its own | `hello@example.com`, named after `APP_NAME` |
-| `MAIL_QUEUE_CONNECTION`, `MAIL_QUEUE` | Where [queued email](#queueing-mail) goes | The queue's default connection, and that connection's default queue |
-| `MAIL_TRIES`, `MAIL_BACKOFF` | How many times a worker tries each [queued email](#queueing-mail), and the seconds between tries, separated by commas | `3` and `10,60` |
-| `MAIL_LOGO_URL` | The image in the [email header](#mail-views) | None, so the header shows `APP_NAME` |
+| `MAIL_MAILER` | デフォルトのメーラ | `log` |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | 独自の送信者を指定しないすべてのメールの送信者 | `hello@example.com`、`APP_NAME`にちなんで付けられた名前 |
+| `MAIL_QUEUE_CONNECTION`, `MAIL_QUEUE` | [キューに入れたメール](#queueing-mail)の送信先 | キューのデフォルト接続と、その接続のデフォルトキュー |
+| `MAIL_TRIES`, `MAIL_BACKOFF` | ワーカが各[キューに入れたメール](#queueing-mail)を試す回数と、試行間の秒数（カンマ区切り） | `3`と`10,60` |
+| `MAIL_LOGO_URL` | [メールヘッダ](#mail-views)に表示する画像 | なし（ヘッダには`APP_NAME`が表示される） |
 
 <a name="mailers"></a>
-### Mailers
+### メーラ
 
-A mailer is a named way to send email, like Resend or Amazon SES. `MAIL_MAILER` chooses the mailer that every email goes through unless the code that sends it names another. Laravel includes these mailers:
+メーラは、ResendやAmazon SESのように、メールを送る方法に付けた名前です。`MAIL_MAILER`は、送信するコードが別のメーラを指定しない限り、すべてのメールが通るメーラを選びます。Laravelには次のメーラが含まれています。
 
-| Mailer | Description |
+| メーラ | 説明 |
 | --- | --- |
-| `resend` | Sends through [Resend's API](#resend). |
-| `ses` | Sends through [Amazon SES](#amazon-ses). |
-| `log` | Writes each email to the application log instead of sending. |
-| `failover` | Tries mailers in order until one succeeds when [failing over](#failing-over). |
+| `resend` | [ResendのAPI](#resend)で送信します。 |
+| `ses` | [Amazon SES](#amazon-ses)で送信します。 |
+| `log` | メールを送信せず、アプリケーションのログに書き込みます。 |
+| `failover` | [フェイルオーバ](#failing-over)のとき、成功するまでメーラを順に試します。 |
 
-The `log` mailer is the default, so a new application sends nothing until you choose a provider. Keep it for local development. It logs each email's sender, recipients, subject, and plain-text body at the `info` level, and the HTML body at `debug`, so you can read what your application would have sent.
+`log`メーラがデフォルトなので、プロバイダを選ぶまで新しいアプリケーションは何も送信しません。ローカル開発ではこれをそのまま使ってください。各メールの送信者、受信者、件名、プレーンテキスト本文を`info`レベルに、HTML本文を`debug`レベルに記録するので、アプリケーションが送信するはずの内容を読めます。
 
-Sometimes one kind of email should go through a different provider, such as receipts through SES while the rest of your email goes through Resend. To send one email through a mailer other than the default, start with `mail.Use` and the mailer's name instead of `mail.To`:
+レシートはSES、それ以外のメールはResendへ、のように、ある種類のメールだけ別のプロバイダを通したいことがあります。デフォルト以外のメーラで1通のメールを送るには、`mail.To`の代わりに`mail.Use`とメーラ名から始めます。
 
 ```go
 err := mail.Use("ses").To(customer).Send(r, mails.OrderShipped{Order: order})
@@ -67,7 +67,7 @@ err := mail.Use("ses").To(customer).Send(r, mails.OrderShipped{Order: order})
 <a name="resend"></a>
 ### Resend
 
-[Resend](https://resend.com) needs only an API key, so it's the shortest path from the `log` mailer to real email. Set `RESEND_API_KEY` to your API key, and select the mailer:
+[Resend](https://resend.com)はAPIキーだけで使えるので、`log`メーラから実際のメール送信までの最短ルートです。`RESEND_API_KEY`にAPIキーを設定し、メーラを選択します。
 
 ```ini
 MAIL_MAILER=resend
@@ -75,9 +75,9 @@ RESEND_API_KEY=re_123
 ```
 
 <a name="transport-options"></a>
-#### Templates and topics
+#### テンプレートとトピック
 
-Resend can store an email's design as a hosted template, and lets recipients unsubscribe by topic. The `mail/resend` package holds both as options that only the `resend` transport reads. List them in a message's `Options`:
+Resendはメールのデザインをホスト型テンプレートとして保存でき、受信者はトピックごとに配信を停止できます。`mail/resend`パッケージは、`resend`トランスポートだけが読むオプションとしてこの両方を提供します。メッセージの`Options`に列挙します。
 
 ```go
 import (
@@ -103,12 +103,12 @@ changelog := mail.Message{
 }
 ```
 
-A Resend template supplies the body, so the first message has no `View`, `HTML`, or `Text`. Other transports ignore Resend's options, so a template email fails on SES, which has no body to send.
+Resendのテンプレートが本文を用意するので、最初のメッセージには`View`、`HTML`、`Text`がありません。他のトランスポートはResendのオプションを無視するため、テンプレートのメールは本文がなくSESでは失敗します。
 
 <a name="amazon-ses"></a>
 ### Amazon SES
 
-To send through Amazon SES, select the `ses` mailer. If you verified your domain in a different region from `AWS_DEFAULT_REGION`, set `SES_REGION` to that region. You may also set `SES_CONFIGURATION_SET` to use a configuration set for every email:
+Amazon SESで送信するには、`ses`メーラを選択します。`AWS_DEFAULT_REGION`と異なるリージョンでドメインを検証した場合は、`SES_REGION`をそのリージョンに設定します。すべてのメールに設定セットを使うために`SES_CONFIGURATION_SET`も設定できます。
 
 ```ini
 MAIL_MAILER=ses
@@ -116,18 +116,18 @@ SES_REGION=eu-west-1
 SES_CONFIGURATION_SET=transactional
 ```
 
-The `ses` mailer reads `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN`. Without them, it finds credentials as an [S3 disk](filesystem.md#aws-credentials) does, including the profile that `AWS_PROFILE` names, or a server's IAM role on an EC2 instance, an ECS task, or an EKS pod. SES sends only from addresses and domains that you've verified with it.
+`ses`メーラは`AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY`、`AWS_SESSION_TOKEN`を読み取ります。これらがなければ、[S3ディスク](filesystem.md#aws-credentials)と同じように認証情報を探します。`AWS_PROFILE`が指すプロファイルや、EC2インスタンス、ECSタスク、EKSポッド上のサーバのIAMロールも含みます。SESは、そのサービスで検証済みのアドレスとドメインからしか送信できません。
 
 <a name="failing-over"></a>
-### Failing over
+### フェイルオーバ
 
-When your provider has an outage, a failover mailer sends through a backup. The built-in `failover` mailer tries `resend`, then `ses`, and logs a warning when one fails before moving on to the next. To use it, select it as your default mailer:
+プロバイダで障害が起きたとき、フェイルオーバメーラはバックアップを通じて送信します。組み込みの`failover`メーラは`resend`、次に`ses`を試し、失敗したときは警告をログに出して次のメーラへ移ります。使うには、デフォルトメーラとして選択します。
 
 ```ini
 MAIL_MAILER=failover
 ```
 
-To fail over in a different order, or between other mailers, list the mailers it tries, in order, in the [`configure` function](configuration.md#changing-laravels-configuration) of your options in `bootstrap/app.go`:
+別の順序や別のメーラ間でフェイルオーバするには、`bootstrap/app.go`のオプションの[`configure`関数](configuration.md#changing-laravels-configuration)で、試すメーラを順に列挙します。
 
 ```go
 // bootstrap/app.go
@@ -137,9 +137,9 @@ func configure(cfg *config.Config, env *config.Env) {
 ```
 
 <a name="defining-your-own-mailers"></a>
-### Defining your own mailers
+### 独自のメーラの定義
 
-When you need another mailer beyond the defaults, like a second Resend account for marketing email, register it in your options' `Register` function in `bootstrap/app.go`, under the name you'll send through. Reading credentials from `app.Env()` respects `.env.testing` and `laraveltest.Env` in tests:
+マーケティングメール用の2つ目のResendアカウントなど、デフォルト以外のメーラが必要になったら、`bootstrap/app.go`のオプションの`Register`関数で、送信に使う名前で登録します。`app.Env()`から認証情報を読むと、テストで`.env.testing`と`laraveltest.Env`が尊重されます。
 
 ```go
 // bootstrap/app.go
@@ -152,17 +152,17 @@ func Options() laravel.Options {
 
 			return nil
 		},
-		// ...
+		// …
 	}
 }
 ```
 
-You may then send through the mailer by name: `mail.Use("marketing").To(user).Queue(r, mails.Changelog{})`. To add a mailer for a provider that Laravel doesn't include, [write a transport](#writing-a-transport) of your own.
+あとは名前を指定してこのメーラから送信できます: `mail.Use("marketing").To(user).Queue(r, mails.Changelog{})`。Laravelが含まないプロバイダのメーラを追加するには、[トランスポートを作成](#writing-a-transport)してください。
 
 <a name="writing-mailables"></a>
-## Writing mailables
+## Mailableの記述
 
-A mailable is a type representing one kind of email, typically placed in your application's `mails` package. Its `Build` method returns the `mail.Message` to send. For example, suppose your application has an `Order` [model](models.md):
+Mailableは、1種類のメールを表す型で、通常はアプリケーションの`mails`パッケージに置きます。その`Build`メソッドが送信する`mail.Message`を返します。例として、アプリケーションに`Order`[モデル](models.md)があるとします。
 
 ```go
 // mails/order_shipped.go
@@ -190,13 +190,13 @@ func (m OrderShipped) Build(ctx context.Context) mail.Message {
 }
 ```
 
-`View` names the email's view, so `mails.order-shipped` renders `resources/views/mails/order-shipped.html`. `Data` is what the view displays. Passing the mailable itself lets the view read each field by its name, like `{{.Order.ID}}`.
+`View`はメールのビューを名前で指定するので、`mails.order-shipped`は`resources/views/mails/order-shipped.html`を描画します。`Data`はビューが表示する内容です。Mailable自体を渡すと、ビューは`{{.Order.ID}}`のように各フィールドを名前で読めます。
 
-Laravel renders that view as the email's HTML body, and automatically generates a matching [plain text version](#plain-text-versions) from it, so mail clients and spam filters receive both formats without you maintaining two templates.
+LaravelはそのビューをメールのHTML本文として描画し、それと対応する[プレーンテキスト版](#plain-text-versions)を自動的に生成するので、2つのテンプレートを管理しなくても、メールクライアントとスパムフィルタは両方の形式を受け取ります。
 
-The code that sends the email fills in the mailable's fields, and Laravel calls `Build` when that code calls `Send` or `Queue`. Use the `ctx` that `Build` receives to read your configuration or build a URL. URLs start with your `APP_URL`, as they do in the email's view.
+メールを送るコードがMailableのフィールドを埋め、そのコードが`Send`または`Queue`を呼んだときにLaravelが`Build`を呼びます。設定を読んだりURLを組み立てたりするには、`Build`が受け取る`ctx`を使います。URLはメールのビューと同じく、`APP_URL`で始まります。
 
-A mailable may also name its own recipients and attachments in its message, for example an invoice email that always goes to the user it's about. `To`, `CC`, `BCC`, and `ReplyTo` take [addresses](#recipients), and `Attachments` takes [attachments](#attachments):
+Mailableはメッセージ内で受信者や添付ファイルを自分で指定することもできます。たとえば、必ず対象のユーザーに届く請求書メールです。`To`、`CC`、`BCC`、`ReplyTo`は[アドレス](#recipients)を、`Attachments`は[添付ファイル](#attachments)を受け取ります。
 
 ```go
 type InvoicePaid struct {
@@ -219,28 +219,28 @@ func (m InvoicePaid) Build(ctx context.Context) mail.Message {
 ```
 
 <a name="the-message"></a>
-### The message
+### メッセージ
 
-`mail.Message` holds everything about an email, and a mailable sets only the fields its email needs:
+`mail.Message`はメールに関するすべてを保持し、Mailableはそのメールに必要なフィールドだけを設定します。
 
-| Field | Sets |
+| フィールド | 設定内容 |
 | --- | --- |
-| `From` | The sender, instead of `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME`. |
-| `ReplyTo` | Addresses that replies go to. |
-| `To`, `CC`, `BCC` | Recipients, added to the recipients the code that sends names. |
-| `Subject` | The subject. |
-| `View` | The name of the view that renders the HTML body, and a text body generated from the same view. |
-| `Data` | What `View` and `TextView` display. |
-| `TextView` | The name of a [`.txt` view](#plain-text-versions) that renders the text body, instead of the generated one. |
-| `HTML` | An HTML body you built yourself (for example, with a Markdown renderer) for an email without a `View`. |
-| `Text` | The plain text body, instead of the generated one. With `Text` and no `View`, the email has only a text body. |
-| `Attachments` | [Files to attach](#attachments). |
-| `Inline` | [Inline images](#inline-images), by content ID. |
-| `Headers` | Custom headers, like `List-Unsubscribe`. |
-| `Tags` | Names and values that the provider stores with the email, for filtering and webhooks. |
-| `Options` | Options for one provider, like a [Resend template](#transport-options). |
+| `From` | `MAIL_FROM_ADDRESS`と`MAIL_FROM_NAME`の代わりに使う送信者。 |
+| `ReplyTo` | 返信の送信先となるアドレス。 |
+| `To`, `CC`, `BCC` | 受信者。送信するコードが指定した受信者に追加される。 |
+| `Subject` | 件名。 |
+| `View` | HTML本文を描画するビューの名前と、同じビューから生成されるテキスト本文。 |
+| `Data` | `View`と`TextView`が表示する内容。 |
+| `TextView` | 生成されたものの代わりにテキスト本文を描画する[`.txt`ビュー](#plain-text-versions)の名前。 |
+| `HTML` | `View`を持たないメール用に、自分で組み立てたHTML本文（たとえばMarkdownレンダラで生成したもの）。 |
+| `Text` | 生成されたものの代わりに使うプレーンテキスト本文。`Text`を指定して`View`がなければ、メールはテキスト本文だけを持ちます。 |
+| `Attachments` | [添付するファイル](#attachments)。 |
+| `Inline` | コンテンツIDで指定する[インライン画像](#inline-images)。 |
+| `Headers` | `List-Unsubscribe`のようなカスタムヘッダ。 |
+| `Tags` | プロバイダがメールと一緒に保存する名前と値。フィルタやWebhookに使う。 |
+| `Options` | [Resendテンプレート](#transport-options)のような、プロバイダ1つ分のオプション。 |
 
-Because `mail.Message` is a mailable too, you may send quick one-off emails without defining a type, for example a note to your operations team when a nightly import finishes:
+`mail.Message`もまたMailableなので、型を定義せずに簡単な1回限りのメールを送れます。たとえば夜間のインポートが終わったことを運用チームに知らせるメモなどです。
 
 ```go
 err := mail.To(mail.Addr("ops@example.com")).Send(ctx, mail.Message{
@@ -250,9 +250,9 @@ err := mail.To(mail.Addr("ops@example.com")).Send(ctx, mail.Message{
 ```
 
 <a name="mail-views"></a>
-## Mail views
+## メールビュー
 
-Mail views are `html/template` files in `resources/views`, like your application's other [views](views.md). Rendering `mail::layout` wraps your email in Laravel's responsive layout, complete with a header that shows your logo or `APP_NAME` linked to `APP_URL`, and a footer. Place your email's body in the layout's `content` block:
+メールビューは`resources/views`にある`html/template`ファイルで、アプリケーションの他の[ビュー](views.md)と同じです。`mail::layout`を描画すると、メールはLaravelのレスポンシブなレイアウトで包まれ、ロゴまたは`APP_NAME`を`APP_URL`にリンクしたヘッダと、フッタが付きます。メールの本文はレイアウトの`content`ブロックに置きます。
 
 ```html
 <!-- resources/views/mails/order-shipped.html -->
@@ -281,27 +281,27 @@ Mail views are `html/template` files in `resources/views`, like your application
 {{define "delivery"}}<strong>Estimated delivery</strong><br>{{.Order.ETA}}{{end}}
 ```
 
-Email often goes out from a job or a command, so mail views render without a request, even when a handler sends the email. You may still use `route`, `url`, and `config`, and their URLs start with `APP_URL`. Functions that read the request, such as `old`, `csrfField`, and `session`, fail the render.
+メールはジョブやコマンドから送られることが多いので、ハンドラがメールを送る場合でも、メールビューはリクエストなしで描画されます。`route`、`url`、`config`は引き続き使え、それらのURLは`APP_URL`で始まります。`old`、`csrfField`、`session`のようにリクエストを読む関数は描画を失敗させます。
 
-To show your logo in the header, set `MAIL_LOGO_URL` to a public URL. Use a PNG 64 pixels tall and at most 400 pixels wide, because Gmail and Outlook don't show SVG images.
+ヘッダにロゴを表示するには、`MAIL_LOGO_URL`に公開URLを設定します。高さ64ピクセル、幅最大400ピクセルのPNGを使ってください。GmailとOutlookはSVG画像を表示しないためです。
 
 <a name="mail-components"></a>
-### Mail components
+### メールコンポーネント
 
-![An order-shipped email with an estimated delivery date range and a Track your order button](images/mail-order-shipped.webp)
+![配送予定日の範囲と「Track your order」ボタンを含む注文発送メール](images/mail-order-shipped.webp)
 
-Laravel's built-in mail components give your emails a clean, modern design that works well for most applications, and save you from wrestling with email HTML and inline styles. Each component takes one value, so pass a button its settings with `dict`, and pass a component that wraps content a block of your own with `render`, as shown above:
+Laravelの組み込みメールコンポーネントは、ほとんどのアプリケーションに合うクリーンでモダンなデザインをメールに与え、メール用HTMLやインラインスタイルとの格闘から解放してくれます。各コンポーネントは値1つを受け取るので、ボタンには`dict`で設定を渡し、内容を包むコンポーネントには上の例のように`render`で自分のブロックを渡します。
 
-| Component | Shows |
+| コンポーネント | 表示内容 |
 | --- | --- |
-| `{{template "mail::button" (dict "Label" "Pay" "URL" .URL)}}` | A link styled as a button: black, or white with a border when you add `"Secondary" true`. Add `"Align" "center"` or `"Align" "right"` to move it. |
-| `{{template "mail::panel" (render "eta" .)}}` | A box that sets content apart. |
-| `{{template "mail::table" (render "items" .)}}` | A wrapper for an HTML `<table>`. |
-| `{{template "mail::subcopy" (render "link" .)}}` | Fine print below the body. Put it in the `subcopy` block. |
-| `{{template "mail::header"}}` | The header row that `mail::layout` shows. |
-| `{{template "mail::footer" "Acme Inc."}}` | The footer that `mail::layout` shows. |
+| `{{template "mail::button" (dict "Label" "Pay" "URL" .URL)}}` | ボタン風のリンク：黒、または`"Secondary" true`を加えると枠付きの白。位置は`"Align" "center"`または`"Align" "right"`で動かせる。 |
+| `{{template "mail::panel" (render "eta" .)}}` | 内容を区切る枠。 |
+| `{{template "mail::table" (render "items" .)}}` | HTMLの`<table>`のラッパ。 |
+| `{{template "mail::subcopy" (render "link" .)}}` | 本文の下に置く補足。`subcopy`ブロックに置く。 |
+| `{{template "mail::header"}}` | `mail::layout`が表示するヘッダ行。 |
+| `{{template "mail::footer" "Acme Inc."}}` | `mail::layout`が表示するフッタ。 |
 
-`render` runs one of the view's own `{{define}}` blocks with the value you pass it, and returns the block's HTML. For example, the block that a table wraps may loop over the order's items:
+`render`は、渡した値でビュー自身の`{{define}}`ブロックの1つを実行し、そのブロックのHTMLを返します。たとえば、テーブルが包むブロックは注文の商品をループできます。
 
 ```html
 {{template "mail::table" (render "items" .)}}
@@ -314,22 +314,22 @@ Laravel's built-in mail components give your emails a clean, modern design that 
 {{end}}
 ```
 
-`mail::layout` has these blocks:
+`mail::layout`には次のブロックがあります。
 
-| Block | Holds | Default |
+| ブロック | 内容 | デフォルト |
 | --- | --- | --- |
-| `content` | The email's body | Empty |
-| `subcopy` | Fine print, like the button's URL | Empty |
-| `header` | The header row | `{{template "mail::header"}}` |
-| `footer` | The footer | `© {{config.App.Name}}. All rights reserved.` |
-| `head` | Extra tags in `<head>` | Empty |
+| `content` | メールの本文 | 空 |
+| `subcopy` | ボタンのURLのような補足 | 空 |
+| `header` | ヘッダ行 | `{{template "mail::header"}}` |
+| `footer` | フッタ | `© {{config.App.Name}}. All rights reserved.` |
+| `head` | `<head>`内の追加タグ | 空 |
 
-The layout reads your application's name, URL, and logo with `config` (for example, `{{config.App.Name}}`), and your own mail views may do the same.
+レイアウトはアプリケーションの名前、URL、ロゴを`config`で読み出し（たとえば`{{config.App.Name}}`）、自分のメールビューでも同じことができます。
 
 <a name="plain-text-versions"></a>
-### Plain text versions
+### プレーンテキスト版
 
-Some people read email as plain text, and spam filters trust an email more when it has a text body. Laravel generates a text body for every email by rendering the view a second time with simplified component markup, and converting that HTML into plain text. The order email above becomes:
+メールをプレーンテキストで読む人もいますし、スパムフィルタはテキスト本文があるメールをより信用します。Laravelはすべてのメールにテキスト本文を生成します。ビューを簡略化したコンポーネントのマークアップでもう一度描画し、そのHTMLをプレーンテキストに変換します。上の注文メールはこうなります。
 
 ```text
 Acme: https://acme.test
@@ -349,9 +349,9 @@ Track your order: https://acme.test/orders/42
 © Acme. All rights reserved.
 ```
 
-During the second render, `isText` is true, so your own views may leave out markup that has no place in text, like `{{if not isText}}<img src="https://acme.test/images/hero.png" alt="">{{end}}`.
+2回目の描画では`isText`がtrueなので、自分のビューはテキストに置けないマークアップを省けます。たとえば`{{if not isText}}<img src="https://acme.test/images/hero.png" alt="">{{end}}`です。
 
-If you'd rather write the text body yourself, add a `.txt` view with the same name (for example, `resources/views/mails/order-shipped.txt`) and set the message's `TextView` to `mails.order-shipped`. `text/template` renders the file and escapes nothing, so `&` and `<` show as they are:
+テキスト本文を自分で書きたい場合は、同じ名前の`.txt`ビュー（たとえば`resources/views/mails/order-shipped.txt`）を追加し、メッセージの`TextView`に`mails.order-shipped`を設定します。`text/template`はファイルを描画し、エスケープを何もしないので、`&`と`<`はそのまま表示されます。
 
 ```text
 Your order #{{.Order.ID}} shipped, and arrives {{.Order.ETA}}.
@@ -359,12 +359,12 @@ Your order #{{.Order.ID}} shipped, and arrives {{.Order.ETA}}.
 Track it at {{route "orders.show" "order" .Order.ID}}
 ```
 
-For a text body that needs no view at all, set the message's `Text`.
+ビューをまったく必要としないテキスト本文には、メッセージの`Text`を設定します。
 
 <a name="customizing-the-layout"></a>
-### Customizing the layout
+### レイアウトのカスタマイズ
 
-To give every email the same footer, header, or extra CSS, write your own base view. Render `mail::layout` and define the blocks you want to change:
+すべてのメールに同じフッタ、ヘッダ、追加CSSを持たせるには、自分のベースビューを書きます。`mail::layout`を描画し、変更したいブロックを定義します。
 
 ```html
 <!-- resources/views/mails/base.html -->
@@ -378,7 +378,7 @@ To give every email the same footer, header, or extra CSS, write your own base v
 {{define "head"}}<style>.content h1 { font-size: 20px; }</style>{{end}}
 ```
 
-Then render your base view instead of `mail::layout`:
+次に、`mail::layout`の代わりに自分のベースビューを描画します。
 
 ```html
 <!-- resources/views/mails/order-shipped.html -->
@@ -395,34 +395,34 @@ Then render your base view instead of `mail::layout`:
 {{end}}
 ```
 
-To change a block for a single email, define it in that email's view instead. The generated text body uses your blocks too. CSS in the `head` block may restyle headings, paragraphs, links, lists, and tables. It can't change the components' colors, because some mail clients ignore `<style>` blocks, so the components set their styles inline. To change those, [copy the components](#customizing-the-components).
+1通のメールだけブロックを変えるには、そのメールのビューで定義します。生成されるテキスト本文もあなたのブロックを使います。`head`ブロックのCSSで変更できるのは、見出し、段落、リンク、リスト、テーブルのスタイルです。`<style>`ブロックを無視するメールクライアントがあるため、コンポーネントはスタイルをインラインで設定しており、コンポーネントの色は変更できません。それを変えるには、[コンポーネントをコピー](#customizing-the-components)してください。
 
 <a name="customizing-the-components"></a>
-### Customizing the components
+### コンポーネントのカスタマイズ
 
-To change the components or the layout itself, copy Laravel's view into `resources/views/vendor/mail/` and edit your copy. The `vendor:publish` command copies one component, like the button:
+コンポーネントやレイアウト自体を変えるには、Laravelのビューを`resources/views/vendor/mail/`にコピーして、コピーを編集します。`vendor:publish`コマンドはコンポーネントを1つ（たとえばボタン）コピーします。
 
 ```shell
 laravel vendor:publish mail button
 ```
 
-Run the command without a component's name to copy every component and the layout. Laravel then renders your copy wherever an email uses that component, including Laravel's own password reset and verification emails, and keeps using its own view for each one you didn't copy:
+コンポーネント名を付けずにコマンドを実行すると、すべてのコンポーネントとレイアウトをコピーします。その後Laravelは、メールがそのコンポーネントを使う箇所すべてで（Laravel自身のパスワードリセットメールや認証メールも含む）あなたのコピーを描画し、コピーしなかったものにはLaravel自身のビューを使い続けます。
 
-| Laravel's view | Your copy |
+| Laravelのビュー | 自分のコピー |
 | --- | --- |
 | `mail::button` | `resources/views/vendor/mail/button.html` |
 | `mail::layout` | `resources/views/vendor/mail/layout.html` |
 
-Each component's view has an `{{if isText}}` branch, which writes the component's markup for the text render (for example, the button's label and URL). Keep that branch when you change the component's HTML.
+各コンポーネントのビューには`{{if isText}}`の分岐があり、テキスト描画用のコンポーネントのマークアップ（たとえばボタンのラベルとURL）を書き出します。コンポーネントのHTMLを変えるときは、この分岐を残してください。
 
 <a name="outlook"></a>
 > [!NOTE]
-> Because `html/template` strips HTML comments, use `{{mso ...}}` to emit Outlook conditional comments (`<!--[if mso]>...<![endif]-->`). `mso` writes unescaped markup, so pass only literal strings written in the view, never user data.
+> `html/template`はHTMLコメントを除去するため、Outlookの条件付きコメント（`<!--[if mso]>...<![endif]-->`）を出力するには`{{mso ...}}`を使います。`mso`はエスケープされていないマークアップを書き出すので、ビューに書いたリテラル文字列だけを渡し、ユーザーデータは決して渡さないでください。
 
 <a name="previewing-mail"></a>
-### Previewing mail
+### メールのプレビュー
 
-While designing an email, you can preview it in your browser without sending it. `mail.Render` returns the `*mail.Email` that a transport would receive, so a route that you register only in the local environment may return the email's HTML:
+メールをデザインしながら、送信せずにブラウザでプレビューできます。`mail.Render`はトランスポートが受け取るはずの`*mail.Email`を返すので、ローカル環境だけで登録するルートからメールのHTMLを返せます。
 
 ```go
 // handlers/mailpreview/mailpreview.go
@@ -453,9 +453,9 @@ func OrderShipped(r *web.Request) *web.Response {
 ```
 
 <a name="sending-mail"></a>
-## Sending mail
+## メール送信
 
-To send a mailable, name its recipients with `mail.To` and call `Queue` or `Send`. Most handlers should queue email, so the response doesn't wait on the mail provider and a queue worker can retry a failed send. For example, this handler ships an order and emails the customer:
+Mailableを送るには、`mail.To`で受信者を指定し、`Queue`または`Send`を呼びます。ほとんどのハンドラはメールをキューに入れるべきです。そうすればレスポンスがメールプロバイダを待たず、失敗した送信はキューワーカがリトライできます。たとえば、次のハンドラは注文を発送し、顧客にメールを送ります。
 
 ```go
 package orders
@@ -480,7 +480,7 @@ func Ship(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Ship the order...
+	// 注文を発送する
 
 	if err := mail.To(customer).Queue(r, mails.OrderShipped{Order: order}); err != nil {
 		return web.Fail(err)
@@ -490,27 +490,27 @@ func Ship(r *web.Request) *web.Response {
 }
 ```
 
-A [queued job](queues.md), a [command](console.md), or a function deeper in your application sends email as this handler does, but passes the `ctx` it received instead of `r`.
+[キューに入ったジョブ](queues.md)、[コマンド](console.md)、またはアプリケーションのより深い場所にある関数も、このハンドラと同じようにメールを送りますが、`r`の代わりに受け取った`ctx`を渡します。
 
-Both methods render and check the email before they return, so a view that fails to render, an invalid address, or a missing recipient returns an error at the call site before anything reaches your mail provider:
+どちらのメソッドも返る前にメールを描画してチェックするので、描画に失敗するビュー、無効なアドレス、受信者の不足は、何かがメールプロバイダに届く前に呼び出し元でエラーを返します。
 
-- **`Queue`** pushes the rendered email onto your [queue](#queueing-mail), and returns right away while a queue worker delivers it, with retries that survive crashes and deploys.
-- **`Send`** delivers the email straight away and waits for the provider's answer, returning the provider's error when it refuses the email. Laravel doesn't retry a failed send, so use `Send` in a command, or in a job that retries on its own:
+- **`Queue`** は描画済みのメールを[キュー](#queueing-mail)にプッシュし、キューワーカが配信するのを待たずにすぐ返ります。リトライはクラッシュやデプロイをまたいで生き残ります。
+- **`Send`** はメールをすぐに配信し、プロバイダの返答を待ち、プロバイダが受け付けなければそのエラーを返します。Laravelは失敗した送信をリトライしないので、`Send`はコマンドか、自前でリトライするジョブで使ってください。
 
 ```go
 err := mail.To(customer).Send(ctx, mails.OrderShipped{Order: order})
 ```
 
-If a mailable already names its recipients in its message, as [`InvoicePaid`](#writing-mailables) does, you may skip `mail.To` and pass the mailable straight to `mail.Queue` or `mail.Send`:
+Mailableが[`InvoicePaid`](#writing-mailables)のようにメッセージ内で受信者を既に指定している場合は、`mail.To`を省いて、Mailableを直接`mail.Queue`または`mail.Send`に渡せます。
 
 ```go
 err := mail.Queue(r, mails.InvoicePaid{User: user, Number: 42, PDF: pdf})
 ```
 
 <a name="recipients"></a>
-### Recipients
+### 受信者
 
-`To`, `CC`, and `BCC` take any number of values that have a `MailAddress` method, including `mail.Address`. Give your `User` model this method in `models/user.go` so you may pass a user directly:
+`To`、`CC`、`BCC`は、`MailAddress`メソッドを持つ任意の数の値を受け取ります。`mail.Address`も含みます。`User`モデルに`models/user.go`でこのメソッドを与え、ユーザーを直接渡せるようにします。
 
 ```go
 // models/user.go
@@ -519,7 +519,7 @@ func (u User) MailAddress() mail.Address {
 }
 ```
 
-Give any other model that receives email a `MailAddress` method of its own, for example a team that receives its invoices at a billing address. For literal email addresses, use `mail.Addr(email, name...)`, which builds a `mail.Address`. Each call adds recipients and returns a new mailer, so you may chain the calls, and keep a mailer to send several emails to the same people:
+メールを受け取る他のモデルにも独自の`MailAddress`メソッドを与えてください。たとえば、請求書を請求先アドレスで受け取るチームです。リテラルのメールアドレスには`mail.Addr(email, name...)`を使うと`mail.Address`を組み立てます。各呼び出しは受信者を追加して新しいメーラを返すので、呼び出しを連鎖させたり、メーラを保持して同じ相手に複数のメールを送ったりできます。
 
 ```go
 mail.To(user)
@@ -533,7 +533,7 @@ mail.To(user).
 	BCC(mail.Addr("audit@example.com"))
 ```
 
-The signed-in user is a `*models.User`, which has the same method, so a handler may send straight to them. For example, suppose your application defines a `Welcome` mailable:
+サインイン中のユーザーは`*models.User`で同じメソッドを持つので、ハンドラから直接送れます。例として、アプリケーションが`Welcome`Mailableを定義しているとします。
 
 ```go
 func ResendWelcome(r *web.Request) *web.Response {
@@ -546,9 +546,9 @@ func ResendWelcome(r *web.Request) *web.Response {
 ```
 
 <a name="queueing-mail"></a>
-### Queueing mail
+### メールのキュー投入
 
-`Queue` sends the email from a [queue worker](queues.md#running-the-worker), which retries it when the provider fails. Queued email goes to the connection and queue that `MAIL_QUEUE_CONNECTION` and `MAIL_QUEUE` name. Before you call `Queue`, you may delay the email and choose where its job goes. In the `Ship` handler above:
+`Queue`は[キューワーカ](queues.md#running-the-worker)からメールを送り、プロバイダが失敗したときはワーカがリトライします。キューに入れたメールは、`MAIL_QUEUE_CONNECTION`と`MAIL_QUEUE`が指定する接続とキューへ送られます。`Queue`を呼ぶ前に、メールの遅延とジョブの送り先を選べます。上の`Ship`ハンドラでは。
 
 ```go
 err := mail.To(customer).
@@ -558,14 +558,14 @@ err := mail.To(customer).
 	Queue(r, mails.OrderShipped{Order: order})
 ```
 
-A worker tries to send each queued email three times. It waits 10 seconds before the second try and a minute before the third. If your mail provider is down for longer than that, the email becomes a [failed job](queues.md#failed-jobs), and the customer doesn't receive it. To keep trying for longer, set `MAIL_TRIES` and `MAIL_BACKOFF` in `.env`. These variables cover all queued email, including the password reset and verification emails that Laravel sends:
+ワーカはキューに入れた各メールの送信を3回試みます。2回目の前に10秒、3回目の前に1分待ちます。メールプロバイダがそれより長く停止していると、メールは[失敗したジョブ](queues.md#failed-jobs)になり、顧客には届きません。もっと長く試し続けるには、`.env`で`MAIL_TRIES`と`MAIL_BACKOFF`を設定します。これらの変数は、Laravelが送るパスワードリセットメールや認証メールを含む、すべてのキューに入れたメールに適用されます。
 
 ```ini
 MAIL_TRIES=8
 MAIL_BACKOFF=10,60,600
 ```
 
-With these values, the worker waits 10 seconds, then a minute, then 10 minutes before each remaining try. To choose different values for one email, call `Tries` and `Backoff` before you queue it:
+これらの値では、ワーカは残りの各試行の前に10秒、1分、10分と待ちます。1通のメールだけ別の値にするには、キューに入れる前に`Tries`と`Backoff`を呼びます。
 
 ```go
 err := mail.To(customer).
@@ -574,7 +574,7 @@ err := mail.To(customer).
 	Queue(r, mails.OrderShipped{Order: order})
 ```
 
-The email's content is fixed when you queue it, so a delayed email shows the order as it was then. When an email must show data as of sending, dispatch a [job](queues.md) of your own that loads the data and calls `Send`:
+メールの内容はキューに入れた時点で確定するので、遅延したメールはその時点の注文を表示します。送信時点のデータを表示する必要があるメールは、データを読み込んで`Send`を呼ぶ[ジョブ](queues.md)を自分でディスパッチします。
 
 ```go
 // jobs/send_delivery_update.go
@@ -610,9 +610,9 @@ func (j SendDeliveryUpdate) Handle(ctx context.Context) error {
 ```
 
 <a name="sending-in-the-background"></a>
-### Sending in the background
+### バックグラウンドで送信する
 
-If you want to send an email without waiting for your mail provider and without running a queue worker, send it as [background work](context.md#background-work). In the `Ship` handler above, the handler then returns without waiting for the provider:
+メールプロバイダを待たず、キューワーカも動かさずにメールを送りたい場合は、[バックグラウンド作業](context.md#background-work)として送ります。上の`Ship`ハンドラでは、ハンドラはプロバイダを待たずに返ります。
 
 ```go
 r.Background(func(ctx context.Context) error {
@@ -622,15 +622,15 @@ r.Background(func(ctx context.Context) error {
 return web.RedirectRoute("orders.show", &order)
 ```
 
-Inside a [transaction](database.md#transactions), the background send starts once the transaction commits, and a rollback discards it. Laravel reports a failed send, and the server waits for background sends to finish when it shuts down. However, background work isn't stored anywhere, so a failed send isn't retried and a crash loses the email. Use [`Queue`](#queueing-mail) for email that must arrive.
+[トランザクション](database.md#transactions)の中では、バックグラウンド送信はトランザクションのコミット後に始まり、ロールバックすると破棄されます。Laravelは失敗した送信を報告し、サーバはシャットダウン時にバックグラウンド送信の完了を待ちます。ただしバックグラウンド作業はどこにも保存されないので、失敗した送信はリトライされず、クラッシュするとメールは失われます。必ず届けたいメールには[`Queue`](#queueing-mail)を使ってください。
 
 > [!NOTE]
-> `Queue` automatically waits for an active [database transaction](database.md#transactions) to commit before dispatching, whereas `Send` delivers immediately. If you call `Send` inside a transaction, wrap it in [`db.AfterCommit`](database.md#after-commit-work).
+> `Queue`は、ディスパッチする前にアクティブな[データベーストランザクション](database.md#transactions)がコミットされるのを自動的に待ちますが、`Send`はすぐに配信します。トランザクションの中で`Send`を呼ぶ場合は、[`db.AfterCommit`](database.md#after-commit-work)で包んでください。
 
 <a name="attachments"></a>
-## Attachments
+## 添付ファイル
 
-To attach files to an email, list them in the message's `Attachments`. For example, this mailable attaches an invoice PDF that your application rendered, along with your terms of service:
+メールにファイルを添付するには、メッセージの`Attachments`に列挙します。たとえば、次のMailableはアプリケーションがレンダリングした請求書PDFと、利用規約を添付します。
 
 ```go
 type InvoicePaid struct {
@@ -651,18 +651,18 @@ func (m InvoicePaid) Build(ctx context.Context) mail.Message {
 }
 ```
 
-A file may come from memory, from your application's own files, from a storage disk, or from the web. Laravel has a function for each source:
+ファイルはメモリ、アプリケーション自身のファイル、ストレージディスク、Webのいずれからでも取り込めます。Laravelにはそれぞれの出所ごとに関数があります。
 
-| Function | Attaches |
+| 関数 | 添付するもの |
 | --- | --- |
-| `AttachData(data, name)` | Bytes you already have in memory, like a PDF your application generated. |
-| `AttachUpload(upload, name)` | A file that the visitor [uploaded](requests.md#files) with the current request. |
-| `AttachFile(path)` | A file shipped with your application. A relative path is relative to your application's base path. |
-| `AttachDisk(disk, name)` | A file on one of your application's [storage disks](filesystem.md) (like S3) by the disk's name. |
-| `AttachFS(fsys, name)` | A file in any `fs.FS`, including embedded files. |
-| `AttachURL(url)` | A file at an HTTPS URL. Resend fetches it itself, and other transports download it. |
+| `AttachData(data, name)` | メモリに既にあるバイト列。アプリケーションが生成したPDFなど。 |
+| `AttachUpload(upload, name)` | 現在のリクエストで訪問者が[アップロード](requests.md#files)したファイル。 |
+| `AttachFile(path)` | アプリケーションに同梱したファイル。相対パスはアプリケーションのベースパスからの相対です。 |
+| `AttachDisk(disk, name)` | ディスク名で指定する、アプリケーションの[ストレージディスク](filesystem.md)（S3など）上のファイル。 |
+| `AttachFS(fsys, name)` | 埋め込みファイルを含む、任意の`fs.FS`内のファイル。 |
+| `AttachURL(url)` | HTTPS URLにあるファイル。Resendは自分で取得し、他のトランスポートはダウンロードします。 |
 
-An email's attachments may total up to 25 MiB. You may chain `As` and `WithMime` on any attachment to set the file name and content type that the recipient sees. By default, the name is the last part of the path or URL, and the content type follows the name's extension, like `application/pdf` for `Contract.pdf`:
+メールの添付ファイルは合計25 MiBまでです。どの添付にも`As`と`WithMime`を連鎖させて、受信者が見るファイル名とコンテンツタイプを設定できます。デフォルトでは、名前はパスまたはURLの最後の部分で、コンテンツタイプは名前の拡張子に従います。たとえば`Contract.pdf`なら`application/pdf`です。
 
 ```go
 mail.AttachURL("https://acme.test/guides/onboarding").
@@ -670,9 +670,9 @@ mail.AttachURL("https://acme.test/guides/onboarding").
 	WithMime("application/pdf")
 ```
 
-`AttachFile`, `AttachDisk`, `AttachFS`, and `AttachURL` read the file when the email is sent. A queued email's job stores only where each of those files is, so the file must still exist when the worker sends the email, and `Queue` returns an error for an attachment from `AttachFS`, which the job can't store. `AttachData` and `AttachUpload` are the exceptions, because the job holds their bytes.
+`AttachFile`、`AttachDisk`、`AttachFS`、`AttachURL`はメールを送るときにファイルを読みます。キューに入れたメールのジョブはそれらのファイルがどこにあるかだけを保存するので、ワーカがメールを送るときにもファイルが存在していなければなりません。また`Queue`は、ジョブが保存できない`AttachFS`からの添付ではエラーを返します。`AttachData`と`AttachUpload`は例外で、ジョブがバイト列を保持します。
 
-Laravel deletes an uploaded file once the response is sent, so `AttachUpload` reads the file when you call `Send` or `Queue`. It detects the content type from the file's contents, rather than trusting what the visitor's browser claims. For example, this handler emails the user a copy of the signed contract they upload:
+Laravelはレスポンスを送った後にアップロードファイルを削除するので、`AttachUpload`は`Send`または`Queue`を呼んだ時点でファイルを読みます。コンテンツタイプは、訪問者のブラウザの申告を信じず、ファイルの内容から検出します。たとえば、次のハンドラはユーザーがアップロードした署名済みコントラクトのコピーをメールで送ります。
 
 ```go
 func StoreContract(r *web.Request) *web.Response {
@@ -699,12 +699,12 @@ func StoreContract(r *web.Request) *web.Response {
 }
 ```
 
-The visitor's browser names the file, so give the attachment a name of your own (like `Contract.pdf`) or pass `contract.Name` to keep the visitor's. The job holds the whole file until a worker sends the email, so for a large file, [store the upload](requests.md#keeping-uploaded-files) on a disk your workers can reach and attach it with `AttachDisk` instead. Make sure the file stays on the disk until the email and any retries are sent, and clean up old attachments with a storage lifecycle rule or a [scheduled task](scheduling.md).
+ファイル名は訪問者のブラウザが決めるので、添付には自分で付けた名前（`Contract.pdf`など）を渡すか、訪問者の名前を残すには`contract.Name`を渡してください。ジョブはワーカがメールを送るまでファイル全体を保持するので、大きなファイルでは[アップロードを保存](requests.md#keeping-uploaded-files)してワーカから届くディスクに置き、代わりに`AttachDisk`で添付します。メールとすべてのリトライが送られるまでファイルがディスクに残るようにし、古い添付はストレージのライフサイクルルールや[スケジュールタスク](scheduling.md)で掃除してください。
 
 <a name="inline-images"></a>
-### Inline images
+### インライン画像
 
-To show an image inside the email, rather than as an attachment, put it in the message's `Inline` under a content ID:
+画像を添付ファイルではなくメール内に表示するには、メッセージの`Inline`にコンテンツIDをキーとして入れます。
 
 ```go
 mail.Message{
@@ -714,21 +714,21 @@ mail.Message{
 }
 ```
 
-The view then shows the image with a `cid:` URL and the same content ID:
+するとビューは`cid:`URLとその同じコンテンツIDで画像を表示します。
 
 ```html
 <img src="cid:logo" alt="Acme">
 ```
 
 <a name="tracing-and-logging"></a>
-## Tracing and logging
+## トレースとログ
 
-When your application [exports traces](tracing.md), Laravel traces each email in a `mail.render` span and a `mail.send` span, inside the span of the request, command, or job that sends it. The spans carry the mailable's type, the mailer, the transport, the email's ID, and how many recipients it has, but never addresses, subjects, or bodies. The Resend and SES mailers use Laravel's [HTTP client](http-client.md), so each `mail.send` span includes a child span for the provider request and the [HTTP client fake](http-client.md#testing) intercepts those requests in tests. Each successful send also writes a `mail sent` line at the `debug` level that names the mailer, the email's ID, and the mailable's type.
+アプリケーションが[トレースを書き出す](tracing.md)とき、Laravelは各メールを`mail.render`スパンと`mail.send`スパンでトレースし、それらは送信元のリクエスト、コマンド、ジョブのスパンの中に置きます。スパンはMailableの型、メーラ、トランスポート、メールのID、受信者数を持ちますが、アドレス、件名、本文は決して持ちません。ResendとSESのメーラはLaravelの[HTTPクライアント](http-client.md)を使うので、各`mail.send`スパンにはプロバイダへのリクエストの子スパンが含まれ、[HTTPクライアントのフェイク](http-client.md#testing)がテストでそれらのリクエストを横取りします。送信が成功するたびに、`debug`レベルでメーラ、メールのID、Mailableの型を記した`mail sent`行も書き出されます。
 
 <a name="writing-a-transport"></a>
-## Writing a transport
+## トランスポートの作成
 
-To deliver email through another provider, such as Postmark, write a transport, which is any type with a `Send(ctx, *mail.Email) error` method. For example, this Postmark transport uses Laravel's [HTTP client](http-client.md), so you can test it with the HTTP client fake:
+Postmarkなど別のプロバイダでメールを配信するには、トランスポートを書きます。トランスポートは`Send(ctx, *mail.Email) error`メソッドを持つ任意の型です。たとえば、次のPostmarkトランスポートはLaravelの[HTTPクライアント](http-client.md)を使うので、HTTPクライアントのフェイクでテストできます。
 
 ```go
 // mails/postmark.go
@@ -767,9 +767,9 @@ func (p Postmark) Send(ctx context.Context, email *mail.Email) error {
 }
 ```
 
-The transport receives an email that Laravel has already rendered and checked. For a provider that takes a raw message, `email.MIME(ctx)` returns the email in MIME form with its attachments. Return provider errors from `Send`, so the code that sent the email receives them and queue workers retry failed deliveries. A `4xx` response from `EnsureSuccessful`, other than `408`, `409`, or `429`, fails a queued email immediately without retrying, because repeating the request would receive the same rejection.
+トランスポートが受け取るメールは、Laravelが描画してチェック済みのものです。生のメッセージを受け取るプロバイダには、`email.MIME(ctx)`が添付ファイル付きのメールをMIME形式で返します。プロバイダのエラーは`Send`から返してください。そうすればメールを送ったコードが受け取り、キューワーカが失敗した配信をリトライします。`EnsureSuccessful`から返る`4xx`応答のうち、`408`、`409`、`429`以外は、同じリクエストを繰り返しても同じ拒否を受け取るだけなので、キューに入れたメールはリトライせず即座に失敗します。
 
-Register the transport as a mailer in your options' `Register` function in `bootstrap/app.go`, under the name that `MAIL_MAILER` selects. This example reads the API token from a `POSTMARK_TOKEN` variable through `app.Env()`:
+トランスポートをメーラとして登録するには、`bootstrap/app.go`のオプションの`Register`関数で、`MAIL_MAILER`が選ぶ名前で登録します。この例は`app.Env()`を通じて`POSTMARK_TOKEN`変数からAPIトークンを読みます。
 
 ```go
 // bootstrap/app.go
@@ -782,21 +782,21 @@ func Options() laravel.Options {
 
 			return nil
 		},
-		// ...
+		// …
 	}
 }
 ```
 
-Then select the mailer and supply its token in `.env`:
+次にメーラを選択し、`.env`でトークンを用意します。
 
 ```ini
 MAIL_MAILER=postmark
 POSTMARK_TOKEN=pm_123
 ```
 
-Registering a mailer with the name of one of Laravel's built-in mailers, like `ses`, replaces Laravel's mailer. If you're shipping a reusable transport in a [package](packages.md), add the mailer from the package's `Register` method with `app.Mailer("postmark", transport)` instead. An application's own mailer with the same name wins.
+Laravelの組み込みメーラ（`ses`など）の名前でメーラを登録すると、Laravelのメーラが置き換わります。[パッケージ](packages.md)で再利用可能なトランスポートを配布する場合は、代わりにパッケージの`Register`メソッドで`app.Mailer("postmark", transport)`を使ってメーラを追加します。同じ名前のアプリケーション自身のメーラが優先されます。
 
-A custom transport may also define provider-specific options, like Resend's templates and topics. An option is a type whose `TransportOption` method returns the option's name. A queued email holds its options as JSON, so the option's type must encode to JSON:
+カスタムトランスポートは、Resendのテンプレートやトピックのように、プロバイダ固有のオプションも定義できます。オプションは、`TransportOption`メソッドがその名前を返す型です。キューに入れたメールはオプションをJSONとして保持するので、オプションの型はJSONにエンコードできる必要があります。
 
 ```go
 type MessageStream struct {
@@ -806,17 +806,17 @@ type MessageStream struct {
 func (MessageStream) TransportOption() string { return "postmark.message_stream" }
 ```
 
-List the option in a message's `Options`, then read it inside your transport's `Send` with the email's `Option` method, which also reports whether the email has one:
+メッセージの`Options`にオプションを列挙し、トランスポートの`Send`の中で、メールの`Option`メソッドで読み取ります。このメソッドはメールにそのオプションがあるかどうかも返します。
 
 ```go
-// When building the message...
+// メッセージを組み立てるとき
 mail.Message{
 	Subject: "Product updates",
 	View:    "mails.updates",
 	Options: []mail.TransportOption{MessageStream{ID: "broadcast"}},
 }
 
-// Inside Postmark's Send...
+// PostmarkのSendの中
 stream, ok, err := email.Option[MessageStream]()
 if err != nil {
 	return err
@@ -827,9 +827,9 @@ if !ok {
 ```
 
 <a name="testing"></a>
-## Testing
+## テスト
 
-When you test code that sends email, you want to know which email it sent and to whom, without reaching a provider. `mailtest.New` gives your test's application a fake mailer that records email instead of sending it. The fake keeps each mailable with the email it rendered, so your assertions can check the mailable's fields as well as the views, and a view that fails to render fails the test:
+メールを送るコードをテストするときは、プロバイダに届かずに、どのメールを誰に送ったかを知りたいはずです。`mailtest.New`はテストのアプリケーションに、メールを送信せず記録するフェイクメーラを与えます。フェイクは各Mailableを描画されたメールと一緒に保持するので、検証ではビューだけでなくMailableのフィールドもチェックでき、描画に失敗するビューはテストを失敗させます。
 
 ```go
 package feature_test
@@ -849,7 +849,7 @@ func TestShippingAnOrderEmailsTheCustomer(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)
 
-	// Create the user and order 42...
+	// ユーザーと注文42を作成する
 
 	client.Post("/orders/42/ship", nil).AssertRedirect("/orders/42")
 
@@ -859,18 +859,18 @@ func TestShippingAnOrderEmailsTheCustomer(t *testing.T) {
 }
 ```
 
-`Send` counts as sent, and `Queue` counts as queued. The fake records queued email instead of queueing it, so the test needs no worker. The assertions take the mailable's type, and an optional function that receives the mailable and its email. When you pass the function, Go infers the type from the function's first argument:
+`Send`は送信済み、`Queue`はキュー済みとして数えられます。フェイクはキューに入れる代わりにキューに入れたメールを記録するので、テストにワーカは不要です。検証メソッドはMailableの型と、Mailableとメールを受け取る任意の関数を取ります。関数を渡すと、Goが型を関数の第1引数から推論します。
 
-| Method | Asserts or returns |
+| メソッド | 検証または返す内容 |
 | --- | --- |
-| `AssertSent[T](match...)`, `AssertQueued[T](match...)` | A mailable of type `T` was sent, or queued, and matches when you pass `match` |
-| `AssertSentTimes[T](count)`, `AssertQueuedTimes[T](count)` | Exactly `count` mailables of type `T` were sent, or queued |
-| `AssertNotSent[T]()` | No mailable of type `T` was sent or queued |
-| `AssertNothingSent()` | No email was sent or queued |
-| `Sent[T]()`, `Queued[T]()` | Each sent, or queued, mailable of type `T` with its email, in order |
-| `Emails()`, `QueuedEmails()` | Every email that was sent, or queued, in order |
+| `AssertSent[T](match...)`, `AssertQueued[T](match...)` | 型`T`のMailableが送信またはキュー投入され、`match`を渡したときは一致した |
+| `AssertSentTimes[T](count)`, `AssertQueuedTimes[T](count)` | 型`T`のMailableがちょうど`count`個、送信またはキュー投入された |
+| `AssertNotSent[T]()` | 型`T`のMailableは送信もキュー投入もされなかった |
+| `AssertNothingSent()` | メールは送信もキュー投入もされなかった |
+| `Sent[T]()`, `Queued[T]()` | 型`T`の送信またはキュー投入された各Mailableとそのメールを順に返す |
+| `Emails()`, `QueuedEmails()` | 送信またはキュー投入されたすべてのメールを順に返す |
 
-The email passed to the match function has the fields a transport reads, such as `Subject`, `HTML`, `Text`, and `Attachments`, and its `HasTo`, `HasCC`, and `HasBCC` methods check recipients:
+マッチ関数に渡されるメールは、トランスポートが読むフィールド（`Subject`、`HTML`、`Text`、`Attachments`など）を持ち、`HasTo`、`HasCC`、`HasBCC`メソッドで受信者を確認できます。
 
 ```go
 emails.AssertSent(func(m mails.OrderShipped, email *mail.Email) bool {
@@ -882,7 +882,7 @@ emails.AssertSent(func(m mails.OrderShipped, email *mail.Email) bool {
 })
 ```
 
-For a queued email, the match function of `AssertQueued` receives a `mail.QueuedEmail`, which also holds the `Connection`, `Queue`, and `Delay` the email was queued with. An empty `Connection` or `Queue` means the default:
+キューに入れたメールでは、`AssertQueued`のマッチ関数は`mail.QueuedEmail`を受け取ります。これは`Connection`、`Queue`、`Delay`も保持し、これらはメールのキュー投入時に指定したものです。空の`Connection`や`Queue`はデフォルトを意味します。
 
 ```go
 emails.AssertQueued(func(m mails.OrderShipped, email mail.QueuedEmail) bool {
@@ -890,7 +890,7 @@ emails.AssertQueued(func(m mails.OrderShipped, email mail.QueuedEmail) bool {
 })
 ```
 
-To test a mailable on its own without going through a route, render it with `mail.Render` and inspect the returned email:
+ルートを通さずにMailable単体をテストするには、`mail.Render`で描画し、返されたメールを検査します。
 
 ```go
 email, err := mail.Render(client.Context(), mails.OrderShipped{Order: order})

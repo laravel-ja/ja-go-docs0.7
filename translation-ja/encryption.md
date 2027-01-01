@@ -1,68 +1,68 @@
-# Encryption
+# 暗号化
 
-- [Introduction](#introduction)
-- [Configuration](#configuration)
-    - [Rotating your encryption key](#rotating-your-encryption-key)
-- [Using the encrypter](#using-the-encrypter)
-    - [Encrypting a value](#encrypting-a-value)
-    - [Decrypting a value](#decrypting-a-value)
-    - [Encrypting other types](#encrypting-other-types)
-- [Encrypting model columns](#encrypting-model-columns)
-    - [Lists and structs](#encrypted-lists-and-structs)
-    - [Querying encrypted columns](#querying-encrypted-columns)
-    - [Re-encrypting columns with a new key](#re-encrypting-columns)
+- [イントロダクション](#introduction)
+- [設定](#configuration)
+    - [暗号化キーのローテーション](#rotating-your-encryption-key)
+- [エンクリプタの使用](#using-the-encrypter)
+    - [値の暗号化](#encrypting-a-value)
+    - [値の復号](#decrypting-a-value)
+    - [他の型の暗号化](#encrypting-other-types)
+- [モデルのカラムの暗号化](#encrypting-model-columns)
+    - [リストと構造体](#encrypted-lists-and-structs)
+    - [暗号化されたカラムのクエリ](#querying-encrypted-columns)
+    - [新しいキーでカラムを再暗号化](#re-encrypting-columns)
 
 <a name="introduction"></a>
-## Introduction
+## イントロダクション
 
-Sometimes you need to store a secret that you'll read back later, such as a user's API token for another service. A [hash](hashing.md) won't do, because you can't get the value back from it. The `crypt` package encrypts values with AES-256 and signs each one with a message authentication code (MAC), so a value that someone has changed fails to decrypt.
+後で読み返す必要がある秘密の値、たとえば別のサービス用のユーザーのAPIトークンを保存しなければならない場合があります。[ハッシュ](hashing.md)では元の値を取り戻せないので役に立ちません。`crypt`パッケージはAES-256で値を暗号化し、それぞれをメッセージ認証コード（MAC）で署名するので、誰かが変更した値は復号に失敗します。
 
-Laravel also uses the encrypter for your [cookies](cookies.md#cookies-and-encryption), including the session cookie, so your application depends on it even if you never call the package yourself.
+Laravelはセッションクッキーを含む[クッキー](cookies.md#cookies-and-encryption)にもこのエンクリプタを使用するため、自分でパッケージを呼び出さない場合でもアプリケーションはこのパッケージに依存しています。
 
 <a name="configuration"></a>
-## Configuration
+## 設定
 
-The encrypter uses the key in the `APP_KEY` variable of your `.env` file. The Laravel CLI sets it when you [create your application](installation.md#creating-your-application). If you don't have a `.env` file yet, such as after you clone your application onto another machine, run the `key:generate` command. It creates `.env` from `.env.example` and writes a secure random key:
+エンクリプタは`.env`ファイルの`APP_KEY`変数にあるキーを使用します。Laravel CLIは、[アプリケーションを作成する](installation.md#creating-your-application)ときにこのキーを設定します。アプリケーションを別のマシンにクローンした後など、まだ`.env`ファイルがない場合は、`key:generate`コマンドを実行してください。このコマンドは`.env.example`から`.env`を作成し、安全なランダムキーを書き込みます。
 
 ```shell
 laravel key:generate
 ```
 
-Keep the key secret. Anyone who has it can read your encrypted values, forge your cookies, and create [signed URLs](urls.md#signed-urls) that your application trusts.
+キーは秘密にしておいてください。キーを持つ人は、暗号化された値を読んだり、クッキーを偽造したり、アプリケーションが信頼する[署名付きURL](urls.md#signed-urls)を作成したりできます。
 
-By default, Laravel encrypts with `AES-256-CBC`. You may choose `AES-128-CBC`, `AES-128-GCM`, or `AES-256-GCM` with `APP_CIPHER`. Set your cipher before you generate `APP_KEY`, because the AES-128 ciphers take a shorter key. Changing the cipher later makes everything you've encrypted unreadable, even with the old keys listed in `APP_PREVIOUS_KEYS`.
+デフォルトでは、Laravelは`AES-256-CBC`で暗号化します。`APP_CIPHER`を使用して`AES-128-CBC`、`AES-128-GCM`、または`AES-256-GCM`を選択できます。AES-128の暗号はより短いキーを使うので、`APP_KEY`を生成する前に暗号を設定してください。後から暗号を変更すると、`APP_PREVIOUS_KEYS`に古いキーが列挙されていても、暗号化したものはすべて読めなくなります。
 
 <a name="rotating-your-encryption-key"></a>
-### Rotating your encryption key
+### 暗号化キーのローテーション
 
-If you change your application's key, every encrypted cookie becomes unreadable, including the session cookie, so all your users are logged out. Anything else you encrypted with the old key can't be decrypted either.
+アプリケーションのキーを変更すると、セッションクッキーを含む暗号化されたクッキーがすべて読めなくなり、すべてのユーザーがログアウトされます。古いキーで暗号化したその他の値も復号できなくなります。
 
-To avoid this, list your old keys in `APP_PREVIOUS_KEYS`, separated by commas, exactly as they were set in `APP_KEY`:
+これを避けるには、古いキーを`APP_PREVIOUS_KEYS`に、`APP_KEY`に設定したときとまったく同じ形式で、カンマ区切りにして列挙します。
 
 ```ini
 APP_KEY=base64:J63qRTDLub5NuZvP+kb8YIorGS6qFYHKVo6u7179stY=
 APP_PREVIOUS_KEYS=base64:2nLsGFGzyoae2ax3EF2Lyq/hH6QghBGLIq5uL+Gp8/w=
 ```
 
-Laravel always encrypts with the current key. To decrypt, it tries the current key first, then each previous key, so your users stay logged in, and the signed URLs and password reset links you've already sent keep working.
+Laravelは常に現在のキーで暗号化します。復号するときはまず現在のキーを試し、次に各以前のキーを試すので、ユーザーはログインしたままになり、すでに送信した署名付きURLやパスワードリセットリンクも引き続き機能します。
 
-To rotate the key, copy the current `APP_KEY` into `APP_PREVIOUS_KEYS`, then generate a new key. `key:generate` refuses to replace a key that's already set, so pass `--force`:
+キーをローテーションするには、現在の`APP_KEY`を`APP_PREVIOUS_KEYS`にコピーしてから、新しいキーを生成します。`key:generate`はすでに設定されているキーの置き換えを拒否するので、`--force`を渡してください。
 
 ```shell
 laravel key:generate --force
 ```
 
-The values in your database stay encrypted with the old key until something writes them again, so keep the old key in `APP_PREVIOUS_KEYS` until you've moved those rows to the new key. To learn how, check out [Re-encrypting columns with a new key](#re-encrypting-columns).
+データベース内の値は、何かが再び書き込むまで古いキーで暗号化されたままなので、それらの行を新しいキーに移すまで古いキーを`APP_PREVIOUS_KEYS`に残しておいてください。方法については、[新しいキーでカラムを再暗号化](#re-encrypting-columns)を参照してください。
 
 <a name="using-the-encrypter"></a>
-## Using the encrypter
+## エンクリプタの使用
 
-The `crypt` package provides functions for encrypting and decrypting strings and other values yourself. Each function finds your key in the context you pass it, so a handler passes `r`, and a job or a command passes the `ctx` it received. If you'd like Laravel to encrypt and decrypt a model field for you, check out [Encrypting model columns](#encrypting-model-columns).
+`crypt`パッケージは、文字列やその他の値を自分で暗号化・復号するための関数を提供します。各関数は渡したコンテキストからキーを見つけるので、ハンドラは`r`を渡し、ジョブやコマンドは受け取った`ctx`を渡します。モデルのフィールドをLaravelに暗号化・復号させたい場合は、[モデルのカラムの暗号化](#encrypting-model-columns)を参照してください。
 
 <a name="encrypting-a-value"></a>
-### Encrypting a value
+### 値の暗号化
 
-You may encrypt a string with `crypt.EncryptString`. Suppose your `users` table has a nullable `github_token` column, held in a `*string` field on your `User` model, and your settings page lets users paste a GitHub token. This handler, on a route for logged-in users, encrypts the GitHub token before storing it:
+文字列は`crypt.EncryptString`で暗号化できます。`users`テーブルにNULL許容の`github_token`カラムがあり、それが`User`モデルの`*string`フィールドに保持されていて、設定ページでユーザーがGitHubトークンを貼り付けられるとします。次に示す、ログインユーザー用のルート上のハンドラは、GitHubトークンを保存する前に暗号化します。
 
 ```go
 package settings
@@ -107,9 +107,9 @@ func StoreGitHubToken(r *web.Request) *web.Response {
 ```
 
 <a name="decrypting-a-value"></a>
-### Decrypting a value
+### 値の復号
 
-You may decrypt a value with `crypt.DecryptString`. It returns an error when the value can't be decrypted, such as when someone changed it, or when it was encrypted with a key you no longer have. This handler decrypts the token that the handler above stored, and calls GitHub's API with it through the [HTTP client](http-client.md) to sync the user's repositories:
+値は`crypt.DecryptString`で復号できます。誰かが値を変更した場合や、もう持っていないキーで暗号化された場合など、値を復号できないときはエラーを返します。次のハンドラは、上のハンドラが保存したトークンを復号し、それを[HTTPクライアント](http-client.md)経由でGitHubのAPIに渡してユーザーのリポジトリを同期します。
 
 ```go
 import "go.laravel.com/httpclient"
@@ -133,12 +133,12 @@ func SyncRepositories(r *web.Request) *web.Response {
 }
 ```
 
-When you don't need to handle the failure, pass the error to `web.Fail`, and the request gets a server error instead.
+失敗を処理する必要がない場合は、エラーを`web.Fail`に渡してください。代わりにリクエストはサーバエラーになります。
 
 <a name="encrypting-other-types"></a>
-### Encrypting other types
+### 他の型の暗号化
 
-To encrypt a value that isn't a string, such as a struct, use `crypt.Encrypt`. It encrypts any value that encodes to JSON, and `crypt.Decrypt` turns it back into your type. This [social login](social-login.md) callback, on a route for logged-in users, stores the token GitHub issues in the same nullable `github_token` column:
+構造体など、文字列ではない値を暗号化するには、`crypt.Encrypt`を使用します。JSONにエンコードできる任意の値を暗号化し、`crypt.Decrypt`がそれを元の型に戻します。次に示す、ログインユーザー用のルート上の[ソーシャルログイン](social-login.md)コールバックは、GitHubが発行したトークンを同じNULL許容の`github_token`カラムに保存します。
 
 ```go
 package github
@@ -173,7 +173,7 @@ func Callback(r *web.Request) *web.Response {
 }
 ```
 
-When you read the column back, give `crypt.Decrypt` the type you encrypted in brackets:
+カラムを読み戻すときは、`crypt.Decrypt`に暗号化したときの型を角かっこで指定します。
 
 ```go
 token, err := crypt.Decrypt[social.Token](r, *user.GitHubToken)
@@ -181,15 +181,15 @@ if err != nil {
 	return web.Fail(err)
 }
 
-// Call GitHub with token.Access...
+// token.AccessでGitHubを呼び出す
 ```
 
 <a name="encrypting-model-columns"></a>
-## Encrypting model columns
+## モデルのカラムの暗号化
 
-When you store a sensitive value on a [model](models.md), such as a third-party API token entered on a settings page, declare the field as a `crypt.Encrypted[string]`. Laravel encrypts the value whenever a create or an update writes it, and decrypts it whenever a query loads the model, so your code works with the plain value while the database holds only ciphertext.
+設定ページで入力されたサードパーティのAPIトークンなど、機密性の高い値を[モデル](models.md)に保存する場合は、フィールドを`crypt.Encrypted[string]`として宣言します。Laravelは作成や更新が値を書き込むたびに暗号化し、クエリがモデルを読み込むたびに復号するので、コードは平文の値を扱い、データベースには暗号文だけが保持されます。
 
-Ciphertext is longer than the value it encrypts, and its length varies, so give the column a `text` type in its migration, such as `table.Text("github_token").Nullable()`. Then declare the field on the model. A pointer holds a nullable column, so a user without a token has a `nil` field:
+暗号文は暗号化する値より長く、その長さも変わるので、マイグレーションでは`table.Text("github_token").Nullable()`のようにカラムに`text`型を指定してください。次に、モデルでフィールドを宣言します。ポインタはNULL許容カラムを表すので、トークンを持たないユーザーのフィールドは`nil`になります。
 
 ```go
 // models/user.go
@@ -204,11 +204,11 @@ type User struct {
 }
 ```
 
-The `db` tag names the column, because the field's name in snake case would be `git_hub_token`.
+`db`タグはカラム名を指定します。フィールド名をスネークケースにすると`git_hub_token`になるからです。
 
-Like a [password hash](hashing.md#storing-hashes), an encrypted value stays off your responses. An `Encrypted` value prints as `Encrypted([redacted])` and refuses to encode as JSON, so a page or a JSON response that includes the model fails with an error until you tag the field `json:"-"`. When a response needs the plain value, pass it yourself.
+[パスワードハッシュ](hashing.md#storing-hashes)と同様に、暗号化された値はレスポンスに含まれません。`Encrypted`の値は`Encrypted([redacted])`と出力され、JSONへのエンコードを拒否するので、モデルを含むページやJSONレスポンスは、フィールドに`json:"-"`をタグ付けするまでエラーで失敗します。レスポンスに平文の値が必要な場合は、自分で渡してください。
 
-A create or an update takes the plain value. For example, this handler stores an API token submitted from a settings form:
+作成や更新は平文の値を受け付けます。たとえば、次のハンドラは設定フォームから送信されたAPIトークンを保存します。
 
 ```go
 package settings
@@ -246,9 +246,9 @@ func StoreGitHubToken(r *web.Request) *web.Response {
 }
 ```
 
-To set the field yourself, such as before you call `model.Create`, wrap the plain value with `crypt.NewEncrypted`, as in `user.GitHubToken = new(crypt.NewEncrypted(token))`.
+フィールドを自分で設定する場合、たとえば`model.Create`を呼び出す前は、`user.GitHubToken = new(crypt.NewEncrypted(token))`のように、`crypt.NewEncrypted`で平文の値をラップします。
 
-A loaded model holds the decrypted value in the field's `Value`, so you can pass it to any function that takes a `string`:
+読み込まれたモデルは復号された値をフィールドの`Value`に保持するので、`string`を受け取る任意の関数に渡せます。
 
 ```go
 import "go.laravel.com/httpclient"
@@ -265,26 +265,26 @@ func SyncRepositories(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// ...
+	// …
 
 	return web.Redirect("/repositories")
 }
 ```
 
-Loading decrypts with your current key, then with each key in `APP_PREVIOUS_KEYS`. When no key decrypts a value, such as one you encrypted with a key you no longer have, the query fails with an error that names the column.
+読み込み時は現在のキーで復号し、次に`APP_PREVIOUS_KEYS`の各キーで復号します。もう持っていないキーで暗号化した値など、どのキーでも値を復号できない場合、クエリはカラム名を示すエラーで失敗します。
 
 <a name="encrypted-lists-and-structs"></a>
-### Lists and structs
+### リストと構造体
 
-To encrypt a list or a map, declare the field as an `Encrypted` of a slice or a map, such as `crypt.Encrypted[[]string]` or `crypt.Encrypted[map[string]string]`, and Laravel encrypts its JSON. For example, your `User` model might store a list of emergency phone numbers:
+リストやマップを暗号化するには、フィールドを`crypt.Encrypted[[]string]`や`crypt.Encrypted[map[string]string]`のようにスライスやマップの`Encrypted`として宣言すると、LaravelがそのJSONを暗号化します。たとえば、`User`モデルに緊急連絡先の電話番号のリストを保存できます。
 
 ```go
 EmergencyNumbers *crypt.Encrypted[[]string] `json:"-"`
 ```
 
-A create or an update takes the plain slice, as in `db.Values{"emergency_numbers": numbers}`, and the loaded field holds it in `Value`, so `len(user.EmergencyNumbers.Value)` counts the numbers.
+作成や更新は`db.Values{"emergency_numbers": numbers}`のように平文のスライスを受け付け、読み込まれたフィールドはそれを`Value`に保持するので、`len(user.EmergencyNumbers.Value)`で番号の数を数えられます。
 
-To encrypt a struct of your own, give its fields `json` tags, as you would for a JSON column. Here, a project stores the URL and signing secret of a webhook it calls after each deployment:
+独自の構造体を暗号化するには、JSONカラムの場合と同じように、そのフィールドに`json`タグを付けます。次の例では、プロジェクトがデプロイのたびに呼び出すWebhookのURLと署名シークレットを保存します。
 
 ```go
 package models
@@ -302,7 +302,7 @@ type Project struct {
 }
 ```
 
-An update takes the plain struct:
+更新は平文の構造体を受け付けます。
 
 ```go
 hook := models.DeployHook{URL: url, Secret: secret}
@@ -312,17 +312,17 @@ if err := model.Update(r, &project, db.Values{"deploy_hook": hook}); err != nil 
 }
 ```
 
-The [social login](social-login.md) `social.Token` type also works inside a `crypt.Encrypted[social.Token]` for storing OAuth tokens. A `crypt.Encrypted[string]` encrypts the raw string, while other types are encoded as JSON first.
+[ソーシャルログイン](social-login.md)の`social.Token`型も、OAuthトークンを保存するために`crypt.Encrypted[social.Token]`の中で使用できます。`crypt.Encrypted[string]`は生の文字列を暗号化し、その他の型は先にJSONとしてエンコードされます。
 
 <a name="querying-encrypted-columns"></a>
-### Querying encrypted columns
+### 暗号化されたカラムのクエリ
 
-Because encrypting the same value twice gives two different ciphertexts, the database can't find a row by an encrypted value. A condition such as `Where("github_token", "=", token)` matches no row, though `WhereNull` and `WhereNotNull` still work. When you need to look up a row by a secret, such as an API key a client sends, store a [hash](authentication.md#stateless-authentication) of it in a separate indexed column and query that column instead.
+同じ値を2回暗号化すると2つの異なる暗号文になるので、データベースは暗号化された値で行を検索できません。`Where("github_token", "=", token)`のような条件はどの行にも一致しませんが、`WhereNull`と`WhereNotNull`は引き続き機能します。クライアントが送信するAPIキーのような秘密の値で行を検索する必要がある場合は、その[ハッシュ](authentication.md#stateless-authentication)を別のインデックス付きカラムに保存し、代わりにそのカラムをクエリしてください。
 
 <a name="re-encrypting-columns"></a>
-### Re-encrypting columns with a new key
+### 新しいキーでカラムを再暗号化
 
-After you [rotate your encryption key](#rotating-your-encryption-key), the values in your database stay encrypted with the old key until something writes them again. `UsesPreviousKey` reports whether a previous key decrypted a field's value. An update skips a column whose value hasn't changed, but it always writes a field that a previous key decrypted, so assigning the same value encrypts it again with the current key. Before you remove the old key from `APP_PREVIOUS_KEYS`, re-encrypt the rows that still need it. For example, this [command](console.md#writing-commands) moves every user's GitHub token to the current key:
+[暗号化キーをローテーション](#rotating-your-encryption-key)した後も、データベース内の値は何かが再び書き込むまで古いキーで暗号化されたままです。`UsesPreviousKey`は、以前のキーがフィールドの値を復号したかどうかを報告します。更新は値が変わっていないカラムをスキップしますが、以前のキーで復号したフィールドは常に書き込むので、同じ値を代入すると現在のキーで再暗号化されます。`APP_PREVIOUS_KEYS`から古いキーを削除する前に、まだそれが必要な行を再暗号化してください。たとえば、次の[コマンド](console.md#writing-commands)はすべてのユーザーのGitHubトークンを現在のキーに移します。
 
 ```go
 package commands
@@ -337,7 +337,7 @@ import (
 	"app/models"
 )
 
-// ReencryptTokens encrypts every user's GitHub token with the current key.
+// ReencryptTokensはすべてのユーザーのGitHubトークンを現在のキーで暗号化する。
 type ReencryptTokens struct{}
 
 func (*ReencryptTokens) Name() string { return "users:reencrypt-tokens" }
@@ -370,7 +370,7 @@ func (*ReencryptTokens) Run(ctx context.Context, c *console.Console) error {
 }
 ```
 
-Add the command to the `All` list in `commands/commands.go`, as the console guide's section on [registering commands](console.md#registering-commands) describes, then run it after you deploy the new key:
+コンソールガイドの[コマンドの登録](console.md#registering-commands)の節で説明されているように、コマンドを`commands/commands.go`の`All`リストに追加し、新しいキーをデプロイした後に実行します。
 
 ```shell
 laravel users:reencrypt-tokens
